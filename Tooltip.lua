@@ -1,0 +1,87 @@
+-- Karma of Warcraft - tooltip and context menu
+local _, ns = ...
+local L = ns.L
+
+local function Decorate(tooltip)
+    pcall(function()
+        local _, unit = tooltip:GetUnit()
+        local key = ns.UnitKey(unit)
+        if not key or key == ns.me then return end
+        if ns.Sync then ns.Sync.Query(key) end
+        local touched = false
+
+        local score, count, top, same, outside = ns.GetScore(key)
+        if count > 0 then
+            ns.CacheProfile(key, unit)
+            tooltip:AddLine(string.format(L["Karma: %s"], ns.Summary(score, count, top, same, outside)))
+            local mine = ns.db.votes[key][ns.me]
+            if mine and mine.note and mine.note ~= "" then
+                tooltip:AddLine(string.format(L["Note: %s"], ns.FilterNote(mine.note)), 0.7, 0.7, 0.7, true)
+            end
+            touched = true
+        end
+
+        -- the player's guild
+        local gname = ns.UnitGuild(unit)
+        if gname then
+            local gkey = ns.GuildKey(gname)
+            if ns.Sync then ns.Sync.Query(gkey) end
+            local gs, gc, gtop, gsame, goutside = ns.GetScore(gkey)
+            if gc > 0 then
+                tooltip:AddLine(string.format(L["Guild karma: %s"], ns.Summary(gs, gc, gtop, gsame, goutside, true)))
+                touched = true
+            end
+        end
+        if touched then tooltip:Show() end
+    end)
+end
+
+local function SetupTooltip()
+    if TooltipDataProcessor and Enum and Enum.TooltipDataType then
+        TooltipDataProcessor.AddTooltipPostCall(Enum.TooltipDataType.Unit, function(tt)
+            if tt == GameTooltip then Decorate(tt) end
+        end)
+    elseif GameTooltip and GameTooltip.HookScript then
+        GameTooltip:HookScript("OnTooltipSetUnit", Decorate)
+    end
+end
+
+local function SetupMenus()
+    if not (Menu and Menu.ModifyMenu) then return end
+    local tags = {
+        "MENU_UNIT_PLAYER", "MENU_UNIT_PARTY", "MENU_UNIT_RAID_PLAYER",
+        "MENU_UNIT_FRIEND", "MENU_UNIT_TARGET", "MENU_UNIT_FOCUS",
+        "MENU_UNIT_OTHER_PLAYER", "MENU_UNIT_ENEMY_PLAYER",
+    }
+    for _, tag in ipairs(tags) do
+        pcall(Menu.ModifyMenu, tag, function(_, root, ctx)
+            local key, unit
+            if ctx and ctx.unit then
+                local ok, k = pcall(ns.UnitKey, ctx.unit)
+                if ok then key = k; unit = ctx.unit end
+            end
+            if not key and ctx and ctx.name then key = ns.FullName(ctx.name, ctx.server) end
+            if not key or key == ns.me then return end
+            -- the guild of the clicked player: from the unit when possible, else what we saw before
+            local gname = unit and ns.UnitGuild(unit) or nil
+            if not gname then
+                local prof = ns.db.profiles[key]
+                gname = prof and prof.guild ~= "" and prof.guild or nil
+            end
+            root:CreateDivider()
+            local sub = root:CreateButton("Karma of Warcraft")
+            sub:CreateButton(L["Rate character"], function() ns.OpenDialog(key, unit) end)
+            local gbtn = sub:CreateButton(L["Rate guild"], function()
+                if gname then ns.OpenGuild(gname) end
+            end)
+            if not gname and gbtn and gbtn.SetEnabled then pcall(gbtn.SetEnabled, gbtn, false) end
+        end)
+    end
+end
+
+ns.RegisterModule({
+    OnLogin = function()
+        SetupTooltip()
+        SetupMenus()
+    end,
+})

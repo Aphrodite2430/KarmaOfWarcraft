@@ -1,0 +1,38 @@
+-- Karma of Warcraft - group members: ask the network, warn about low karma
+local _, ns = ...
+local L = ns.L
+local warned = {}
+
+local function Check()
+    if not IsInGroup() then wipe(warned); return end
+    local prefix = IsInRaid() and "raid" or "party"
+    for i = 1, GetNumGroupMembers() do
+        local unit = prefix .. i
+        if UnitExists(unit) and not UnitIsUnit(unit, "player") then
+            local ok, key = pcall(ns.UnitKey, unit)
+            if ok and key then
+                if ns.Sync then ns.Sync.Query(key) end
+                if ns.db.settings.warn and not warned[key] then
+                    local score, count, top = ns.GetScore(key)
+                    if count > 0 and score <= ns.db.settings.threshold then
+                        warned[key] = true
+                        local name, label = ns.ShortName(key), ns.TopLabel(top)
+                        local msg
+                        if label then
+                            msg = string.format(L["%s has karma %s (%s)"], name, ns.FormatNumber(score), label)
+                        else
+                            msg = string.format(L["%s has karma %s"], name, ns.FormatNumber(score))
+                        end
+                        local text = string.format(L["Karma warning: %s"], msg)
+                        ns.Print("|cffff3333" .. text .. "|r")
+                        if UIErrorsFrame then UIErrorsFrame:AddMessage(text, 1, 0.2, 0.2) end
+                        if SOUNDKIT then PlaySound(SOUNDKIT.RAID_WARNING) end
+                    end
+                end
+            end
+        end
+    end
+end
+
+ns.CheckGroup = Check
+ns.RegisterModule({ OnGroupUpdate = Check })

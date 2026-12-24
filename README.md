@@ -1,0 +1,219 @@
+<p align="center"><img src="branding/KarmaOfWarcraft_logo_512.png" alt="Karma of Warcraft" width="160"></p>
+
+# Karma of Warcraft
+
+A player reputation addon for **World of Warcraft: Forever**. Leave a positive or negative report about a character, see their karma in the tooltip, and get a warning when you group up with someone with a bad record.
+
+> **Status: early development.** Reports are shared with other users of the addon through a hidden chat channel (experimental, see [How sharing works](#how-sharing-works)). The addon has been written for the Forever client (`Interface: 16001`) and has had little real-world testing.
+
+> **Closed beta.** The addon is in early development: expect changes, bugs and data that may be reset between versions.
+> Nothing has been tested with many players yet. Please report problems (see [Reporting problems](#reporting-problems)).
+
+## Features
+
+- **Karma score.** Every player starts at **1000**. Each report adds or removes points depending on its category.
+- **Report window.** Player summary (name, class, guild, karma), report history and a panel to leave a new report. Open it from the right-click menu on a player's portrait, with `/karma rate`, or from the minimap button (left-click: your own karma, right-click: options).
+- **Search.** Look up any player that has at least one report. Unknown players show "Not found" with a hint on how the search works.
+- **Tooltip and group warning.** The tooltip shows a player's karma; you get an alert when someone at or below the warning threshold joins your group.
+- **Anti-spam.** One new report per player per hour. During that hour you can only edit or remove the report you just made.
+- **Reviewer level.** Only level 60 characters can leave reports (a bot filter).
+- **Sharing.** Reports, including a short note (50 characters), are exchanged with other users through a hidden channel. Only reports written by the sender are accepted. Turn it off with `/karma sync off`.
+- **Note filter.** Offensive words in notes (English and Italian) are shown as asterisks, both on the sender's side and when displaying received notes. Lists are in `Censor.lua`.
+- **Guild karma.** Guilds have their own karma (start 1000, own categories, same rules as players). Open a guild from the guild line of a player, with `/karma guild [name]` or with the search bar.
+- **Two karma values.** Every player and guild shows a total karma and a second one without the reports written by members of the same guild (for a guild, its own members), so large guilds can't silently inflate a score.
+- **Same-guild transparency.** Reports written by a member of the reported player's guild are flagged, so large guilds can't silently inflate someone's karma. The flag does not change the score.
+- **Quick rating.** After an activity (or from *Recent players*, or with `/karma quick`) you can go through the players you have not rated yet, one at a time: pick a category, write an optional note, *Submit and next*.
+- **Reliable at a glance.** A score based on fewer than 3 reports is drawn in paler colours and marked *low confidence*. A small tick (above 1000) or cross (below 1000) sits next to scores, so good and bad do not depend on colour alone (can be switched off in the options).
+- **Guidance.** A short welcome guide on first start (the `?` button shows it again), helpful empty states, tooltips on every control and on each category (with its weight and how reports age), a character counter on notes and a confirmation after each report.
+- **Themes.** `modern-gold` (default), `modern-dark` and `forever` (native Warcraft look).
+- **Localization.** English by default, Italian included, easy to extend.
+
+### Karma scale
+
+| Category | Effect |
+|---|---|
+| Reliable | +15 |
+| Helpful | +10 |
+| Skilled player | +10 |
+| AFK / inactive | -15 |
+| Leaves the group | -25 |
+| Toxic / abusive | -40 |
+| Ninja looting | -75 |
+| Scam | -100 |
+
+Negative weights are larger than positive ones on purpose: trust is slower to earn than to lose. Scores are computed from the categories, not stored, so the scale can change without migrating data. The scale lives at the top of `Core.lua`.
+
+## Installation
+
+**From CurseForge:** install it with the CurseForge app, with the game set to *WoW: Forever*. While the addon is in beta, the app only offers beta files if you choose to receive them.
+
+**By hand:** download the zip of a release from the *Releases* page (or `python3 tools/build_zip.py` in a checkout), unpack it so that the folder is named **`KarmaOfWarcraft`** and put it in the `Interface/AddOns` folder of the Forever client, then restart the game. A plain copy of the repository does not have the libraries (see below) but works.
+
+**Libraries.** Packaged releases include LibStub, CallbackHandler, LibDataBroker and LibDBIcon (fetched by the CurseForge packager, see `.pkgmeta`). In a plain git checkout `Libs/` does not exist and the line that loads `embeds.xml` is commented out in the `.toc` (otherwise the game reports missing files): the addon still works, using the libraries of other installed addons if present, or its own minimap button. When the packager builds a release it adds the libraries and switches that line on (see the markers in the `.toc` and `docs/RELEASING.md`).
+
+If the client reports the addon as out of date, enable "Load out of date AddOns" or check the number with `/dump (select(4, GetBuildInfo()))`.
+
+## Commands
+
+`/karma` or `/kow`
+
+| Command | What it does |
+|---|---|
+| *(no argument)* | Open / close your karma window |
+| `rate [name]` | Open the window for a player (your target if no name) |
+| `search <name>` | Look up a player (`Name Surname`) or a guild |
+| `info [name]` | Print a player's karma in chat |
+| `guild [name]` | Open a guild (your target's guild, or yours if no name) |
+| `remove [name]` | Remove your report |
+| `list` | List your reports |
+| `warnings on\|off` | Group warnings |
+| `threshold N` | Warn at or below this karma (default 960) |
+| `language [auto\|code]` | Change the addon language (default: the client's) |
+| `debug` | Report to copy for bug reports (no names or notes) |
+| `recent` | Players you played with recently |
+| `quick` | Rate the players you played with, one after the other |
+| `remind [on\|off]` | Reminder to rate the players you played with |
+| `options` | Open the options (inside the karma window) |
+| `minimap` | Show / hide the minimap icon |
+| `lfg [on\|off\|status]` | Karma in the Group Finder (experimental) |
+| `sync [on\|off\|now]` | Show sharing status or turn sharing on / off |
+| `notes on\|off` | Show or hide notes written by other users |
+| `theme [name]` | Show or change the window theme |
+| `help` | Show the command list |
+
+## Project layout
+
+| File | Purpose |
+|---|---|
+| `Core.lua` | Data, karma scale, anti-spam rules, module lifecycle |
+| `Theme.lua` | Themes and widget "skins" |
+| `Dialog.lua` | The karma window |
+| `Tooltip.lua` | Tooltip line and right-click menu entry |
+| `Debug.lua` | `/karma debug` report |
+| `Notice.lua` | Early development notice |
+| `Played.lua` | Tracks who you played with and shows the reminder |
+| `RecentView.lua` | Recent players view |
+| `QuickView.lua` | Quick rating, one player at a time |
+| `Group.lua` | Low-karma group warning |
+| `OptionsView.lua` | Options view inside the window (theme previews, toggles) |
+| `Options.lua` | Entry in the game's options menu (opens the view) |
+| `Lfg.lua` | Karma in the Group Finder (experimental) |
+| `Sync.lua` | Sharing through the hidden channel |
+| `Censor.lua` | Offensive-word filter for notes |
+| `Hash.lua` | SHA-256 (plain arithmetic) for the per-target account token |
+| `Minimap.lua` | Minimap button (LibDBIcon, with a built-in fallback) |
+| `embeds.xml` | Loads the libraries the packager adds in `Libs/` |
+| `Commands.lua` | Slash commands |
+| `Locales/` | Translations |
+| `Media/` | Textures (TGA) |
+| `branding/` | Logos for the project page (not packaged) |
+| `docs/` | Releasing guide and project page text (not packaged) |
+| `tools/` | Translation check and zip builder (not packaged) |
+| `.github/` | Checks and release workflows, issue templates |
+| `.pkgmeta` | Packager settings: libraries to pull in, files to leave out |
+
+Saved data layout (account-wide `KarmaOfWarcraftDB`):
+`votes[target][reviewer] = { cat, note, t, lvl }`, designed so that reports from other users can be added later.
+
+## Identity on Forever
+
+Forever has no realms: every character belongs to one ruleset (Normal, PvP, Roleplay, Roleplay PvP, Hardcore) and rulesets are completely separate worlds. Character full names are unique across all rulesets, so a player is identified by their full name, name and surname (for example `Aforean Ambisart`). Keys are stored as `Name-Surname`. Guild names are only unique inside a ruleset, so a guild is identified as `Guild Name#ruleset`; the addon reads the ruleset of your character with `C_GameRules.IsGameRuleActive`. `/karma sync` prints the ruleset it detected.
+
+## How sharing works
+
+The addon joins a hidden chat channel (`KoWSync`) a few seconds after login and exchanges small addon messages (protocol v1, see the header of `Sync.lua`):
+
+- **Report (`R`)**: sent when you create or edit a report, after connecting (your newest reports), and as a reply to a query.
+- **Remove (`D`)**: sent when you remove a report.
+- **Query (`Q`)**: sent when you hover a player, open their window or group with them; whoever wrote a report about that player answers.
+
+**Trust model.** The reviewer is never part of the message: it is the sender, whose name the game stamps on every addon message. So a report can only come from its author, and nobody can speak for someone else. Receivers reject reports from reviewers below the minimum level, more than one new report per reviewer and player per hour, edits outside that hour, timestamps too far in the future, and senders that flood or exceed their storage quota.
+
+**Guilds.** Guild reports use their own message kinds (`GR`, `GD`, `GQ`) and identify the guild as `Guild Name#ruleset`. Receivers only accept guilds of their own ruleset, and check that a report's category belongs to the right kind (a player category can't be used on a guild and vice versa). Whether a report comes from a member is decided by comparing the reviewer's guild hash with the hash of the guild's name and ruleset.
+
+**Notes.** A report can carry a note of up to 50 characters. Both the sender and the receiver strip control characters, separators and chat escape sequences and cut the text to the limit, so a note is plain text only. Notes written by other users can be hidden with `/karma notes off`.
+
+**Same guild.** Each report carries a short hash of the reviewer's guild name and of the guild they saw the player in (the names themselves are never sent). When a report's reviewer guild matches the player's guild, it is marked "Same guild". The receiver trusts its own knowledge of the player's guild over the reviewer's claim.
+
+Messages are rate-limited (one per second) and queries are cached to keep traffic low.
+
+### Who can be rated, and how reports age
+
+- You can start a report about a player only after being in a group with them within the last 14 days, however briefly. The reminder after an activity only offers players you spent at least 5 minutes with; others are still listed under *Recent players*.
+  Guilds: you belong to it, or you played with one of its members.
+- A report counts fully for 3 months, at half value from 3 to 6 months, a quarter from 6 to 12 months, and not at all after 12 months.
+
+Both rules are enforced by each client for its own reports and applied to what it receives where possible. Other users can't prove that you played with someone, so this raises the cost of fake reports without making them impossible.
+
+### Alts and accounts
+
+The game doesn't tell addons which characters belong to the same account, so Karma of Warcraft works around it:
+
+- Characters you log in with are remembered locally. They can't rate each other, and once one of them has
+  reported a player or guild, your other characters can't report the same target.
+- Each shared report includes a short per-target token (`SHA-256(secret|target)`, first 8 hex characters).
+  Other users keep one report per token and target. The secret never leaves your machine, and tokens of different
+  targets can't be linked together.
+
+This raises the cost of vote stuffing but is not tamper-proof: modified clients can forge or drop the token,
+and other people's alts can't be discovered.
+
+## Privacy and what is shared
+
+Sharing can be turned off in the options or with `/karma sync off`. When it is on, each report you write is sent to other
+users of the addon through the hidden channel `KoWSync`. A message contains:
+
+- your character's name (the game adds it to every addon message; it is how receivers know who wrote the report);
+- the name of the rated character, or the guild name for guild reports;
+- the category, the time of the report, your level at the time;
+- short hashes of your guild and of the rated player's guild, not the names;
+- your note (at most 50 characters, filtered);
+- a short per-target code: the first 8 characters of `SHA-256(your account secret | target)`. Receivers keep one report per
+  code and target. The secret never leaves your computer and codes of different targets cannot be linked.
+
+Not sent: real name, e-mail, Battle.net information, anything about your other characters. Reports are kept in
+`SavedVariables` on your computer (and on the computers of the users who received them) until they are older than the
+decay period (a year plus a month).
+
+You can remove a report during the hour after you wrote it: the removal is sent as well. Older reports cannot be recalled
+from computers that already have them. Questions or removal requests: open an issue.
+
+## Blizzard's add-on policy
+
+The addon is free, the code is open (GPL-3.0), it shows no advertisements or donation requests, and it uses chat
+sparingly: one message per second at most, query and reply cooldowns, and per-sender limits on what it accepts. Blizzard
+can disable any add-on functionality at its discretion.
+
+## Reporting problems
+
+Shift-click the minimap button (or type `/karma debug`), press Ctrl+C and paste the report in a
+[GitHub issue](../../issues). It contains no names of other players or notes; the *Identity* line has your own character's name,
+which you can remove. If you use BugSack, add the errors that mention KarmaOfWarcraft.
+
+## Translating
+
+English text is the key. Copy `Locales/itIT.lua` to a new file named after the locale (for example `deDE.lua`), change the locale code at the top (`ns.Locales.deDE`), translate the values on the right keeping `%s` / `%d` in place, add the file to `KarmaOfWarcraft.toc` after `Locales.lua` and add one line to `ns.LANGUAGES` in `Locales/Locales.lua`. Missing strings fall back to English. Players can pick the language in the options (default: the client's language).
+
+## Roadmap
+
+- Verify more of what other users claim (for example the reviewer's level), shard the channel if it fills up, and consider an optional server.
+- Karma in more places (friends list, guild roster).
+- Group Finder: confirm on the real client how applicants are shown.
+- More translations.
+
+## Known limitations
+
+- The addon is open source and runs on the player's computer, so a modified client can send false data (for example a made-up reviewer level or clock). Receivers apply the rules to what they get, but cannot verify everything.
+- Reports are only available while their author is online (or after you have received them once): the network is not a central database.
+- A renamed or transferred character starts again from zero: reports are tied to the character's name and surname, not to an internal identifier. This is deferred on purpose.
+- The Group Finder integration is experimental: it has been seen working on the group list only, and leaders whose name the client hides show no karma.
+- Nothing has been tested with many real players yet, and the exchange between two clients has not been confirmed in practice.
+- Custom chat channels have a player cap and addon messages may be restricted in some situations (for example inside instances); behaviour on Forever still has to be confirmed in practice.
+- Class, level and guild are only known for players you have had a unit for (target, group, menu). The same-guild flag needs the guild to be known by the reviewer or by you; otherwise a report is simply not flagged.
+- Notes are free text visible to other users. They are short, sanitized and run through a word filter, but a filter is never complete (it won't catch spaced-out letters or new slang, and it only knows English and Italian). Hide notes with `/karma notes off`.
+
+## License
+
+Karma of Warcraft is free software, released under the **GNU General Public License v3.0**. See [`LICENSE`](LICENSE) for the full text.
+
+World of Warcraft is a trademark of Blizzard Entertainment, Inc. This project is not affiliated with or endorsed by Blizzard Entertainment.

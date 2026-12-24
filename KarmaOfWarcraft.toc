@@ -1,0 +1,35 @@
+## Interface: 16001
+## Title: Karma of Warcraft
+## Notes: Player and guild reputation (karma) for WoW: Forever. Closed beta.
+## Notes-itIT: Reputazione (karma) di giocatori e gilde per WoW: Forever. Beta chiusa.
+## Version: 0.20.0
+## X-License: GPL-3.0
+## IconTexture: Interface\AddOns\KarmaOfWarcraft\Media\MinimapIcon
+## SavedVariables: KarmaOfWarcraftDB, PlayerKarmaDB
+## OptionalDeps: LibStub, LibDataBroker-1.1, LibDBIcon-1.0
+
+# Libraries. In a git checkout Libs/ is empty, so the next line stays a comment. The CurseForge packager
+# (BigWigsMods/packager) removes the leading "# " of the lines between the two markers when it builds a release.
+#@non-debug@
+# embeds.xml
+#@end-non-debug@
+Locales\Locales.lua
+Locales\itIT.lua
+Hash.lua
+Core.lua
+Censor.lua
+Theme.lua
+Dialog.lua
+OptionsView.lua
+RecentView.lua
+QuickView.lua
+Tooltip.lua
+Group.lua
+Played.lua
+Lfg.lua
+Sync.lua
+Minimap.lua
+Debug.lua
+Notice.lua
+Options.lua
+Commands.lua

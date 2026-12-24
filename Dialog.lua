@@ -1,0 +1,832 @@
+-- Karma of Warcraft - karma window (players and guilds)
+-- Top: search bar. Left: summary with two karma values (total, and without the
+-- reports written by members of the same guild). Right top: report history.
+-- Right bottom: new report. The home screen is your own karma.
+-- The Options button swaps these panels for the options view (OptionsView.lua).
+-- One window is built per theme (see Theme.lua); state lives in `state`.
+local _, ns = ...
+local L = ns.L
+
+local MAX_ROWS = 8
+local ROW_H = 40
+
+local windows = {}   -- themeId -> window
+local dialog         -- current window
+local state = { key = nil, notFound = false, query = nil, options = false, recent = false, quick = false }
+
+local function CategoryText(cat)
+    return string.format("%s (%+d)", cat.label, cat.weight)
+end
+
+-- Grey hint text inside an edit box, hidden while it has text or focus.
+local function AttachPlaceholder(sk, edit, text)
+    local ph = sk:Text(edit, 12, "muted")
+    ph:SetPoint("LEFT", sk.forever and 2 or sk.inputInset, 0)
+    ph:SetText(text)
+    local function Update()
+        if edit:GetText() == "" and not edit:HasFocus() then ph:Show() else ph:Hide() end
+    end
+    edit:HookScript("OnTextChanged", Update)
+    edit:HookScript("OnEditFocusGained", Update)
+    edit:HookScript("OnEditFocusLost", Update)
+    return Update
+end
+
+-- Tooltip on a control. HookScript keeps the themed hover effect and works on the native buttons too.
+-- title and body may be functions (evaluated when the tooltip opens, so they follow the language).
+local function Tip(widget, title, body)
+    widget:HookScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+        GameTooltip:SetText(type(title) == "function" and title() or title)
+        local b = type(body) == "function" and body() or body
+        if b and b ~= "" then GameTooltip:AddLine(b, 1, 1, 1, true) end
+        GameTooltip:Show()
+    end)
+    widget:HookScript("OnLeave", function() GameTooltip:Hide() end)
+end
+ns.Tip = Tip
+
+local TICK = "|TInterface\\Buttons\\UI-CheckBox-Check:14|t"
+
+-- what a category means for the score, for its tooltip
+local function CategoryTip(cat)
+    return string.format(L["Counts as %s karma per report. A report keeps its full weight for 3 months, then loses weight: half after 3 months, a quarter after 6, nothing after a year."],
+        ns.FormatNumber(cat.weight, true))
+end
+ns.CategoryTip = CategoryTip
+
+local function CharCount(text)
+    return (strlenutf8 or string.len)(text or "")
+end
+
+---------------------------------------------------------------- build
+local function Build(sk, id)
+    local f = sk:Window("KarmaOfWarcraftDialog_" .. id:gsub("%-", "_"))
+    f.sk = sk
+    f:SetSize(860, 580)
+    f:SetPoint("CENTER")
+    f:SetFrameStrata("DIALOG")
+    f:SetMovable(true)
+    f:EnableMouse(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", f.StartMoving)
+    f:SetScript("OnDragStop", f.StopMovingOrSizing)
+    f:Hide()
+    tinsert(UISpecialFrames, f:GetName())
+
+    ------------------------------------------------ top: search bar + theme
+    local function DoSearch()
+        ns.SearchPlayer(f.search:GetText())
+        f.search:ClearFocus()
+    end
+
+    f.search = sk:EditBox(f, 330, 24)
+    f.search:SetPoint("TOPLEFT", sk.forever and 22 or 12, -32)
+    f.search:SetMaxLetters(60)
+    f.search:SetScript("OnEnterPressed", DoSearch)
+    f.search:SetScript("OnEscapePressed", f.search.ClearFocus)
+    f.UpdateSearchPlaceholder = AttachPlaceholder(sk, f.search, L["Search player or guild…"])
+
+    local searchBtn = sk:Button(f, 80, 24, L["Search"], { primary = true })
+    searchBtn:SetPoint("LEFT", f.search, "RIGHT", 8, 0)
+    searchBtn:SetScript("OnClick", DoSearch)
+
+    Tip(f.search, L["Search"], L["Type the name and surname of a character, or a guild name, and press Enter. Search finds the players and guilds that have reports."])
+    Tip(searchBtn, L["Search"], L["Look up a player or a guild."])
+
+    f.helpBtn = sk:Button(f, 24, 24, "?")
+    f.helpBtn:SetPoint("LEFT", searchBtn, "RIGHT", 6, 0)
+    f.helpBtn:SetScript("OnClick", function() ns.ShowWelcome() end)
+    Tip(f.helpBtn, L["How it works"], L["Show the welcome guide again."])
+
+    local homeBtn = sk:Button(f, 110, 24, L["My karma"])
+    homeBtn:SetPoint("TOPRIGHT", -12, -32)
+    homeBtn:SetScript("OnClick", function() ns.OpenHome() end)
+
+    f.optionsBtn = sk:Button(f, 110, 24, L["Options"])
+    f.optionsBtn:SetPoint("RIGHT", homeBtn, "LEFT", -8, 0)
+    f.optionsBtn:SetScript("OnClick", function() ns.ToggleOptionsView() end)
+    Tip(homeBtn, L["My karma"], L["Your own karma and the reports about you."])
+    Tip(f.optionsBtn, function() return state.options and L["Back"] or L["Options"] end,
+        L["Window theme, language and the features you can turn on or off."])
+
+    f.recentBtn = sk:Button(f, 130, 24, L["Recent players"])
+    f.recentBtn:SetPoint("RIGHT", f.optionsBtn, "LEFT", -8, 0)
+    f.recentBtn:SetScript("OnClick", function() ns.ToggleRecentView() end)
+    Tip(f.recentBtn, function() return (state.recent or state.quick) and L["Back"] or L["Recent players"] end,
+        L["The players you were in a group with recently. Click one to rate them."])
+
+    ------------------------------------------------ left: summary
+    local left = sk:Panel(f)
+    left:SetPoint("TOPLEFT", 12, -66)
+    left:SetPoint("BOTTOMLEFT", 12, 12)
+    left:SetWidth(200)
+    f.left = left
+
+    f.name = sk:Text(left, 20)
+    f.name:SetPoint("TOPLEFT", 16, -16)
+    f.name:SetWidth(168)
+    f.classLine = sk:Text(left, 13)
+    f.classLine:SetPoint("TOPLEFT", 16, -46)
+    f.classLine:SetWidth(168)
+    f.guild = sk:Text(left, 13, "muted")
+    f.guild:SetPoint("TOPLEFT", 16, -66)
+    f.guild:SetWidth(168)
+
+    -- the guild line of a player is a link to the guild's own page
+    f.guildBtn = CreateFrame("Button", nil, left)
+    f.guildBtn:SetPoint("TOPLEFT", f.guild, "TOPLEFT", 0, 2)
+    f.guildBtn:SetSize(168, 18)
+    f.guildBtn:SetScript("OnClick", function()
+        if f.guildTarget then ns.OpenGuild(f.guildTarget) end
+    end)
+    f.guildBtn:SetScript("OnEnter", function(self)
+        if f.guildTarget then
+            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+            GameTooltip:SetText(L["View guild karma"])
+            GameTooltip:Show()
+        end
+    end)
+    f.guildBtn:SetScript("OnLeave", function() GameTooltip:Hide() end)
+
+    local div = sk:Line(left)
+    div:SetPoint("TOPLEFT", 16, -94)
+    div:SetPoint("TOPRIGHT", -16, -94)
+
+    local karmaLabel = sk:Text(left, 11, "muted")
+    karmaLabel:SetPoint("TOPLEFT", 16, -108)
+    karmaLabel:SetText(L["KARMA"])
+    f.score = sk:Text(left, 48, "text", "OUTLINE")
+    f.score:SetPoint("TOPLEFT", 16, -124)
+
+    f.extLabel = sk:Text(left, 11, "muted")
+    f.extLabel:SetPoint("TOPLEFT", 16, -188)
+    f.extScore = sk:Text(left, 30, "text", "OUTLINE")
+    f.extScore:SetPoint("TOPLEFT", 16, -204)
+
+    f.reports = sk:Text(left, 13, "muted")
+    f.reports:SetPoint("TOPLEFT", 16, -248)
+    f.sameGuild = sk:Text(left, 12, "muted")
+    f.sameGuild:SetPoint("TOPLEFT", 16, -268)
+    f.confidence = sk:Text(left, 12, "accent")
+    f.confidence:SetPoint("TOPLEFT", 16, -290)
+    f.confidence:SetWidth(168)
+    f.confidence:SetHeight(48)
+    f.confidence:SetJustifyV("TOP")
+    f.confidence:SetWordWrap(true)
+
+    local scoreHit = CreateFrame("Frame", nil, left)
+    scoreHit:SetPoint("TOPLEFT", 12, -104)
+    scoreHit:SetSize(176, 78)
+    scoreHit:EnableMouse(true)
+    Tip(scoreHit, L["KARMA"], function()
+        return string.format(L["Everyone starts at %d. Good reports add karma, bad ones take it away, and reports lose weight as they age."], ns.BASE_KARMA)
+    end)
+    local extHit = CreateFrame("Frame", nil, left)
+    extHit:SetPoint("TOPLEFT", 12, -184)
+    extHit:SetSize(176, 58)
+    extHit:EnableMouse(true)
+    Tip(extHit, function() return f.extLabel:GetText() or "" end, function()
+        return ns.IsGuildKey(state.key or "") and L["The same score without the reports written by members of that guild."]
+            or L["The same score without the reports written by members of the same guild as the player."]
+    end)
+
+    ------------------------------------------------ right top: history
+    local history = sk:Panel(f)
+    history:SetPoint("TOPLEFT", 224, -66)
+    history:SetPoint("BOTTOMRIGHT", -12, 120)
+    f.history = history
+
+    local hTitle = sk:Text(history, 11, "muted")
+    hTitle:SetPoint("TOPLEFT", 14, -12)
+    hTitle:SetText(L["REPORT HISTORY"])
+
+    f.rows = {}
+    for i = 1, MAX_ROWS do
+        local row = CreateFrame("Frame", nil, history)
+        row:SetHeight(ROW_H)
+        row:SetPoint("TOPLEFT", 14, -34 - (i - 1) * ROW_H)
+        row:SetPoint("TOPRIGHT", -14, -34 - (i - 1) * ROW_H)
+        row.delta = sk:Text(row, 15)
+        row.delta:SetPoint("RIGHT", 0, 0)
+        row.delta:SetJustifyH("RIGHT")
+        row.title = sk:Text(row, 14)
+        row.title:SetPoint("TOPLEFT", 0, -4)
+        row.title:SetPoint("RIGHT", row.delta, "LEFT", -10, 0)
+        row.sub = sk:Text(row, 11, "muted")
+        row.sub:SetPoint("TOPLEFT", 0, -22)
+        row.sub:SetPoint("RIGHT", row.delta, "LEFT", -10, 0)
+        local sep = sk:Line(row)
+        sep:SetPoint("BOTTOMLEFT", 0, 0)
+        sep:SetPoint("BOTTOMRIGHT", 0, 0)
+        f.rows[i] = row
+    end
+
+    f.empty = sk:Text(history, 13, "muted")
+    f.empty:SetPoint("TOPLEFT", 14, -48)
+    f.empty:SetWidth(560)
+    f.empty:SetJustifyV("TOP")
+    f.empty:SetWordWrap(true)
+    f.more = sk:Text(history, 11, "muted")
+    f.more:SetPoint("BOTTOMLEFT", 14, 10)
+
+    ------------------------------------------------ right bottom: new report
+    local footer = sk:Panel(f)
+    footer:SetPoint("BOTTOMLEFT", 224, 12)
+    footer:SetPoint("BOTTOMRIGHT", -12, 12)
+    footer:SetHeight(100)
+    f.footer = footer
+
+    local fTitle = sk:Text(footer, 11, "muted")
+    fTitle:SetPoint("TOPLEFT", 14, -10)
+    fTitle:SetText(L["NEW REPORT"])
+
+    f.remove = sk:Button(footer, 80, 20, L["Remove"])
+    f.remove:SetPoint("TOPRIGHT", -10, -6)
+    f.remove:SetScript("OnClick", function()
+        ns.RemoveVote(state.key)
+        ns.Print(string.format(L["Rating for %s removed."], ns.ShortName(state.key)))
+        f:Flash(L["Report removed."])
+        f:Refresh()
+    end)
+    Tip(f.remove, L["Remove"], L["Take back your report. Possible during the hour after you wrote it."])
+
+    -- confirmation next to the title of the panel: a tick (a shape, not only a colour) and a short text, for a few seconds
+    f.flash = sk:Text(footer, 12, "green")
+    f.flash:SetPoint("LEFT", fTitle, "RIGHT", 18, 0)
+    f.flash:SetWidth(380)
+    local flashId = 0
+    function f:Flash(msg)
+        flashId = flashId + 1
+        local mine = flashId
+        self.flashKey = state.key
+        self.flash:SetText(TICK .. " " .. msg)
+        C_Timer.After(6, function() if flashId == mine then f.flash:SetText("") end end)
+    end
+
+    -- category drop-down (own implementation, no template dependency).
+    -- It holds the player categories and the guild categories; only the ones
+    -- matching what is on screen are shown.
+    f.dd = sk:Button(footer, 200, 26, "", { align = "LEFT" })
+    f.dd:SetPoint("TOPLEFT", 14, -30)
+
+    local list = sk:Panel(f)
+    list:SetFrameStrata("FULLSCREEN_DIALOG")
+    list:SetFrameLevel(f:GetFrameLevel() + 30)
+    list:SetSize(200, 100)
+    list:SetPoint("BOTTOMLEFT", f.dd, "TOPLEFT", 0, 2)
+    list:Hide()
+    f.list = list
+
+    f.catButtons = {}
+    local function AddCategory(cat)
+        local b = CreateFrame("Button", nil, list)
+        b:SetHeight(24)
+        b:SetHighlightTexture("Interface\\Buttons\\WHITE8X8")
+        b:GetHighlightTexture():SetVertexColor(1, 1, 1, 0.15)
+        b.text = sk:Text(b, 13, cat.weight > 0 and "green" or "red")
+        b.text:SetPoint("LEFT", 8, 0)
+        b.text:SetText(CategoryText(cat))
+        b.cat = cat
+        Tip(b, function() return cat.label end, function() return CategoryTip(cat) end)
+        b:SetScript("OnClick", function()
+            f.selected = cat.id
+            f.dd:SetText(CategoryText(cat))
+            list:Hide()
+        end)
+        b:Hide()
+        f.catButtons[#f.catButtons + 1] = b
+    end
+    for _, cat in ipairs(ns.CATEGORIES) do AddCategory(cat) end
+    for _, cat in ipairs(ns.GUILD_CATEGORIES) do AddCategory(cat) end
+
+    function f:LayoutCategories(scope)
+        local n = 0
+        for _, b in ipairs(self.catButtons) do
+            if b.cat.scope == scope then
+                b:ClearAllPoints()
+                b:SetPoint("TOPLEFT", 6, -6 - n * 24)
+                b:SetPoint("TOPRIGHT", -6, -6 - n * 24)
+                b:Show()
+                n = n + 1
+            else
+                b:Hide()
+            end
+        end
+        self.list:SetSize(200, n * 24 + 12)
+    end
+
+    f.dd:SetScript("OnClick", function()
+        if list:IsShown() then list:Hide() else list:Show() end
+    end)
+    Tip(f.dd, L["Category"], L["Choose the category that best describes your experience. Each one has its own weight."])
+
+    -- optional note (shared with other users)
+    local edit = sk:EditBox(footer, 230, 26)
+    edit:SetPoint("TOPLEFT", f.dd, "TOPRIGHT", 10, 0)
+    edit:SetMaxLetters(ns.NOTE_MAX_CHARS)
+    edit:SetScript("OnEscapePressed", edit.ClearFocus)
+    f.edit = edit
+    f.UpdateNotePlaceholder = AttachPlaceholder(sk, edit, L["Note (optional, shared)"])
+    Tip(edit, L["Note"], string.format(L["A short note, visible to other users of the addon. At most %d characters."], ns.NOTE_MAX_CHARS))
+
+    -- character counter, e.g. 12/50; it changes colour near the limit
+    f.noteCount = sk:Text(footer, 11, "muted")
+    f.noteCount:SetPoint("LEFT", edit, "RIGHT", 8, 0)
+    f.UpdateNoteCount = function()
+        local n = CharCount(edit:GetText())
+        f.noteCount:SetText(n .. "/" .. ns.NOTE_MAX_CHARS)
+        sk:Paint(f.noteCount, n >= ns.NOTE_MAX_CHARS - 5 and "accent" or "muted")
+    end
+    edit:HookScript("OnTextChanged", f.UpdateNoteCount)
+
+    f.submit = sk:Button(footer, 80, 26, L["Submit"], { primary = true })
+    f.submit:SetPoint("TOPRIGHT", -14, -30)
+    f.submit:SetScript("OnClick", function()
+        if not f.selected then ns.Print(L["Choose a category first."]); return end
+        local result, reason, remaining = ns.SaveVote(state.key, f.selected, f.edit:GetText())
+        if result then
+            local raw = ns.CleanNote(f.edit:GetText())
+            if ns.FilterNote(raw) ~= raw then ns.Print(L["Offensive words in your note will be shown as asterisks."]) end
+            local score, count = ns.GetScore(state.key)
+            ns.Print(string.format(L["%s: %s saved. Karma %s."],
+                ns.ShortName(state.key), ns.CAT_BY_ID[f.selected].label,
+                ns.ColorScore(score, nil, count) .. " (" .. ns.Votes(count) .. ")"))
+            f:Flash(string.format(L["Saved: %s"], ns.CAT_BY_ID[f.selected].label))
+        elseif reason == "level" then
+            ns.Print(string.format(L["Only level %d characters can leave reports."], ns.MinReviewerLevel()))
+        elseif reason == "cooldown" then
+            ns.Print(string.format(L["You rated %s recently. You can rate them again in %s."],
+                ns.ShortName(state.key), ns.FormatDuration(remaining)))
+        elseif reason == "noplay" then
+            ns.Print(ns.IsGuildKey(state.key)
+                and L["You can rate a guild if you are a member, or if you recently played with one of its members."]
+                or string.format(L["You can only rate players you were in a group with in the last %d days."], (ns.PlayRules())))
+        elseif reason == "alt" then
+            ns.Print(string.format(L["Your character %s already reported %s."],
+                ns.ShortName(remaining), ns.ShortName(state.key)))
+        elseif reason == "self" then
+            ns.Print(L["That is one of your characters."])
+        end
+        f.edit:ClearFocus()
+        f:Refresh()
+    end)
+
+    Tip(f.submit, L["Submit"], L["Save your report. You can change or remove it during the next hour."])
+
+    f.hint = sk:Text(footer, 11, "muted")
+    f.hint:SetPoint("TOPLEFT", 14, -66)
+    f.hint:SetWidth(590)
+    f.hint:SetWordWrap(true)
+
+    ------------------------------------------------ first start: short guide over the history panel
+    local w = sk:Panel(f)
+    w:SetPoint("TOPLEFT", history, "TOPLEFT", 0, 0)
+    w:SetPoint("BOTTOMRIGHT", history, "BOTTOMRIGHT", 0, 0)
+    w:SetFrameLevel(history:GetFrameLevel() + 10)
+    w:EnableMouse(true)
+    w:Hide()
+    f.welcome = w
+    local wTitle = sk:Text(w, 16, "heading")
+    wTitle:SetPoint("TOPLEFT", 16, -14)
+    wTitle:SetText(L["Welcome to Karma of Warcraft"])
+    w.lines = {}
+    local y = -48
+    for i = 1, 5 do
+        local t = sk:Text(w, 13, "text")
+        t:SetPoint("TOPLEFT", 16, y)
+        t:SetWidth(560)
+        t:SetJustifyV("TOP")
+        t:SetWordWrap(true)
+        t:SetHeight(46)
+        w.lines[i] = t
+        y = y - 54
+    end
+    w.ok = sk:Button(w, 120, 26, L["Got it"], { primary = true })
+    w.ok:SetPoint("BOTTOMLEFT", 16, 14)
+    w.ok:SetScript("OnClick", function() ns.db.settings.welcomeSeen = true; f:Refresh() end)
+    function w:Fill()
+        local lines = {
+            string.format(L["Every character starts with %d karma. The reports of other players raise it or lower it."], ns.BASE_KARMA),
+            string.format(L["You can rate players you were in a group with in the last %d days. Your character must be level %d."], (ns.PlayRules()), ns.MinReviewerLevel()),
+            L["Open this window with the minimap button, or from the portrait menu of a player: Karma of Warcraft."],
+            L["Reports fade with time: they lose weight after 3 months and stop counting after a year. A score built on very few reports is marked as low confidence."],
+            L["Your reports, with the short note, are shared with the other users of the addon. You can turn sharing off in the options."],
+        }
+        for i, line in ipairs(lines) do self.lines[i]:SetText(TICK .. " " .. line) end
+    end
+
+    f:SetScript("OnHide", function() list:Hide() end)
+
+    ------------------------------------------------ refresh
+    local function SetFooter(self, enabled, hint)
+        self.canRate = enabled
+        self.dd:SetEnabled(enabled)
+        self.submit:SetEnabled(enabled)
+        self.edit:EnableMouse(enabled)
+        self.edit:SetAlpha(enabled and 1 or 0.5)
+        self.hint:SetText(hint or "")
+    end
+
+    local function HideRows(self)
+        for i = 1, MAX_ROWS do self.rows[i]:Hide() end
+        self.more:SetText("")
+    end
+
+    function f:Refresh()
+        self.list:Hide()
+        self.guildTarget = nil
+
+        ---- options / recent players: these views replace the karma panels
+        local special = (state.options and self.opts) or (state.quick and self.quickView)
+            or (state.recent and self.recentView) or nil
+        if self.opts then self.opts:Hide() end
+        if self.recentView then self.recentView:Hide() end
+        if self.quickView then self.quickView:Hide() end
+        self.welcome:Hide()
+        self.optionsBtn:SetText(state.options and L["Back"] or L["Options"])
+        self.recentBtn:SetText((state.recent or state.quick) and L["Back"] or L["Recent players"])
+        if special then
+            self.left:Hide(); self.history:Hide(); self.footer:Hide()
+            self:SetKarmaTitle(state.options and L["Options"] or (state.quick and L["Rate players"] or L["Recent players"]))
+            special:Show()
+            special:Refresh()
+            return
+        end
+        self.left:Show(); self.history:Show(); self.footer:Show()
+        if self.flashKey ~= state.key then self.flash:SetText("") end
+        if not ns.db.settings.welcomeSeen then self.welcome:Fill(); self.welcome:Show() end
+
+        ---- nothing found by the search
+        if state.notFound then
+            self:SetKarmaTitle(string.format(L["Karma: %s"], state.query))
+            self.name:SetText(state.query)
+            self.classLine:SetText("")
+            self.guild:SetText("")
+            self.score:SetText(sk.hex("muted") .. "-|r")
+            self.extLabel:SetText("")
+            self.extScore:SetText("")
+            self.reports:SetText("")
+            self.sameGuild:SetText("")
+            self.confidence:SetText("")
+            HideRows(self)
+            self.empty:SetText(L["Not found. Search finds the players and guilds that have reports: type the exact name and surname."])
+            self.empty:Show()
+            self.selected = nil
+            self:LayoutCategories("player")
+            self.dd:SetText(L["Choose a category…"])
+            self.edit:SetText("")
+            self.UpdateNotePlaceholder()
+            self.UpdateNoteCount()
+            self.remove:Hide()
+            SetFooter(self, false, "")
+            return
+        end
+
+        local key = state.key
+        local isGuild = ns.IsGuildKey(key)
+        local name = ns.ShortName(key)
+        local shown = isGuild and ("<" .. name .. ">") or name
+        self:SetKarmaTitle(string.format(L["Karma: %s"], shown))
+        self.name:SetText(shown)
+
+        ---- identity block
+        if isGuild then
+            self.classLine:SetText(string.format(L["Guild (%s)"], ns.GuildRuleset(key)))
+            sk:Paint(self.classLine, "accent")
+            local mine = ns.UnitGuild("player")
+            local isMine = mine and mine:lower() == name:lower() and ns.GuildRuleset(key) == ns.Ruleset()
+            self.guild:SetText(isMine and L["Your guild"] or "")
+            sk:Paint(self.guild, "muted")
+        else
+            local p = ns.db.profiles[key]
+            if p and p.className then
+                self.classLine:SetText(p.level and string.format(L["Level %d %s"], p.level, p.className) or p.className)
+                local cc = p.class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[p.class]
+                if cc then self.classLine:SetTextColor(cc.r, cc.g, cc.b) else sk:Paint(self.classLine, "muted") end
+                if p.guild then
+                    self.guild:SetText("<" .. p.guild .. ">")
+                    sk:Paint(self.guild, "accent")
+                    self.guildTarget = p.guild
+                else
+                    self.guild:SetText(L["No guild"])
+                    sk:Paint(self.guild, "muted")
+                end
+            else
+                self.classLine:SetText(L["Unknown class"])
+                sk:Paint(self.classLine, "muted")
+                self.guild:SetText("")
+            end
+        end
+
+        ---- the two karma values
+        local score, count, _, same, outside = ns.GetScore(key)
+        self.score:SetText(ns.ColorScore(score, 30, count))
+        self.extLabel:SetText(isGuild and L["WITHOUT MEMBERS"] or L["WITHOUT SAME GUILD"])
+        self.extScore:SetText(ns.ColorScore(outside, 20, count))
+        self.reports:SetText(ns.Votes(count))
+        self.confidence:SetText(ns.LowConfidence(count)
+            and string.format(L["Low confidence: only %s so far. Take this score with care."], ns.Votes(count)) or "")
+        self.sameGuild:SetText(same > 0
+            and string.format(isGuild and L["%d from members"] or L["%d from same guild"], same) or "")
+
+        ---- history
+        local entries = ns.GetVotes(key)
+        for i = 1, MAX_ROWS do
+            local row, e = self.rows[i], entries[i]
+            if e then
+                local title = e.cat.label
+                if e.mine then title = title .. "  " .. sk.hex("accent") .. "[" .. L["You"] .. "]|r" end
+                if e.same then
+                    title = title .. "  " .. sk.hex("muted") .. "[" .. (isGuild and L["Member"] or L["Same guild"]) .. "]|r"
+                end
+                if e.weight == 0 then
+                    title = title .. "  " .. sk.hex("muted") .. "[" .. L["Expired"] .. "]|r"
+                end
+                row.title:SetText(title)
+                local sub = ns.TimeAgo(e.t)
+                if e.note and e.note ~= "" and (e.mine or ns.db.settings.showNotes ~= false) then
+                    sub = sub .. " - " .. ns.FilterNote(e.note)
+                end
+                row.sub:SetText(sub)
+                row.delta:SetText(e.weight == 0 and "0" or ns.FormatNumber(e.cat.weight * e.weight, true))
+                sk:Paint(row.delta, e.weight == 0 and "muted" or (e.cat.weight > 0 and "green" or "red"))
+                row:Show()
+            else
+                row:Hide()
+            end
+        end
+        self.more:SetText(#entries > MAX_ROWS and string.format(L["… and %d more"], #entries - MAX_ROWS) or "")
+        if #entries == 0 then self.empty:Show() else self.empty:Hide() end
+
+        ---- new report / edit
+        local store = ns.Store(key)
+        local mine = store[key] and store[key][ns.me]
+        local remaining = ns.CooldownRemaining(key)
+
+        self:LayoutCategories(isGuild and "guild" or "player")
+        self.selected = mine and mine.cat or nil
+        local cat = self.selected and ns.CAT_BY_ID[self.selected]
+        self.dd:SetText(cat and CategoryText(cat) or L["Choose a category…"])
+        self.edit:SetText(mine and mine.note or "")
+        self.UpdateNotePlaceholder()
+        self.UpdateNoteCount()
+        if mine and key ~= ns.me then self.remove:Show() else self.remove:Hide() end
+
+        local alt = (not mine) and ns.AltReporter(key) or nil
+        if key == ns.me then
+            SetFooter(self, false, L["You can't rate yourself."])
+        elseif ns.db.myChars[key] then
+            SetFooter(self, false, L["That is one of your characters."])
+        elseif not ns.CanReview() then
+            SetFooter(self, false, string.format(L["Only level %d characters can leave reports."], ns.MinReviewerLevel()))
+        elseif alt then
+            SetFooter(self, false, string.format(L["Your character %s already reported %s."], ns.ShortName(alt), name))
+        elseif remaining == 0 and not ns.HavePlayedWith(key) then
+            SetFooter(self, false, isGuild
+                and L["You can rate a guild if you are a member, or if you recently played with one of its members."]
+                or string.format(L["You can only rate players you were in a group with in the last %d days."], (ns.PlayRules())))
+        elseif remaining > 0 and not mine then
+            SetFooter(self, false, string.format(L["You rated %s recently. You can rate them again in %s."],
+                name, ns.FormatDuration(remaining)))
+        elseif remaining > 0 then
+            SetFooter(self, true, string.format(L["You can edit or remove this rating for the next %s."],
+                ns.FormatDuration(remaining)))
+        else
+            SetFooter(self, true, "")
+        end
+
+        ---- what to say when there is nothing in the history yet
+        if #entries == 0 then
+            local text
+            if key == ns.me then
+                text = string.format(L["No reports about you yet. You start at %d karma; it changes as other players rate you."], ns.BASE_KARMA)
+            elseif self.canRate then
+                text = L["No reports yet. Be the first: choose a category below and press Submit."]
+            elseif isGuild then
+                text = L["No reports yet. You can rate a guild if you are a member, or after playing with one of its members."]
+            else
+                text = L["No reports yet. You can rate this player after you have been in a group together."]
+            end
+            self.empty:SetText(text)
+        end
+    end
+
+    f.opts = ns.BuildOptionsView and ns.BuildOptionsView(f, sk) or nil
+    f.recentView = ns.BuildRecentView and ns.BuildRecentView(f, sk) or nil
+    f.quickView = ns.BuildQuickView and ns.BuildQuickView(f, sk) or nil
+    return f
+end
+
+local function GetWindow()
+    local id = ns.db.settings.theme
+    if not windows[id] then windows[id] = Build(ns.NewSkin(id), id) end
+    return windows[id]
+end
+
+---------------------------------------------------------------- public API
+-- Show a player or a guild (key = "Name-Surname" or "Guild Name#ruleset"). Works even
+-- with no data yet: the first report creates the record. unit: optional unit token.
+function ns.OpenDialog(key, unit)
+    if not key then
+        ns.Print(L["No player specified (select a target or type a name)."])
+        return
+    end
+    if not ns.IsGuildKey(key) then
+        if key == ns.me then unit = "player" end
+        ns.CacheProfile(key, unit)
+    end
+    if ns.Sync then ns.Sync.Query(key) end
+    state.key, state.notFound, state.query = key, false, nil
+    state.options, state.recent, state.quick = false, false, false
+    dialog = GetWindow()
+    dialog.search:SetText("")
+    dialog.search:ClearFocus()
+    dialog.UpdateSearchPlaceholder()
+    dialog:Refresh()
+    dialog:Show()
+end
+
+-- A guild of your own ruleset, by name.
+function ns.OpenGuild(name)
+    local gk = ns.GuildKey(name)
+    if gk then
+        ns.OpenDialog(gk)
+    else
+        ns.Print(L["No guild specified."])
+    end
+end
+
+-- Home screen: your own karma.
+function ns.OpenHome()
+    ns.OpenDialog(ns.me)
+end
+
+function ns.ToggleHome()
+    if dialog and dialog:IsShown() then dialog:Hide() else ns.OpenHome() end
+end
+
+-- Search among players and guilds that have data. "Not found" if nobody ever reported them.
+function ns.SearchPlayer(text)
+    text = text and text:gsub("^%s+", ""):gsub("%s+$", "") or ""
+    if text == "" then return end
+    local key = ns.FindPlayer(text) or ns.FindGuild(text)
+    if key then
+        if key == ns.me then ns.CacheProfile(key, "player") end
+        state.key, state.notFound, state.query = key, false, nil
+    else
+        state.key, state.notFound, state.query = nil, true, text
+    end
+    state.options, state.recent, state.quick = false, false, false
+    dialog = GetWindow()
+    dialog:Refresh()
+    dialog:Show()
+end
+
+-- Options view (inside the window). OpenOptions always shows it; ToggleOptionsView is the
+-- window button (Options <-> Back); ToggleOptions is the minimap right-click.
+local function EnsureTarget()
+    -- coming straight to the options (minimap right-click): "Back" shows your own karma
+    if not state.key and not state.notFound then
+        state.key = ns.me
+        if ns.me then ns.CacheProfile(ns.me, "player") end
+    end
+end
+
+function ns.OpenOptions()
+    EnsureTarget()
+    state.options, state.recent, state.quick = true, false, false
+    dialog = GetWindow()
+    dialog:Refresh()
+    dialog:Show()
+end
+
+function ns.ToggleOptionsView()
+    EnsureTarget()
+    state.options = not state.options
+    if state.options then state.recent, state.quick = false, false end
+    dialog = GetWindow()
+    dialog:Refresh()
+end
+
+function ns.OpenRecent()
+    EnsureTarget()
+    state.options, state.recent, state.quick = false, true, false
+    dialog = GetWindow()
+    dialog:Refresh()
+    dialog:Show()
+end
+
+function ns.ToggleRecentView()
+    EnsureTarget()
+    if state.quick then
+        state.quick, state.recent = false, false             -- "Back" from the quick rating
+    else
+        state.recent = not state.recent
+        if state.recent then state.options = false end
+    end
+    dialog = GetWindow()
+    dialog:Refresh()
+end
+
+-- Rate the players you played with, one after the other.
+function ns.OpenQuick()
+    EnsureTarget()
+    state.options, state.recent, state.quick = false, false, true
+    dialog = GetWindow()
+    if dialog.quickView then dialog.quickView:Reset() end
+    dialog:Refresh()
+    dialog:Show()
+end
+
+-- The welcome guide is shown again (the "?" button).
+function ns.ShowWelcome()
+    ns.db.settings.welcomeSeen = nil
+    state.options, state.recent, state.quick = false, false, false
+    EnsureTarget()
+    dialog = GetWindow()
+    dialog:Refresh()
+    dialog:Show()
+end
+
+-- Back to the karma view after the quick rating is finished.
+function ns.CloseQuick()
+    state.quick = false
+    dialog = GetWindow()
+    dialog:Refresh()
+end
+
+function ns.ToggleOptions()
+    if dialog and dialog:IsShown() and state.options then dialog:Hide() else ns.OpenOptions() end
+end
+
+-- Called when reports about `target` arrive from other users.
+function ns.NotifyDataChanged(target)
+    if dialog and dialog:IsShown() and not state.notFound and state.key == target then
+        dialog:Refresh()
+    end
+end
+
+function ns.RefreshWindow()
+    if dialog and dialog:IsShown() then dialog:Refresh() end
+end
+
+-- Change the window theme; keeps position, content and visibility.
+function ns.SetTheme(id)
+    if not ns.THEME_BY_ID[id] then return false end
+    local old = dialog
+    ns.db.settings.theme = id
+    local new = GetWindow()
+    if old and old ~= new then
+        local point, _, relPoint, x, y = old:GetPoint()
+        new:ClearAllPoints()
+        new:SetPoint(point or "CENTER", UIParent, relPoint or "CENTER", x or 0, y or 0)
+        new.search:SetText(old.search:GetText())
+        new.UpdateSearchPlaceholder()
+        local shown = old:IsShown()
+        old:Hide()
+        dialog = new
+        if shown then new:Refresh(); new:Show() end
+    elseif old then
+        old:Refresh()
+    end
+    return true
+end
+
+-- Redraw the windows after a language change (texts are set when a window is built).
+function ns.RebuildWindows()
+    local old = dialog
+    local shown, point, relPoint, x, y, search
+    if old then
+        point, _, relPoint, x, y = old:GetPoint()
+        shown, search = old:IsShown(), old.search:GetText()
+    end
+    for _, w in pairs(windows) do w:Hide() end
+    for id in pairs(windows) do windows[id] = nil end
+    if old then
+        dialog = GetWindow()
+        dialog:ClearAllPoints()
+        dialog:SetPoint(point or "CENTER", UIParent, relPoint or "CENTER", x or 0, y or 0)
+        dialog.search:SetText(search or "")
+        dialog.UpdateSearchPlaceholder()
+        if shown then dialog:Refresh(); dialog:Show() end
+    end
+end
+
+function ns.SetLanguage(choice)
+    ns.db.settings.language = choice
+    ns.ApplyLanguage(choice)
+    ns.RebuildWindows()
+    if ns.RelabelOptionsPage then ns.RelabelOptionsPage() end
+end
+
+function ns.CycleTheme()
+    local current = ns.db.settings.theme
+    for i, t in ipairs(ns.THEMES) do
+        if t.id == current then
+            ns.SetTheme(ns.THEMES[i % #ns.THEMES + 1].id)
+            return
+        end
+    end
+    ns.SetTheme(ns.THEMES[1].id)
+end
