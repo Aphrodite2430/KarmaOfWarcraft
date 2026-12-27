@@ -1,10 +1,14 @@
 -- Karma of Warcraft - options view (inside the karma window)
 -- Shown instead of the karma panels when the Options button is pressed (or with /karma options and the
 -- minimap right-click). Built with the window's own skin, so it follows the theme.
+-- A menu on the left chooses the category (General, Theme, Accessibility, Experimental); the page of the chosen
+-- category is shown in a scrolling area, so there is room for more options later without making anything smaller.
 local _, ns = ...
 local L = ns.L
 
-local CARD_W, CARD_H, CARD_STEP = 250, 130, 272
+local MENU_W = 150
+local PAGE_W = 612
+local CARD_W, CARD_H, CARD_STEP = 196, 112, 208
 
 function ns.BuildOptionsView(f, sk)
     -- looked up here (not at load time) so that they follow the active language
@@ -12,6 +16,14 @@ function ns.BuildOptionsView(f, sk)
         ["modern-gold"] = L["Modern gold"],
         ["modern-dark"] = L["Modern dark"],
         ["forever"] = L["Forever"],
+        ["christmas"] = L["Christmas"],
+        ["darkmoon"] = L["Darkmoon Faire"],
+    }
+    local CATEGORIES = {
+        { id = "general", label = L["General"] },
+        { id = "theme", label = L["Theme"] },
+        { id = "access", label = L["Accessibility"] },
+        { id = "experimental", label = L["Experimental"] },
     }
 
     local p = sk:Panel(f)
@@ -19,159 +31,140 @@ function ns.BuildOptionsView(f, sk)
     p:SetPoint("BOTTOMRIGHT", -12, 12)
     p:Hide()
     p.controls = {}
-    local refreshers = {}
-
-    ---------------------------------------------------------------- theme previews
-    local head = sk:Text(p, 11, "muted")
-    head:SetPoint("TOPLEFT", 16, -12)
-    head:SetText(L["WINDOW THEME"])
-
     p.cards = {}
-    for i, t in ipairs(ns.THEMES) do
-        local x = 20 + (i - 1) * CARD_STEP
-        local sel = CreateFrame("Frame", nil, p, BackdropTemplateMixin and "BackdropTemplate" or nil)
-        sel:SetPoint("TOPLEFT", x - 3, -33)
-        sel:SetSize(CARD_W + 6, CARD_H + 6)
-        if sel.SetBackdrop then
-            sel:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 2 })
-        end
+    local refreshers = {}
+    local Tip = ns.Tip
 
-        local card = ns.BuildThemePreview(p, t.id, CARD_W, CARD_H)
-        card:SetPoint("TOPLEFT", x, -36)
-        card:SetScript("OnClick", function() ns.SetTheme(t.id) end)
-
-        local name = sk:Text(p, 12, "text")
-        name:SetPoint("TOPLEFT", x, -36 - CARD_H - 8)
-        p.cards[t.id] = { card = card, sel = sel, name = name }
+    ---------------------------------------------------------------- menu on the left
+    p.menu = {}
+    for i, cat in ipairs(CATEGORIES) do
+        local b = sk:Button(p, MENU_W, 28, cat.label, { align = "LEFT" })
+        b:SetPoint("TOPLEFT", 12, -12 - (i - 1) * 34)
+        b:SetScript("OnClick", function() p:ShowCategory(cat.id) end)
+        p.menu[cat.id] = b
     end
-    refreshers[#refreshers + 1] = function()
-        local c = sk.c
-        for id, w in pairs(p.cards) do
-            local on = (id == ns.db.settings.theme)
-            if w.sel.SetBackdropBorderColor then
-                if on then
-                    w.sel:SetBackdropBorderColor(c.accent[1], c.accent[2], c.accent[3], 1)
-                else
-                    w.sel:SetBackdropBorderColor(0, 0, 0, 0)
-                end
-            end
-            w.name:SetText((on and (sk.hex("accent") .. "> |r") or "") .. (THEME_NAMES[id] or id))
-        end
+    local divider = p:CreateTexture(nil, "ARTWORK")
+    divider:SetColorTexture(sk.c.line[1], sk.c.line[2], sk.c.line[3], sk.c.line[4] or 1)
+    divider:SetWidth(1)
+    divider:SetPoint("TOPLEFT", MENU_W + 22, -10)
+    divider:SetPoint("BOTTOMLEFT", MENU_W + 22, 10)
+
+    ---------------------------------------------------------------- scrolling area
+    local sf = CreateFrame("ScrollFrame", nil, p)
+    sf:SetPoint("TOPLEFT", MENU_W + 34, -8)
+    sf:SetPoint("BOTTOMRIGHT", -24, 8)
+    local child = CreateFrame("Frame", nil, sf)
+    child:SetSize(PAGE_W, 460)
+    sf:SetScrollChild(child)
+    sf:EnableMouseWheel(true)
+    child.contentH = 0
+
+    local bar = CreateFrame("Frame", nil, p)
+    bar:SetWidth(6)
+    bar:SetPoint("TOPRIGHT", -10, -8)
+    bar:SetPoint("BOTTOMRIGHT", -10, 8)
+    local track = bar:CreateTexture(nil, "BACKGROUND")
+    track:SetAllPoints()
+    track:SetColorTexture(sk.c.line[1], sk.c.line[2], sk.c.line[3], 0.5)
+    local thumb = CreateFrame("Button", nil, bar)
+    thumb:SetWidth(6)
+    local thumbTex = thumb:CreateTexture(nil, "OVERLAY")
+    thumbTex:SetAllPoints()
+    thumbTex:SetColorTexture(sk.c.accent[1], sk.c.accent[2], sk.c.accent[3], 0.9)
+
+    local function Num(v, fallback) v = tonumber(v); return (v and v > 0) and v or fallback end
+    local function ViewH() return Num(sf:GetHeight(), 460) end
+    local function MaxScroll() return math.max(0, (child.contentH or 0) - ViewH()) end
+    local function UpdateBar()
+        local max = MaxScroll()
+        if max <= 0 then bar:Hide(); return end
+        bar:Show()
+        local trackH = Num(bar:GetHeight(), ViewH())
+        local thumbH = math.max(24, trackH * ViewH() / (child.contentH or 1))
+        thumb:SetHeight(thumbH)
+        local pos = (math.max(0, tonumber(sf:GetVerticalScroll()) or 0) / max) * (trackH - thumbH)
+        thumb:ClearAllPoints()
+        thumb:SetPoint("TOP", bar, "TOP", 0, -pos)
+    end
+    local function SetScroll(v)
+        sf:SetVerticalScroll(math.max(0, math.min(MaxScroll(), v)))
+        UpdateBar()
+    end
+    sf:SetScript("OnMouseWheel", function(_, delta)
+        SetScroll((tonumber(sf:GetVerticalScroll()) or 0) - delta * 40)
+    end)
+    thumb:SetScript("OnMouseDown", function(self)
+        self.dragging = true
+        self.startY = select(2, GetCursorPosition())
+        self.startScroll = tonumber(sf:GetVerticalScroll()) or 0
+    end)
+    thumb:SetScript("OnMouseUp", function(self) self.dragging = false end)
+    thumb:SetScript("OnUpdate", function(self)
+        if not self.dragging then return end
+        local cy = select(2, GetCursorPosition())
+        if type(cy) ~= "number" or type(self.startY) ~= "number" then return end
+        local trackH = Num(bar:GetHeight(), ViewH())
+        local range = trackH - (tonumber(self:GetHeight()) or 24)
+        if range <= 0 then return end
+        local dy = (self.startY - cy) / Num(sf:GetEffectiveScale(), 1)
+        SetScroll(self.startScroll + dy * MaxScroll() / range)
+    end)
+
+    ---------------------------------------------------------------- pages
+    local pages = {}
+    local function NewPage(id)
+        local fr = CreateFrame("Frame", nil, child)
+        fr:SetPoint("TOPLEFT", 0, 0)
+        fr:SetSize(PAGE_W, 10)
+        fr:Hide()
+        local page = { frame = fr, y = -8 }
+        pages[id] = page
+        return page
     end
 
-    ---------------------------------------------------------------- check boxes
-    local y = -36 - CARD_H - 36
-    local function Tip(widget, title, tip)
-        if not tip then return end
-        widget:SetScript("OnEnter", function(self)
-            GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-            GameTooltip:SetText(title)
-            GameTooltip:AddLine(tip, 1, 1, 1, true)
-            GameTooltip:Show()
-        end)
-        widget:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    end
-
-    local function Check(key, label, tip, get, set)
-        local cb = sk:CheckBox(p)
-        cb:SetPoint("TOPLEFT", 18, y + 2)
+    local function Check(page, key, label, tip, get, set)
+        local cb = sk:CheckBox(page.frame)
+        cb:SetPoint("TOPLEFT", 6, page.y + 2)
         cb:SetScript("OnClick", function(self)
             set(self:GetChecked() and true or false)
             p:Refresh()
         end)
-        local fs = sk:Text(p, 13, "text")
+        local fs = sk:Text(page.frame, 13, "text")
         fs:SetPoint("LEFT", cb, "RIGHT", 8, 0)
         fs:SetText(label)
         Tip(cb, label, tip)
         p.controls[key] = cb
         refreshers[#refreshers + 1] = function() cb:SetChecked(get() and true or false) end
-        y = y - 30
+        page.y = page.y - 30
     end
 
-    Check("minimap", L["Minimap button"], L["Show or hide the button near the minimap. Left-click opens the window, right-click the options, Shift-click the debug report."],
-        function() return ns.MinimapShown() end,
-        function(v) ns.SetMinimapShown(v) end)
-    Check("sync", L["Share reports with other users"],
-        L["Uses a hidden chat channel. Your reports, including the short note, are visible to other Karma of Warcraft users."],
-        function() return ns.db.settings.sync ~= false end,
-        function(v) ns.db.settings.sync = v; ns.Sync.SetEnabled(v) end)
-    Check("notes", L["Show notes written by other users"], L["Notes are filtered for offensive words. Your own notes are always shown."],
-        function() return ns.db.settings.showNotes ~= false end,
-        function(v) ns.db.settings.showNotes = v end)
-    Check("warn", L["Warn when I join a group with low-karma players"], L["A message in the chat when someone in your group has a karma at or below the threshold."],
-        function() return ns.db.settings.warn ~= false end,
-        function(v) ns.db.settings.warn = v end)
-    -- warning threshold: free number, checked when you press Enter or leave the box.
-    -- Sits under the warning check box and is switched off with it.
-    do
-        local fs = sk:Text(p, 13, "text")
-        fs:SetPoint("TOPLEFT", 50, y - 5)
-        fs:SetWidth(250)
-        fs:SetText(string.format(L["Warning threshold (%d-%d)"], ns.THRESHOLD_MIN, ns.THRESHOLD_MAX))
-        local edit = sk:EditBox(p, 80, 24)
-        edit:SetPoint("TOPLEFT", 310, y)
-        edit:SetNumeric(true)
-        edit:SetMaxLetters(5)
-        edit:SetAutoFocus(false)
-        local function Show() edit:SetText(tostring(ns.db.settings.threshold or ns.DEFAULT_THRESHOLD)) end
-        local function Commit()
-            local text = edit:GetText() or ""
-            local n = ns.ParseThreshold(text)
-            if n then
-                ns.db.settings.threshold = n
-            elseif text ~= "" then
-                ns.Print(string.format(L["Enter a whole number between %d and %d."], ns.THRESHOLD_MIN, ns.THRESHOLD_MAX))
-            end
-            Show()                                    -- an invalid entry goes back to the current value
-        end
-        edit:SetScript("OnEnterPressed", function(self) Commit(); self:ClearFocus() end)
-        edit:SetScript("OnEditFocusLost", Commit)
-        edit:SetScript("OnEscapePressed", function(self) Show(); self:ClearFocus() end)
-        Tip(edit, L["Warning threshold"], L["Warn at or below this karma."])
-        p.controls.threshold = edit
-        p.CommitThreshold = Commit
-        refreshers[#refreshers + 1] = function()
-            local on = ns.db.settings.warn ~= false
-            if not on and edit:HasFocus() then edit:ClearFocus() end
-            if not edit:HasFocus() then Show() end
-            -- only meaningful while the warning is on
-            edit:SetEnabled(on)
-            edit:EnableMouse(on)
-            edit:SetAlpha(on and 1 or 0.4)
-            fs:SetAlpha(on and 1 or 0.4)
-        end
-        y = y - 36
+    local function Heading(page, text)
+        local h = sk:Text(page.frame, 11, "muted")
+        h:SetPoint("TOPLEFT", 6, page.y - 2)
+        h:SetText(text)
+        page.y = page.y - 22
+        return h
     end
 
-    Check("lfg", L["Karma in the Group Finder (experimental)"], L["Shows the karma of group leaders next to each group in the Group Finder."],
-        function() return ns.db.settings.lfg ~= false end,
-        function(v) ns.db.settings.lfg = v end)
+    local function Note(page, text)
+        local n = sk:Text(page.frame, 12, "muted")
+        n:SetPoint("TOPLEFT", 6, page.y)
+        n:SetWidth(PAGE_W - 12)
+        n:SetWordWrap(true)
+        n:SetJustifyV("TOP")
+        n:SetText(text)
+        page.y = page.y - 34
+    end
 
-    Check("remind", L["Remind me to rate the players I played with"],
-        L["After a dungeon, raid or battleground (or when you leave a group) a small message offers to rate the players you played with for at least 5 minutes."],
-        function() return ns.db.settings.remind ~= false end,
-        function(v) ns.db.settings.remind = v end)
-
-    Check("marks", L["Icons next to scores (tick above the starting karma, cross below)"],
-        L["Helps tell good and bad scores apart without relying on colour alone."],
-        function() return ns.db.settings.marks ~= false end,
-        function(v) ns.db.settings.marks = v; if ns.RefreshWindow then ns.RefreshWindow() end end)
-
-    ---------------------------------------------------------------- number and language
-    y = y - 8
-    local line = sk:Line(p)
-    line:SetPoint("TOPLEFT", 16, y + 4)
-    line:SetPoint("TOPRIGHT", -16, y + 4)
-    y = y - 14
-
-    -- language: one button, each click goes to the next entry
+    ---------------------------------------------------------------- General
     do
-        local fs = sk:Text(p, 13, "text")
-        fs:SetPoint("TOPLEFT", 20, y - 5)
-        fs:SetWidth(280)
+        local g = NewPage("general")
+        local fs = sk:Text(g.frame, 13, "text")
+        fs:SetPoint("TOPLEFT", 6, g.y - 5)
+        fs:SetWidth(230)
         fs:SetText(L["Language"])
-        local b = sk:Button(p, 200, 24, "")
-        b:SetPoint("TOPLEFT", 310, y)
+        local b = sk:Button(g.frame, 200, 24, "")
+        b:SetPoint("TOPLEFT", 250, g.y)
         local order = { "auto" }
         for _, l in ipairs(ns.LANGUAGES) do order[#order + 1] = l.code end
         b:SetScript("OnClick", function()
@@ -190,10 +183,191 @@ function ns.BuildOptionsView(f, sk)
                 b:SetText(ns.LanguageName(cur))
             end
         end
+        g.y = g.y - 34
+
+        local report = sk:Button(g.frame, 270, 24, L["Report a problem"])
+        report:SetPoint("TOPLEFT", 250, g.y)
+        report:SetScript("OnClick", function() ns.ShowReport() end)
+        Tip(report, L["Report a problem"], L["Opens a small window with the address of the comments of the addon on CurseForge, to copy."])
+        p.controls.report = report
+        g.y = g.y - 40
+
+        local line = sk:Line(g.frame)
+        line:SetPoint("TOPLEFT", 6, g.y + 12)
+        line:SetPoint("TOPRIGHT", -6, g.y + 12)
+        g.y = g.y - 8
+
+        Check(g, "minimap", L["Minimap button"], L["Show or hide the button near the minimap. Left-click opens the window, right-click the options, Shift-click the debug report."],
+            function() return ns.MinimapShown() end,
+            function(v) ns.SetMinimapShown(v) end)
+        Check(g, "sync", L["Share reports with other users"],
+            L["Uses a hidden chat channel. Your reports, including the short note, are visible to other Karma of Warcraft users."],
+            function() return ns.db.settings.consent == true and ns.db.settings.sync ~= false end,
+            function(v) ns.db.settings.sync = v; if v then ns.db.settings.consent = true end; ns.Sync.SetEnabled(v) end)
+        Check(g, "notes", L["Show notes written by other users"], L["Notes are filtered for offensive words. Your own notes are always shown."],
+            function() return ns.db.settings.showNotes ~= false end,
+            function(v) ns.db.settings.showNotes = v end)
+        Check(g, "warn", L["Warn when I join a group with low-karma players"], L["A message in the chat when someone in your group has a karma at or below the threshold."],
+            function() return ns.db.settings.warn ~= false end,
+            function(v) ns.db.settings.warn = v end)
+        -- warning threshold: free number, checked when you press Enter or leave the box.
+        -- Sits under the warning check box and is switched off with it.
+        do
+            local label = sk:Text(g.frame, 13, "text")
+            label:SetPoint("TOPLEFT", 38, g.y - 5)
+            label:SetWidth(250)
+            label:SetText(string.format(L["Warning threshold (%d-%d)"], ns.THRESHOLD_MIN, ns.THRESHOLD_MAX))
+            local edit = sk:EditBox(g.frame, 80, 24)
+            edit:SetPoint("TOPLEFT", 300, g.y)
+            edit:SetNumeric(true)
+            edit:SetMaxLetters(5)
+            edit:SetAutoFocus(false)
+            local function Show() edit:SetText(tostring(ns.db.settings.threshold or ns.DEFAULT_THRESHOLD)) end
+            local function Commit()
+                local text = edit:GetText() or ""
+                local n = ns.ParseThreshold(text)
+                if n then
+                    ns.db.settings.threshold = n
+                elseif text ~= "" then
+                    ns.Print(string.format(L["Enter a whole number between %d and %d."], ns.THRESHOLD_MIN, ns.THRESHOLD_MAX))
+                end
+                Show()                                    -- an invalid entry goes back to the current value
+            end
+            edit:SetScript("OnEnterPressed", function(self) Commit(); self:ClearFocus() end)
+            edit:SetScript("OnEditFocusLost", Commit)
+            edit:SetScript("OnEscapePressed", function(self) Show(); self:ClearFocus() end)
+            Tip(edit, L["Warning threshold"], L["Warn at or below this karma."])
+            p.controls.threshold = edit
+            p.CommitThreshold = Commit
+            refreshers[#refreshers + 1] = function()
+                local on = ns.db.settings.warn ~= false
+                if not on and edit:HasFocus() then edit:ClearFocus() end
+                if not edit:HasFocus() then Show() end
+                -- only meaningful while the warning is on
+                edit:SetEnabled(on)
+                edit:EnableMouse(on)
+                edit:SetAlpha(on and 1 or 0.4)
+                label:SetAlpha(on and 1 or 0.4)
+            end
+            g.y = g.y - 33
+        end
+        Check(g, "remind", L["Remind me to rate the players I played with"],
+            L["When you leave a group, a small message offers to rate the players you played with for at least 5 minutes. A number on the minimap button shows how many are waiting."],
+            function() return ns.db.settings.remind ~= false end,
+            function(v) ns.db.settings.remind = v end)
+        g.height = -g.y + 12
+    end
+
+    ---------------------------------------------------------------- Theme
+    do
+        local t = NewPage("theme")
+        Heading(t, L["WINDOW THEME"])
+        local PER_ROW, ROW_STEP = 3, CARD_H + 38
+        local rows = math.ceil(#ns.THEMES / PER_ROW)
+        local top = t.y
+        for i, th in ipairs(ns.THEMES) do
+            local x = 6 + ((i - 1) % PER_ROW) * CARD_STEP
+            t.y = top - math.floor((i - 1) / PER_ROW) * ROW_STEP
+            local sel = CreateFrame("Frame", nil, t.frame, BackdropTemplateMixin and "BackdropTemplate" or nil)
+            sel:SetPoint("TOPLEFT", x - 3, t.y + 3)
+            sel:SetSize(CARD_W + 6, CARD_H + 6)
+            if sel.SetBackdrop then
+                sel:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 2 })
+            end
+            local card = ns.BuildThemePreview(t.frame, th.id, CARD_W, CARD_H)
+            card:SetPoint("TOPLEFT", x, t.y)
+            card:SetScript("OnClick", function() ns.SetTheme(th.id) end)
+            local name = sk:Text(t.frame, 12, "text")
+            name:SetPoint("TOPLEFT", x, t.y - CARD_H - 8)
+            p.cards[th.id] = { card = card, sel = sel, name = name }
+        end
+        t.y = top - rows * ROW_STEP
+        refreshers[#refreshers + 1] = function()
+            local c = sk.c
+            for id, w in pairs(p.cards) do
+                local on = (id == ns.db.settings.theme)
+                if w.sel.SetBackdropBorderColor then
+                    if on then
+                        w.sel:SetBackdropBorderColor(c.accent[1], c.accent[2], c.accent[3], 1)
+                    else
+                        w.sel:SetBackdropBorderColor(0, 0, 0, 0)
+                    end
+                end
+                w.name:SetText((on and (sk.hex("accent") .. "> |r") or "") .. (THEME_NAMES[id] or id))
+            end
+        end
+        t.height = -t.y + 12
+    end
+
+    ---------------------------------------------------------------- Accessibility
+    do
+        local a = NewPage("access")
+        Heading(a, L["WINDOW SIZE"])
+        local minus = sk:Button(a.frame, 28, 24, "-")
+        minus:SetPoint("TOPLEFT", 6, a.y)
+        local pct = sk:Text(a.frame, 13, "text")
+        pct:SetPoint("LEFT", minus, "RIGHT", 6, 0)
+        pct:SetWidth(50)
+        pct:SetJustifyH("CENTER")
+        local plus = sk:Button(a.frame, 28, 24, "+")
+        plus:SetPoint("LEFT", pct, "RIGHT", 6, 0)
+        local reset = sk:Button(a.frame, 100, 24, L["Reset"])
+        reset:SetPoint("LEFT", plus, "RIGHT", 16, 0)
+        local function Step(d) ns.SetWindowScale(ns.GetWindowScale() + d) end
+        plus:SetScript("OnClick", function() Step(0.05) end)
+        minus:SetScript("OnClick", function() Step(-0.05) end)
+        reset:SetScript("OnClick", function() ns.ResetWindow(); p:Refresh() end)
+        Tip(plus, L["Window size"], L["Make the window bigger."])
+        Tip(minus, L["Window size"], L["Make the window smaller."])
+        Tip(reset, L["Reset"], L["Puts the window back in the centre at the normal size."])
+        p.controls.scaleUp, p.controls.scaleDown, p.controls.scaleReset = plus, minus, reset
+        refreshers[#refreshers + 1] = function()
+            pct:SetText(string.format("%d%%", math.floor(ns.GetWindowScale() * 100 + 0.5)))
+        end
+        a.y = a.y - 34
+        Note(a, L["You can also drag the grip in the bottom-right corner of the window."])
+        a.y = a.y - 8
+        Check(a, "marks", L["Icons next to scores (tick above the starting karma, cross below)"],
+            L["Helps tell good and bad scores apart without relying on colour alone."],
+            function() return ns.db.settings.marks ~= false end,
+            function(v) ns.db.settings.marks = v; if ns.RefreshWindow then ns.RefreshWindow() end end)
+        a.height = -a.y + 12
+    end
+
+    ---------------------------------------------------------------- Experimental
+    do
+        local e = NewPage("experimental")
+        Note(e, L["These options are experimental: they may change or disappear in a future version."])
+        Check(e, "lfg", L["Karma in the Group Finder (experimental)"], L["Shows the karma of group leaders next to each group in the Group Finder."],
+            function() return ns.db.settings.lfg ~= false end,
+            function(v) ns.db.settings.lfg = v end)
+        Check(e, "words", L["Words instead of numbers for karma (experimental)"],
+            L["Shows a word (Trusted, Risky, Avoid...) next to the number in tooltips, lists and the karma window. The score itself does not change."],
+            function() return ns.db.settings.wordScale == true end,
+            function(v) ns.db.settings.wordScale = v; if ns.RefreshWindow then ns.RefreshWindow() end end)
+        e.height = -e.y + 12
+    end
+
+    ---------------------------------------------------------------- category switching
+    function p:ShowCategory(id)
+        if not pages[id] then id = "general" end
+        p.category = id
+        ns.optionsCategory = id                       -- remembered when the window is rebuilt (theme, language)
+        for pid, page in pairs(pages) do page.frame:SetShown(pid == id) end
+        for _, cat in ipairs(CATEGORIES) do
+            local on = (cat.id == id)
+            p.menu[cat.id]:SetText((on and (sk.hex("accent") .. "> |r") or "") .. cat.label)
+        end
+        child.contentH = pages[id].height or 0
+        child:SetHeight(math.max(child.contentH, ViewH()))
+        SetScroll(0)
     end
 
     function p:Refresh()
         for _, fn in ipairs(refreshers) do fn() end
+        UpdateBar()
     end
+    p:SetScript("OnShow", function() p:ShowCategory(p.category or "general") end)
+    p:ShowCategory(ns.optionsCategory or "general")
     return p
 end

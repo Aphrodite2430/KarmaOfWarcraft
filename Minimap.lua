@@ -24,8 +24,16 @@ local function Settings()
     return s.minimap
 end
 
+local function Pending()
+    return (ns.Played and ns.Played.PendingCount and ns.Played.PendingCount()) or 0
+end
+
 local function ShowTooltip(tooltip)
     tooltip:SetText("Karma of Warcraft")
+    local n = Pending()
+    if n > 0 then
+        tooltip:AddLine(string.format(L["Players to rate: %d. Ctrl-click to rate them."], n), 1, 0.82, 0)
+    end
     tooltip:AddLine(L["Left-click: open your karma"], 1, 1, 1)
     tooltip:AddLine(L["Right-click: options"], 1, 1, 1)
     tooltip:AddLine(L["Shift-click: debug report"], 1, 1, 1)
@@ -41,6 +49,7 @@ local function CreateWithLib()
         OnClick = function(_, button)
             if button == "RightButton" then ns.ToggleOptions()
             elseif IsShiftKeyDown() then ns.ShowDebug()
+            elseif IsControlKeyDown() and Pending() > 0 then ns.OpenQuick()
             else ns.ToggleHome() end
         end,
         OnTooltipShow = ShowTooltip,
@@ -84,8 +93,9 @@ local function CreateFallback()
 
     button:SetScript("OnClick", function(_, btn)
         if btn == "RightButton" then ns.ToggleOptions()
-            elseif IsShiftKeyDown() then ns.ShowDebug()
-            else ns.ToggleHome() end
+        elseif IsShiftKeyDown() then ns.ShowDebug()
+        elseif IsControlKeyDown() and Pending() > 0 then ns.OpenQuick()
+        else ns.ToggleHome() end
     end)
     button:SetScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_LEFT")
@@ -110,6 +120,42 @@ local function CreateFallback()
 
     Reposition()
     if Settings().hide then button:Hide() end
+end
+
+---------------------------------------------------------------- number of players to rate
+-- A small red square with the number at the corner of the button. A number, not only a colour, tells you
+-- that something is waiting. It is hidden when there is nobody to rate or the reminder is off.
+local function ButtonFrame()
+    if useLib then
+        if DBIcon.GetMinimapButton then return DBIcon:GetMinimapButton(LDB_NAME) end
+        return _G["LibDBIcon10_" .. LDB_NAME]
+    end
+    return button
+end
+
+function ns.UpdateMinimapBadge()
+    local f = ButtonFrame()
+    if not f then return end
+    local n = Pending()
+    local b = f.KarmaOfWarcraftBadge
+    if n <= 0 then
+        if b then b:Hide() end
+        return
+    end
+    if not b then
+        b = CreateFrame("Frame", nil, f)
+        b:SetSize(16, 16)
+        b:SetPoint("TOPRIGHT", f, "TOPRIGHT", 3, 3)
+        b:SetFrameLevel(f:GetFrameLevel() + 6)
+        b.bg = b:CreateTexture(nil, "BACKGROUND")
+        b.bg:SetAllPoints()
+        b.bg:SetColorTexture(0.75, 0.1, 0.1, 1)
+        b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+        b.text:SetPoint("CENTER", 0, 0)
+        f.KarmaOfWarcraftBadge = b
+    end
+    b.text:SetText(n > 9 and "9+" or tostring(n))
+    b:Show()
 end
 
 ---------------------------------------------------------------- public
@@ -139,5 +185,7 @@ end
 ns.RegisterModule({
     OnLogin = function()
         if useLib then CreateWithLib() else CreateFallback() end
+        C_Timer.After(3, ns.UpdateMinimapBadge)
+        C_Timer.NewTicker(10, ns.UpdateMinimapBadge)      -- people come and go while you play
     end,
 })

@@ -30,10 +30,7 @@ CurseForge.
 1. Sign in at <https://www.curseforge.com/> and open the author console (*Create a project*). Game: World of Warcraft.
    Take name, summary and description from `docs/CURSEFORGE.md`. Logo: `branding/KarmaOfWarcraft_logo_512.png`.
    License: GPL-3.0. Source code link: your GitHub repository.
-2. Note the **project ID** (*About this project*). Add this line to `KarmaOfWarcraft.toc`:
-   ```
-   ## X-Curse-Project-ID: <the number>
-   ```
+2. The **project ID** (1898809) is already in `KarmaOfWarcraft.toc` (`## X-Curse-Project-ID`).
 3. Create an API token (your CurseForge account, *API tokens*) and save it in GitHub as a repository secret named
    `CF_API_KEY` (*Settings > Secrets and variables > Actions > New repository secret*).
    The `GITHUB_TOKEN` of the release workflow needs no setup.

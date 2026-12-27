@@ -110,17 +110,16 @@ function ns.BuildQuickView(f, sk)
 
     ---------------------------------------------------------------- logic
     -- who can be rated right now, most recent first
-    function p:Reset()
+    function p:Reset(only)
         self.needReset = false
         self.queue, self.i, self.saved, self.selected = {}, 1, 0, false
         self.msg:SetText("")
         self.edit:SetText("")
-        for _, e in ipairs(ns.Played.List({ unrated = true })) do
-            local key = e.key
-            if key ~= ns.me and not ns.db.myChars[key] and not ns.AltReporter(key) and ns.CooldownRemaining(key) == 0
-                and ns.HavePlayedWith(key) then
-                self.queue[#self.queue + 1] = e
-            end
+        self.queue = ns.Played.Rateable()
+        if only then
+            local kept = {}
+            for _, e in ipairs(self.queue) do if only[e.key] then kept[#kept + 1] = e end end
+            self.queue = kept
         end
     end
 
@@ -162,15 +161,7 @@ function ns.BuildQuickView(f, sk)
             sk:Paint(self.msg, "green")
             return
         end
-        local text
-        if reason == "level" then text = string.format(L["Only level %d characters can leave reports."], ns.MinReviewerLevel())
-        elseif reason == "cooldown" then
-            text = string.format(L["You rated %s recently. You can rate them again in %s."], ns.ShortName(e.key), ns.FormatDuration(remaining))
-        elseif reason == "noplay" then
-            text = string.format(L["You can only rate players you were in a group with in the last %d days."], (ns.PlayRules()))
-        elseif reason == "alt" then text = string.format(L["Your character %s already reported %s."], ns.ShortName(remaining), ns.ShortName(e.key))
-        elseif reason == "self" then text = L["That is one of your characters."]
-        else text = L["This report could not be saved."] end
+        local text = ns.SaveErrorText(e.key, reason, remaining)
         self.msg:SetText(text)
         sk:Paint(self.msg, "accent")
     end

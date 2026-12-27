@@ -2,6 +2,8 @@
 --   modern-gold : flat dark panels with gold accents (the original look)
 --   modern-dark : the same layout in neutral dark greys ("dark mode")
 --   forever     : native Warcraft frames, buttons and text colours
+--   christmas   : the modern layout in pine green, cranberry red and gold
+--   darkmoon    : the modern layout in night-sky violet and fairground orange (Darkmoon Faire)
 -- A "skin" is a set of widget factories bound to one theme. The window is built
 -- once per theme (see Dialog.lua); switching themes swaps windows.
 local _, ns = ...
@@ -38,6 +40,36 @@ ns.THEMES = {
             btnText = { 0.88, 0.88, 0.91 },
             primaryBg = { 0.85, 0.70, 0.35, 1 }, primaryHover = { 0.93, 0.78, 0.42, 1 }, primaryText = { 0.08, 0.07, 0.04 },
             inputBg = { 0.04, 0.04, 0.05, 1 }, inputBorder = { 0.30, 0.30, 0.35, 1 },
+        },
+    },
+    {
+        id = "christmas", style = "modern",                    -- pine green, cranberry red and gold
+        c = {
+            window = { 0.045, 0.10, 0.075, 0.98 }, windowBorder = { 0.72, 0.16, 0.18, 1 },
+            titlebar = { 0.30, 0.07, 0.09, 1 }, heading = { 0.98, 0.90, 0.62 },
+            panel = { 0.065, 0.13, 0.10, 0.94 }, panelBorder = { 0.17, 0.32, 0.23, 1 },
+            line = { 0.17, 0.32, 0.23, 1 },
+            text = { 0.94, 0.96, 0.93 }, muted = { 0.68, 0.77, 0.70 },
+            green = { 0.45, 0.88, 0.55 }, red = { 1.00, 0.50, 0.45 }, accent = { 0.95, 0.78, 0.30 },
+            btnBg = { 0.085, 0.16, 0.12, 1 }, btnBorder = { 0.80, 0.62, 0.26, 1 }, btnHover = { 0.15, 0.27, 0.19, 1 },
+            btnText = { 0.94, 0.96, 0.93 },
+            primaryBg = { 0.78, 0.16, 0.18, 1 }, primaryHover = { 0.88, 0.24, 0.26, 1 }, primaryText = { 1.00, 0.97, 0.92 },
+            inputBg = { 0.03, 0.07, 0.05, 1 }, inputBorder = { 0.40, 0.60, 0.45, 1 },
+        },
+    },
+    {
+        id = "darkmoon", style = "modern",                     -- night-sky violet with fairground orange
+        c = {
+            window = { 0.07, 0.05, 0.11, 0.98 }, windowBorder = { 0.82, 0.46, 0.15, 1 },
+            titlebar = { 0.18, 0.09, 0.21, 1 }, heading = { 1.00, 0.74, 0.38 },
+            panel = { 0.11, 0.08, 0.16, 0.94 }, panelBorder = { 0.37, 0.21, 0.41, 1 },
+            line = { 0.37, 0.21, 0.41, 1 },
+            text = { 0.95, 0.90, 0.89 }, muted = { 0.73, 0.65, 0.75 },
+            green = { 0.50, 0.90, 0.62 }, red = { 1.00, 0.50, 0.46 }, accent = { 0.98, 0.64, 0.22 },
+            btnBg = { 0.13, 0.08, 0.17, 1 }, btnBorder = { 0.82, 0.46, 0.15, 1 }, btnHover = { 0.25, 0.14, 0.28, 1 },
+            btnText = { 0.95, 0.90, 0.89 },
+            primaryBg = { 0.95, 0.55, 0.15, 1 }, primaryHover = { 1.00, 0.66, 0.26, 1 }, primaryText = { 0.12, 0.05, 0.02 },
+            inputBg = { 0.05, 0.03, 0.08, 1 }, inputBorder = { 0.47, 0.29, 0.52, 1 },
         },
     },
     {
@@ -83,7 +115,7 @@ function ns.NewSkin(id)
 
     function sk:Text(parent, size, key, flags)
         local fs = parent:CreateFontString(nil, "OVERLAY")
-        fs:SetFont(STANDARD_TEXT_FONT, size, flags or "")
+        fs:SetFont(ns.TextFont(), size, flags or "")
         self:Paint(fs, key or "text")
         fs:SetJustifyH("LEFT")
         fs:SetWordWrap(false)
@@ -139,7 +171,7 @@ function ns.NewSkin(id)
         b:SetSize(w, h)
         Flat(b, bg, border)
         b.label = b:CreateFontString(nil, "OVERLAY")
-        b.label:SetFont(STANDARD_TEXT_FONT, 13, "")
+        b.label:SetFont(ns.TextFont(), 13, "")
         b.label:SetTextColor(txt[1], txt[2], txt[3])
         b.label:SetWordWrap(false)
         if opts.align == "LEFT" then
@@ -181,7 +213,7 @@ function ns.NewSkin(id)
         local e = CreateFrame("EditBox", nil, parent, BACKDROP)
         e:SetSize(w, h)
         Flat(e, c.inputBg, c.inputBorder)
-        e:SetFont(STANDARD_TEXT_FONT, 13, "")
+        e:SetFont(ns.TextFont(), 13, "")
         e:SetTextColor(c.text[1], c.text[2], c.text[3])
         e:SetTextInsets(8, 8, 0, 0)
         e:SetAutoFocus(false)
@@ -282,7 +314,7 @@ function ns.BuildThemePreview(parent, id, w, h)
     end
     local function Tiny(x, y, text, col, size)
         local fs = card:CreateFontString(nil, "OVERLAY")
-        fs:SetFont(STANDARD_TEXT_FONT, size or 8, "")
+        fs:SetFont(ns.TextFont(), size or 8, "")
         fs:SetTextColor(col[1], col[2], col[3])
         fs:SetPoint("TOPLEFT", x, -y)
         fs:SetText(text)

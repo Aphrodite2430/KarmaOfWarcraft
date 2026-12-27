@@ -53,8 +53,9 @@ function ns.DebugReport()
     end
     Add("Ruleset: %s | Level: %s (can review: %s)", ns.Ruleset(), tostring(UnitLevel("player")), YesNo(ns.CanReview()))
     Add("Language: setting=%s, active=%s | Theme: %s", tostring(s.language), tostring(ns.activeLanguage), tostring(s.theme))
-    Add("Settings: sync=%s warn=%s (threshold %s) notes=%s lfg=%s remind=%s",
-        OnOff(s.sync ~= false), OnOff(s.warn ~= false), tostring(s.threshold), OnOff(s.showNotes ~= false),
+    Add("Window: scale=%s pos=%s", tostring(s.windowScale or 1), s.windowPos and table.concat({ tostring(s.windowPos[1]), tostring(s.windowPos[3]), tostring(s.windowPos[4]) }, ",") or "default")
+    Add("Settings: consent=%s sync=%s warn=%s (threshold %s) notes=%s lfg=%s remind=%s",
+        s.consent == nil and "not asked" or tostring(s.consent), OnOff(s.sync ~= false), OnOff(s.warn ~= false), tostring(s.threshold), OnOff(s.showNotes ~= false),
         OnOff(s.lfg ~= false), OnOff(s.remind ~= false))
 
     local libStub = _G.LibStub
@@ -69,6 +70,22 @@ function ns.DebugReport()
         Add("  sent %d, received %d, accepted %d, rate-limited %d, queries in/out %d/%d, errors %d",
             st.sent, st.received, st.accepted, st.dropped, st.queriesIn, st.queriesOut, st.errors)
         Add("  own messages echoed back and ignored: %d | sender name shape seen: %s", st.selfEcho or 0, st.senderShape or "none")
+        if st.joinFailed then Add("  PROBLEM: could not join the channel after several tries") end
+        if st.lastProblem then Add("  last problem: %s (%s ago) | warnings: %s", st.lastProblem, Ago(st.lastProblemAt), (function()
+            local t = {}
+            for k, v in pairs(st.problems or {}) do t[#t + 1] = k .. "=" .. v end
+            table.sort(t); return table.concat(t, ", ")
+        end)()) end
+        do
+            local t = {}
+            for k, v in pairs(st.notices or {}) do t[#t + 1] = k .. "=" .. v end
+            table.sort(t)
+            Add("  channel notices: %s | sends refused: %d (last result %s) | incoming peak per minute: %d",
+                #t > 0 and table.concat(t, ", ") or "none", st.sendRefused or 0, tostring(st.lastSendResult or "-"), st.peakPerMinute or 0)
+        end
+        if st.moveUnavailable then Add("  channel order: the client cannot swap channels, so ours stays where the server puts it") end
+        if st.moved or st.moveFailed then Add("  channel order: moved %d step(s), %d failed | channel number now %s", st.moved or 0, st.moveFailed or 0, tostring(st.channelId)) end
+        if st.migrated then Add("  old permanent channel membership left and joined again as a temporary one") end
         Add("  my key has a surname: %s%s", tostring(ns.me and ns.me:find("-", 1, true) ~= nil), st.meWithoutSurname and " (echo matched by first name only)" or "")
         Add("  connected %s | login sync %s (%d queries)", Ago(st.connectedAt), Ago(st.loginSyncAt), st.loginQueries)
     end
@@ -85,6 +102,14 @@ function ns.DebugReport()
     Add("Group: in group %s, raid %s | instance %s", YesNo(IsInGroup()), YesNo(IsInRaid and IsInRaid()),
         YesNo(IsInInstance and IsInInstance()))
 
+    if ns.Trade then
+        local ok, bad, lines, complete, cancelled, count, last = ns.Trade.Status()
+        Add("Trade probe: events %s%s", #ok > 0 and table.concat(ok, ", ") or "none", #bad > 0 and (" | NOT registered: " .. table.concat(bad, ", ")) or "")
+        Add("  ERR_TRADE_COMPLETE=%s | ERR_TRADE_CANCELLED=%s | trades counted this session: %d (last: %s)", complete, cancelled, count or 0, tostring(last))
+        if #lines == 0 then Add("  no trade seen yet (trade with someone, then run /karma debug again)") end
+        for _, l in ipairs(lines) do Add("  %s", l) end
+    end
+
     if ns.Lfg then
         local st, missing, found, sample = ns.Lfg.Status()
         Add("Group Finder: applicants %d, groups %d, hidden names %d, no name %d, errors %d", st.applicants, st.results,
@@ -95,6 +120,11 @@ function ns.DebugReport()
             Add("  row fields: %s", table.concat(sample.entry, ", "):sub(1, 700))
             Add("  result info: %s | leader name type: %s", table.concat(sample.info or {}, ", "):sub(1, 700), tostring(sample.leaderType))
         end
+        if sample.memberApi then Add("  member info (first group, member 1): %s", sample.memberApi) end
+        if sample.nSolo then Add("  rows seen: %d single players, %d groups (single = 1 member)", sample.nSolo, sample.nGroup) end
+        if sample.tip then Add("  member list: %s", sample.tip) end
+        if sample.tipError then Add("  member list error: %s", sample.tipError) end
+        if sample.draw then Add("  first drawn row: %s", sample.draw) end
         if sample.noResultID then Add("  rows without a result id seen") end
         if sample.error then Add("  last row error: %s", sample.error) end
         local funcs, mixins, frames = ns.Lfg.Scan()
@@ -125,7 +155,7 @@ local function Build()
     local f = sk:Window("KarmaOfWarcraftDebug")
     f:SetSize(680, 440)
     f:SetPoint("CENTER")
-    f:SetFrameStrata("DIALOG")
+    f:SetFrameStrata("FULLSCREEN_DIALOG")
     f:SetMovable(true)
     f:EnableMouse(true)
     f:RegisterForDrag("LeftButton")
@@ -140,7 +170,7 @@ local function Build()
     hint:SetWidth(648)
     hint:SetJustifyH("LEFT")
     hint:SetWordWrap(true)
-    hint:SetText(L["Press Ctrl+C to copy this report and paste it in your message. The window closes after copying. It contains no names, notes or secrets."])
+    hint:SetText(L["Press Ctrl+C to copy this report and paste it in your message. The window closes after copying. It contains no names of other players, no notes and no secrets."])
 
     local scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
     scroll:SetPoint("TOPLEFT", 16, -78)
@@ -170,6 +200,77 @@ local function Build()
     refresh:SetPoint("LEFT", select, "RIGHT", 8, 0)
     refresh:SetScript("OnClick", function() ns.ShowDebug() end)
     return f
+end
+
+---------------------------------------------------------------- "Report a problem"
+-- The addon cannot open a web page, so the address is shown to copy (Ctrl+C), and the window closes by itself after that.
+ns.REPORT_URL = "https://www.curseforge.com/wow/addons/karma-of-warcraft/comments"
+
+local reportWindow
+local function BuildReport()
+    local sk = ns.NewSkin(ns.db.settings.theme)
+    local f = sk:Window("KarmaOfWarcraftReport")
+    f:SetSize(620, 250)
+    f:SetPoint("CENTER")
+    f:SetFrameStrata("FULLSCREEN_DIALOG")
+    f:SetMovable(true)
+    f:EnableMouse(true)
+    f:RegisterForDrag("LeftButton")
+    f:SetScript("OnDragStart", f.StartMoving)
+    f:SetScript("OnDragStop", f.StopMovingOrSizing)
+    f:Hide()
+    tinsert(UISpecialFrames, f:GetName())
+    f:SetKarmaTitle(L["Report a problem"])
+
+    local function Para(y, h, text)
+        local t = sk:Text(f, 13, "text")
+        t:SetPoint("TOPLEFT", 16, y)
+        t:SetWidth(588)
+        t:SetHeight(h)
+        t:SetJustifyH("LEFT")
+        t:SetJustifyV("TOP")
+        t:SetWordWrap(true)
+        t:SetText(text)
+        return t
+    end
+    Para(-44, 40, L["Write a comment on the CurseForge page of the addon. Copy the address below with Ctrl+C and open it in your browser."])
+
+    local edit = sk:EditBox(f, 588, 28)
+    edit:SetPoint("TOPLEFT", 16, -92)
+    edit:SetAutoFocus(false)
+    edit:SetText(ns.REPORT_URL)
+    edit:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    edit:SetScript("OnKeyDown", function(_, key)
+        if key == "C" and ((IsControlKeyDown and IsControlKeyDown()) or (IsMetaKeyDown and IsMetaKeyDown())) then
+            C_Timer.After(0.2, function() f:Hide() end)
+        end
+    end)
+    edit:SetScript("OnTextChanged", function(self, user)
+        if user then self:SetText(ns.REPORT_URL); self:HighlightText() end     -- read-only
+    end)
+    f.edit = edit
+
+    Para(-136, 40, L["Please add the debug report to your comment: it helps a lot to find the problem."])
+
+    local debugBtn = sk:Button(f, 200, 26, L["Show the debug report"], { primary = true })
+    debugBtn:SetPoint("BOTTOMLEFT", 16, 16)
+    debugBtn:SetScript("OnClick", function() f:Hide(); ns.ShowDebug() end)
+    local close = sk:Button(f, 120, 26, L["Close"])
+    close:SetPoint("LEFT", debugBtn, "RIGHT", 8, 0)
+    close:SetScript("OnClick", function() f:Hide() end)
+    return f
+end
+
+function ns.ShowReport()
+    local ok = pcall(function()
+        reportWindow = reportWindow or BuildReport()
+        reportWindow.edit:SetText(ns.REPORT_URL)
+        reportWindow:Show()
+        if reportWindow.Raise then reportWindow:Raise() end
+        reportWindow.edit:SetFocus()
+        reportWindow.edit:HighlightText()
+    end)
+    if not ok then print("Karma of Warcraft: " .. ns.REPORT_URL) end
 end
 
 function ns.ShowDebug()

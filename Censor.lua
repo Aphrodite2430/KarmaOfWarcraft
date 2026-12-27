@@ -6,6 +6,7 @@
 -- Common tricks are handled: upper case, leetspeak (sh1t, f@ck) and stretched
 -- letters (fuuuck). Spaced-out letters (f u c k) are NOT caught.
 --
+-- Russian is not covered: the matching works on ASCII letters only.
 -- To extend: add words to a list below, or add a new list and Add() it.
 
 local _, ns = ...
@@ -20,6 +21,16 @@ local EN = {
     "nigg*", "fagg*", "kike", "tranny", "retard*", "kys",
 }
 
+local FR = {
+    "merd*", "putain*", "pute", "putes", "connard*", "connasse*", "salop*", "encul*", "nique*", "batard*",
+    "fdp", "ntm", "bordel", "couillon*", "petasse*", "trouduc",
+}
+
+local DE = {
+    "scheiss*", "arschloch*", "arsch", "fotze*", "hurensohn*", "hure", "huren", "wichser*", "schlampe*", "fick*",
+    "spast*", "missgeburt*", "drecksau*", "scheisse",
+}
+
 local IT = {
     "cazz*", "merd*", "stronz*", "vaffancul*", "affancul*", "fancul*", "puttan*",
     "troia", "troie", "coglion*", "minchi*", "culo", "culi", "zoccol*", "mignott*",
@@ -31,7 +42,7 @@ local IT = {
 -- Legitimate words that start like a stem above.
 local EXCEPTIONS = {
     niggle = true, niggled = true, niggles = true, shiitake = true, shitake = true,
-    wankel = true, retardant = true, retardants = true, cazzuola = true, cazzuole = true,
+    fickle = true, fickler = true, ficklest = true, fickleness = true, wankel = true, retardant = true, retardants = true, cazzuola = true, cazzuole = true,
 }
 
 local LEET = { ["0"] = "o", ["1"] = "i", ["3"] = "e", ["4"] = "a", ["5"] = "s", ["7"] = "t", ["@"] = "a", ["$"] = "s" }
@@ -55,6 +66,8 @@ local function Add(list)
 end
 Add(EN)
 Add(IT)
+Add(FR)
+Add(DE)
 
 local function IsOffensive(tok)
     local n = Normalize(tok)

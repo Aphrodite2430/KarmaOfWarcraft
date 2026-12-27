@@ -16,6 +16,9 @@ ns.Locales = ns.Locales or {}
 ns.LANGUAGES = {
     { code = "enUS", name = "English" },
     { code = "itIT", name = "Italiano" },
+    { code = "frFR", name = "Français" },
+    { code = "deDE", name = "Deutsch" },
+    { code = "ruRU", name = "Русский" },
 }
 
 local L = setmetatable({}, {
@@ -35,6 +38,13 @@ function ns.ApplyLanguage(choice)
     else
         ns.activeLanguage = "enUS"
     end
+end
+
+-- Font for the addon's own texts. The Russian texts need Cyrillic letters: Russian clients have a font with them,
+-- others do not in their standard font, so the one that ships with every client is used then.
+function ns.TextFont()
+    if ns.activeLanguage == "ruRU" and GetLocale and GetLocale() ~= "ruRU" then return "Fonts\\ARIALN.TTF" end
+    return STANDARD_TEXT_FONT
 end
 
 function ns.LanguageName(code)

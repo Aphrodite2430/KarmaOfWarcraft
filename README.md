@@ -16,17 +16,20 @@ A player reputation addon for **World of Warcraft: Forever**. Leave a positive o
 - **Search.** Look up any player that has at least one report. Unknown players show "Not found" with a hint on how the search works.
 - **Tooltip and group warning.** The tooltip shows a player's karma; you get an alert when someone at or below the warning threshold joins your group.
 - **Anti-spam.** One new report per player per hour. During that hour you can only edit or remove the report you just made.
-- **Reviewer level.** Only level 60 characters can leave reports (a bot filter).
-- **Sharing.** Reports, including a short note (50 characters), are exchanged with other users through a hidden channel. Only reports written by the sender are accepted. Turn it off with `/karma sync off`.
-- **Note filter.** Offensive words in notes (English and Italian) are shown as asterisks, both on the sender's side and when displaying received notes. Lists are in `Censor.lua`.
+- **Reviewer level.** Only characters of level 15 or higher (when the first dungeons open) can leave reports, and only about players within 10 levels of their own, measured when they met (group or trade). A fresh alt can no longer rate max-level players. A player whose level is not known can't be rated.
+- **Sharing.** Reports, including a short note (50 characters), are exchanged with other users through a hidden channel. Only reports written by the sender are accepted. The first time you start the addon it asks for your consent: until you answer nothing is sent or received. You can change your mind with `/karma sync on|off` or in the options.
+- **Note filter.** Offensive words in notes (English, Italian, French and German) are shown as asterisks, both on the sender's side and when displaying received notes. Lists are in `Censor.lua`.
 - **Guild karma.** Guilds have their own karma (start 1000, own categories, same rules as players). Open a guild from the guild line of a player, with `/karma guild [name]` or with the search bar.
 - **Two karma values.** Every player and guild shows a total karma and a second one without the reports written by members of the same guild (for a guild, its own members), so large guilds can't silently inflate a score.
 - **Same-guild transparency.** Reports written by a member of the reported player's guild are flagged, so large guilds can't silently inflate someone's karma. The flag does not change the score.
+- **Word scale (experimental, off by default).** Option *Words instead of numbers for karma* (or `/karma words on`): the number gets a word next to it - Exemplary (1100+), Trusted (1040+), Good (1020+), Average (980-1019), Doubtful (950+), Risky (880+), Avoid (below), or Unknown when nobody reported the player. The score itself does not change. The bands are a first proposal.
+- **My group.** A tab in *Recent players* (or `/karma group`) lists the other members of your group or raid with their karma, lowest first, and the group average.
+- **Window.** Drag it to move it; drag the corner grip (or use the options, or `/karma window scale`) to make the whole window bigger or smaller (70%-140%). Position and size are remembered.
 - **Quick rating.** After an activity (or from *Recent players*, or with `/karma quick`) you can go through the players you have not rated yet, one at a time: pick a category, write an optional note, *Submit and next*.
 - **Reliable at a glance.** A score based on fewer than 3 reports is drawn in paler colours and marked *low confidence*. A small tick (above 1000) or cross (below 1000) sits next to scores, so good and bad do not depend on colour alone (can be switched off in the options).
 - **Guidance.** A short welcome guide on first start (the `?` button shows it again), helpful empty states, tooltips on every control and on each category (with its weight and how reports age), a character counter on notes and a confirmation after each report.
-- **Themes.** `modern-gold` (default), `modern-dark` and `forever` (native Warcraft look).
-- **Localization.** English by default, Italian included, easy to extend.
+- **Themes.** `modern-gold` (default), `modern-dark`, `forever` (native Warcraft look) and two seasonal ones, `christmas` and `darkmoon` (Darkmoon Faire). They are chosen by hand: the game calendar is switched off in WoW Forever, so a theme cannot follow the holidays by itself.
+- **Localization.** English by default, with Italian, French, German and Russian (the French, German and Russian texts are machine-assisted first drafts: corrections are welcome). Easy to extend.
 
 ### Karma scale
 
@@ -70,12 +73,17 @@ If the client reports the addon as out of date, enable "Load out of date AddOns"
 | `threshold N` | Warn at or below this karma (default 960) |
 | `language [auto\|code]` | Change the addon language (default: the client's) |
 | `debug` | Report to copy for bug reports (no names or notes) |
+| `report` | How to report a problem (address of the CurseForge comments) |
 | `recent` | Players you played with recently |
 | `quick` | Rate the players you played with, one after the other |
 | `remind [on\|off]` | Reminder to rate the players you played with |
 | `options` | Open the options (inside the karma window) |
 | `minimap` | Show / hide the minimap icon |
 | `lfg [on\|off\|status]` | Karma in the Group Finder (experimental) |
+| `words [on\|off]` | Karma as words (experimental) |
+| `group` | Karma of the players in your group (the *My group* tab) |
+| `window [reset\|scale <0.7-1.4>]` | Reset the window position and size, or set its scale |
+| `debug consent [reset]` | Test only: show the consent window again (reset = also forget the answer) |
 | `sync [on\|off\|now]` | Show sharing status or turn sharing on / off |
 | `notes on\|off` | Show or hide notes written by other users |
 | `theme [name]` | Show or change the window theme |
@@ -121,7 +129,7 @@ Forever has no realms: every character belongs to one ruleset (Normal, PvP, Role
 
 ## How sharing works
 
-The addon joins a hidden chat channel (`KoWSync`) a few seconds after login and exchanges small addon messages (protocol v1, see the header of `Sync.lua`):
+The addon joins a hidden chat channel (`KoWSync`) a few seconds after login, as a temporary channel so that it takes the last free number and the game's own channels keep theirs (it does not show in your chat windows, but appears in the channel list), and exchanges small addon messages (protocol v3, see the header of `Sync.lua`):
 
 - **Report (`R`)**: sent when you create or edit a report, after connecting (your newest reports), and as a reply to a query.
 - **Remove (`D`)**: sent when you remove a report.
@@ -139,7 +147,7 @@ Messages are rate-limited (one per second) and queries are cached to keep traffi
 
 ### Who can be rated, and how reports age
 
-- You can start a report about a player only after being in a group with them within the last 14 days, however briefly. The reminder after an activity only offers players you spent at least 5 minutes with; others are still listed under *Recent players*.
+- You can start a report about a player only after being in a group with them within the last 14 days, and only if you spent at least 30 seconds together (so a layer swap or a quick invite does not count) or completed a trade with them. The reminder after you leave a group only offers players you spent at least 5 minutes with; others are still listed under *Recent players*.
   Guilds: you belong to it, or you played with one of its members.
 - A report counts fully for 3 months, at half value from 3 to 6 months, a quarter from 6 to 12 months, and not at all after 12 months.
 
@@ -160,7 +168,7 @@ and other people's alts can't be discovered.
 
 ## Privacy and what is shared
 
-Sharing can be turned off in the options or with `/karma sync off`. When it is on, each report you write is sent to other
+Sharing starts only after you accept the consent window shown at the first start (closing it without choosing means no). It can be turned off in the options or with `/karma sync off`. When it is on, each report you write is sent to other
 users of the addon through the hidden channel `KoWSync`. A message contains:
 
 - your character's name (the game adds it to every addon message; it is how receivers know who wrote the report);
@@ -186,8 +194,9 @@ can disable any add-on functionality at its discretion.
 
 ## Reporting problems
 
-Shift-click the minimap button (or type `/karma debug`), press Ctrl+C and paste the report in a
-[GitHub issue](../../issues). It contains no names of other players or notes; the *Identity* line has your own character's name,
+Use the **Report a problem** button in the options (or `/karma report`): it shows the address of the
+[CurseForge comments](https://www.curseforge.com/wow/addons/karma-of-warcraft/comments) to copy. Add the debug report
+(Shift-click the minimap button or `/karma debug`, then Ctrl+C) to your comment, or to a [GitHub issue](../../issues). It contains no names of other players or notes; the *Identity* line has your own character's name,
 which you can remove. If you use BugSack, add the errors that mention KarmaOfWarcraft.
 
 ## Translating
@@ -203,14 +212,14 @@ English text is the key. Copy `Locales/itIT.lua` to a new file named after the l
 
 ## Known limitations
 
-- The addon is open source and runs on the player's computer, so a modified client can send false data (for example a made-up reviewer level or clock). Receivers apply the rules to what they get, but cannot verify everything.
+- The addon is open source and runs on the player's computer, so a modified client can send false data (for example a made-up reviewer or target level, or clock). Receivers apply the rules to what they get, but cannot verify everything.
 - Reports are only available while their author is online (or after you have received them once): the network is not a central database.
 - A renamed or transferred character starts again from zero: reports are tied to the character's name and surname, not to an internal identifier. This is deferred on purpose.
 - The Group Finder integration is experimental: it has been seen working on the group list only, and leaders whose name the client hides show no karma.
 - Nothing has been tested with many real players yet, and the exchange between two clients has not been confirmed in practice.
 - Custom chat channels have a player cap and addon messages may be restricted in some situations (for example inside instances); behaviour on Forever still has to be confirmed in practice.
 - Class, level and guild are only known for players you have had a unit for (target, group, menu). The same-guild flag needs the guild to be known by the reviewer or by you; otherwise a report is simply not flagged.
-- Notes are free text visible to other users. They are short, sanitized and run through a word filter, but a filter is never complete (it won't catch spaced-out letters or new slang, and it only knows English and Italian). Hide notes with `/karma notes off`.
+- Notes are free text visible to other users. They are short, sanitized and run through a word filter, but a filter is never complete (it won't catch spaced-out letters or new slang, and it only knows English, Italian, French and German, not Russian). Hide notes with `/karma notes off`.
 
 ## License
 

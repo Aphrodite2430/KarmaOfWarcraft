@@ -2,7 +2,7 @@
 --
 -- While you are in a group, every TICK seconds each other player in it gets TICK seconds added in
 -- ns.db.played[name] = { t = last seen, secs = time together, guild = guild name, rem = already reminded }.
--- A new report about a player needs to have been in a group with them recently, however briefly
+-- A new report about a player needs to have been in a group with them recently, for at least MIN_LISTED seconds
 -- (ns.HavePlayedWith in Core.lua). The reminder only appears for people you spent REMIND_AFTER seconds with.
 -- When an activity ends (you leave the group, leave an instance, a dungeon or battleground finishes)
 -- and there are players you haven't rated, a small reminder appears (can be switched off in the options).
@@ -13,10 +13,13 @@ local Played = {}
 ns.Played = Played
 
 local TICK = 15
+local MIN_LISTED = ns.MinSharedSecs()   -- seconds in a group before somebody appears in the recent players and can be rated
+                               -- (layer-swap addons group and leave within moments); defined in Core.lua, not a setting
+Played.MIN_LISTED = MIN_LISTED
 local REMIND_AFTER = 300       -- seconds together before the reminder offers to rate somebody
 local NEW_SESSION_GAP = 1800       -- seconds without seeing someone: next time counts as a new activity
 local lastTick
-local wasGroup, wasInstance = false, false
+local wasGroup = false
 local toast, toastId = nil, 0
 
 ---------------------------------------------------------------- tracking
@@ -31,11 +34,15 @@ local function GroupUnits()
     return out
 end
 
+local wasInGroupTick = false
+
 function Played.Tick()
     local now = time()
     local dt = math.min(now - (lastTick or now), 60)       -- a long pause (loading screen) counts as little
     lastTick = now
-    if not IsInGroup() then return end
+    if not IsInGroup() then wasInGroupTick = false; return end
+    if not wasInGroupTick then dt = 0 end                  -- the first moment in a group counts as nothing
+    wasInGroupTick = true
     local window = ns.PlayRules() * 86400
     for _, unit in ipairs(GroupUnits()) do
         if UnitExists(unit) and not UnitIsUnit(unit, "player") and UnitIsPlayer(unit) and UnitIsConnected(unit) then
@@ -51,6 +58,8 @@ function Played.Tick()
                 e.t = now
                 local g = ns.UnitGuild(unit)
                 if g then e.guild = g end
+                local okL, lvl = pcall(UnitLevel, unit)
+                if okL and type(lvl) == "number" and lvl > 0 and not ns.issecret(lvl) then e.lvl = lvl end   -- level when we met
                 ns.CacheProfile(key, unit)
             end
         end
@@ -59,15 +68,25 @@ end
 
 -- Players you can rate now (played with long enough, recently), longest time together first.
 -- opts.unrated: only those you haven't rated; opts.fresh: only those not reminded yet;
--- opts.minSecs: only those you spent at least that long with.
+-- opts.minSecs: only those you spent at least that long with (never less than MIN_LISTED);
+-- opts.inRange: only those whose level allows a report (the others have levelProblem = "range" / "unknown").
+-- Players cleared from the list stay hidden until you are in a group with them again.
 function Played.List(opts)
     opts = opts or {}
     local out = {}
+    local minSecs = math.max(opts.minSecs or 0, MIN_LISTED)
     for key, e in pairs(ns.db.played) do
-        if ns.PlayedEntry(key) then
+        if ns.PlayedEntry(key) and not (e.hid and (e.t or 0) <= e.hid) then
             local rated = ns.db.votes[key] and ns.db.votes[key][ns.me]
-            if not (opts.unrated and rated) and not (opts.fresh and e.rem) and (e.secs or 0) >= (opts.minSecs or 0) then
-                out[#out + 1] = { key = key, t = e.t, secs = e.secs, rated = rated ~= nil, guild = e.guild }
+            -- a completed trade also lists the player, except where a minimum time is asked (the reminder)
+            local enough = (e.secs or 0) >= minSecs or ((opts.minSecs or 0) <= MIN_LISTED and ns.HasRecentTrade(e))
+            if not (opts.unrated and rated) and not (opts.fresh and e.rem) and enough then
+                local inRange, why = ns.LevelInRange(key)
+                if not (opts.inRange and not inRange) then
+                    out[#out + 1] = { key = key, t = e.t, secs = e.secs or 0, rated = rated ~= nil, guild = e.guild,
+                        trade = ns.HasRecentTrade(e) or nil, lvl = ns.TargetLevel(key),
+                        levelProblem = (not inRange) and why or nil }
+                end
             end
         end
     end
@@ -75,10 +94,63 @@ function Played.List(opts)
     return out
 end
 
+-- Players you rated within the last hour (the time you can still edit or remove the rating), newest first.
+function Played.JustRated()
+    local out = {}
+    for key, e in pairs(ns.db.played) do
+        local left = ns.CooldownRemaining(key)
+        if left > 0 and ns.PlayedEntry(key) then
+            out[#out + 1] = { key = key, at = ns.db.lastRated[key], left = left, guild = e.guild }
+        end
+    end
+    table.sort(out, function(a, b) return a.at > b.at end)
+    return out
+end
+
+-- The "x" of a row: hide this one player (same rules as the clear button)
+function Played.Hide(key)
+    local e = ns.db.played[key]
+    if e then e.hid = time() end
+    if ns.UpdateMinimapBadge then ns.UpdateMinimapBadge() end
+end
+
+-- "Clear the list": hide everybody who is in the recent players now. They are still counted as played with
+-- (you can still rate them from the search); they come back if you are grouped with them again.
+function Played.ClearRecent()
+    local now, n = time(), 0
+    for _, item in ipairs(Played.List({ unrated = true })) do
+        ns.db.played[item.key].hid = now
+        n = n + 1
+    end
+    if ns.UpdateMinimapBadge then ns.UpdateMinimapBadge() end
+    return n
+end
+
+-- Players you could rate right now (no yourself or your alts, nobody you rated recently, only people you played with
+-- lately). minSecs: only those you spent at least that long with.
+function Played.Rateable(minSecs)
+    local out = {}
+    for _, e in ipairs(Played.List({ unrated = true, minSecs = minSecs, inRange = true })) do
+        local key = e.key
+        if key ~= ns.me and not ns.db.myChars[key] and not ns.AltReporter(key) and ns.CooldownRemaining(key) == 0
+            and ns.HavePlayedWith(key) then
+            out[#out + 1] = e
+        end
+    end
+    return out
+end
+
+-- The number shown on the minimap button: same people as the reminder (REMIND_AFTER together), 0 when the
+-- reminder is switched off.
+function Played.PendingCount()
+    if not ns.db or ns.db.settings.remind == false then return 0 end
+    return #Played.Rateable(REMIND_AFTER)
+end
+
 ---------------------------------------------------------------- reminder
 local function Hide() if toast then toast:Hide() end end
 
-local function Show(count)
+local function Show(count, batch)
     local sk = ns.NewSkin(ns.db.settings.theme)
     local id = ns.db.settings.theme .. "/" .. (ns.activeLanguage or "")
     if not toast or toast.buildId ~= id then
@@ -105,12 +177,13 @@ local function Show(count)
         f.hint:SetText(L["You can turn this reminder off in the options."])
         f.rate = sk:Button(f, 140, 24, L["Rate players"])
         f.rate:SetPoint("BOTTOMLEFT", 12, 10)
-        f.rate:SetScript("OnClick", function() f:Hide(); ns.OpenQuick() end)
+        f.rate:SetScript("OnClick", function() f:Hide(); ns.OpenQuick(f.batch) end)
         f.later = sk:Button(f, 100, 24, L["Later"])
         f.later:SetPoint("LEFT", f.rate, "RIGHT", 8, 0)
         f.later:SetScript("OnClick", function() f:Hide() end)
         toast = f
     end
+    toast.batch = batch          -- the quick rating covers only the people this reminder is about
     toast.text:SetText(string.format(L["You played with %s. Want to rate them?"], ns.Players(count)))
     toast:Show()
     toastId = toastId + 1
@@ -118,7 +191,7 @@ local function Show(count)
     C_Timer.After(45, function() if toastId == mine then Hide() end end)
 end
 
--- Called when an activity may have ended. Shows the reminder if there is somebody left to rate.
+-- Called when you have left a group. Shows the reminder if there is somebody left to rate.
 function Played.CheckEnd(tries)
     if not ns.db or not ns.me or ns.db.settings.remind == false then return end
     tries = tries or 1
@@ -127,10 +200,12 @@ function Played.CheckEnd(tries)
         return
     end
     if not ns.CanReview() then return end
-    local list = Played.List({ unrated = true, fresh = true, minSecs = REMIND_AFTER })
+    if IsInGroup() then return end                           -- never while you are still in a group
+    local list = Played.List({ unrated = true, fresh = true, minSecs = REMIND_AFTER, inRange = true })
     if #list == 0 then return end
-    for _, item in ipairs(list) do ns.db.played[item.key].rem = true end
-    Show(#list)
+    local batch = {}
+    for _, item in ipairs(list) do ns.db.played[item.key].rem = true; batch[item.key] = true end
+    Show(#list, batch)
 end
 
 ---------------------------------------------------------------- triggers
@@ -138,28 +213,12 @@ local function Later(seconds, reason)
     C_Timer.After(seconds, function() Played.CheckEnd() end)
 end
 
-local frame = CreateFrame("Frame")
-for _, ev in ipairs({
-    "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA",
-    "CHALLENGE_MODE_COMPLETED", "LFG_COMPLETION_REWARD", "PVP_MATCH_COMPLETE",
-}) do
-    pcall(frame.RegisterEvent, frame, ev)                    -- an event this client doesn't know is skipped
-end
-frame:SetScript("OnEvent", function(_, event)
-    if not ns.db or not ns.me then return end
-    if event == "PLAYER_ENTERING_WORLD" or event == "ZONE_CHANGED_NEW_AREA" then
-        local inInstance = IsInInstance() and true or false
-        if wasInstance and not inInstance then Later(5) end   -- you just left a dungeon, raid or battleground
-        wasInstance = inInstance
-    else
-        Later(15)                                             -- the activity finished: let the loot screens pass
-    end
-end)
+-- The reminder comes only when you LEAVE THE GROUP (or it disbands). Zone changes and the end of an activity do not
+-- trigger it: after a wipe you can be out of the instance and still in the group, and rating then is too early.
 
 ns.RegisterModule({
     OnLogin = function()
         wasGroup = IsInGroup() and true or false
-        wasInstance = IsInInstance() and true or false
         lastTick = time()
         C_Timer.NewTicker(TICK, function() pcall(Played.Tick) end)
     end,

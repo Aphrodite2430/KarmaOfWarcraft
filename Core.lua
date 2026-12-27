@@ -29,10 +29,12 @@ end
 -- purpose: trust is slower to earn than to lose.
 ns.BASE_KARMA = 1000
 ns.MIN_KARMA = 0
--- Hardcoded rule: only characters of this level (or higher) can leave reports.
--- Deliberately a private local: not in the shared namespace, not in the saved
+-- Hardcoded rules: only characters of this level (or higher) can leave reports, and only about players whose level
+-- is within LEVEL_RANGE levels of theirs (as it was when they met). The first dungeons open at 15.
+-- Deliberately private locals: not in the shared namespace, not in the saved
 -- variables, not changeable by any setting or command.
-local MIN_REVIEWER_LEVEL = 60
+local MIN_REVIEWER_LEVEL = 15
+local LEVEL_RANGE = 10
 ns.REVIEW_COOLDOWN = 3600   -- seconds: one new rating per target per hour
 ns.NOTE_MAX_CHARS = 50       -- notes are shared, so they are short (keeps traffic low)
 ns.DEFAULT_THRESHOLD = 960   -- warn at or below this value (one toxic/ninja/scam vote is enough)
@@ -59,9 +61,11 @@ function ns.AgeWeight(t, now)
 end
 
 -- Hardcoded rule, like the level limit: you can only start a new report about somebody you have actually
--- been in a group with, recently. No minimum time: an enchant or a scam can take a few moments.
+-- been in a group with, recently. At least MIN_SHARED_SECS together (not a layer swap or a quick invite), or a completed trade.
 -- Private constant, no setting, no command.
 local PLAY_WINDOW = 14 * 86400      -- seconds: how long after playing together you can still rate
+local MIN_SHARED_SECS = 30          -- seconds together before it counts as playing together (a layer swap, a quick
+                                    -- invite or a player who leaves at once does not); private, not a setting
 function ns.PlayRules()             -- read-only, for messages: days
     return PLAY_WINDOW / 86400
 end
@@ -296,11 +300,69 @@ function ns.ScoreMark(score, size)
 end
 
 -- size: icon size; count: number of reports (a score from very few reports is drawn in paler colours)
-function ns.ColorScore(score, size, count)
+-- Path of the mark texture for a score ("" for none): for large numbers the mark is drawn as a separate texture,
+-- because an icon inside a big text is scaled and pushes the line around.
+function ns.ScoreMarkPath(score)
+    if ns.db and ns.db.settings.marks == false then return nil end
+    if score > ns.BASE_KARMA then return TICK_ICON end
+    if score < ns.BASE_KARMA then return CROSS_ICON end
+    return nil
+end
+
+---------------------------------------------------------------- word scale (experimental, optional)
+-- The score does not change; with the option on, a word is shown next to the number. "Average" is a wide band so that
+-- one AFK report does not turn it into "Doubtful". Colours: a pale variant is used for few reports.
+local BANDS = {
+    { min = 1100, color = "3dff3d", pale = "7fbf7f" },   -- Exemplary
+    { min = 1040, color = "5fe05f", pale = "86b886" },   -- Trusted
+    { min = 1020, color = "9fe09f", pale = "99b899" },   -- Good
+    { min =  980, color = "c8c8c8", pale = "a0a0a0" },   -- Average
+    { min =  950, color = "ffd24a", pale = "c4ac5c" },   -- Doubtful
+    { min =  880, color = "ff9a3c", pale = "c4905a" },   -- Risky
+    { min = -1e9, color = "ff4a4a", pale = "c27070" },   -- Avoid
+}
+local function BandLabel(i)
+    if i == 1 then return L["Exemplary"] elseif i == 2 then return L["Trusted"] elseif i == 3 then return L["Good"]
+    elseif i == 4 then return L["Average"] elseif i == 5 then return L["Doubtful"] elseif i == 6 then return L["Risky"] end
+    return L["Avoid"]
+end
+
+function ns.WordScaleOn() return ns.db ~= nil and ns.db.settings.wordScale == true end
+
+-- index, label, color, pale color of the band of a score
+function ns.ScoreBand(score)
+    for i, b in ipairs(BANDS) do
+        if score >= b.min then return i, BandLabel(i), b.color, b.pale end
+    end
+end
+
+local function IsUnknown(score, count)
+    return count == 0 or (count == nil and score == ns.BASE_KARMA)
+end
+
+-- The word alone, coloured ("Unknown" in grey when nobody reported the player yet)
+function ns.ScoreWord(score, count)
+    if IsUnknown(score, count) then return "|cff9a9a9a" .. L["Unknown"] .. "|r" end
+    local _, label, color, pale = ns.ScoreBand(score)
+    return "|cff" .. (ns.LowConfidence(count) and pale or color) .. label .. "|r"
+end
+
+-- Placeholder for "nobody has reported this player": a grey dash, or "Unknown" with the word scale on
+function ns.NoKarma()
+    if ns.WordScaleOn() then return "|cff9a9a9a" .. L["Unknown"] .. "|r" end
+    return "|cff808080-|r"
+end
+
+-- nomark: leave the mark out (the caller draws it); numeric: always the plain number, even with the word scale on
+function ns.ColorScore(score, size, count, nomark, numeric)
     local text = ns.FormatNumber(score)
     local pale = ns.LowConfidence(count)
-    local mark = ns.ScoreMark(score, size)
+    local mark = nomark and "" or ns.ScoreMark(score, size)
     if mark ~= "" then mark = mark .. " " end
+    if not numeric and ns.WordScaleOn() then
+        if IsUnknown(score, count) then return ns.ScoreWord(score, count) end
+        return mark .. ns.ScoreWord(score, count) .. " |cff9a9a9a" .. text .. "|r"
+    end
     if score > ns.BASE_KARMA then return mark .. (pale and "|cff6fae6f" or "|cff33ff33") .. text .. "|r" end
     if score < ns.BASE_KARMA then return mark .. (pale and "|cffc27070" or "|cffff3333") .. text .. "|r" end
     return "|cffaaaaaa" .. text .. "|r"
@@ -461,6 +523,38 @@ function ns.FindPlayer(input)
     return best
 end
 
+-- All the players that match a search: "Name" lists every character with that name (and names that start with it),
+-- "Name Surname" narrows it to that surname (or the start of it). Best first: exact name, then most reported.
+-- Returns a list of { key, count, score } and whether the text had a surname.
+function ns.SearchPlayers(input)
+    local out = {}
+    if type(input) ~= "string" then return out, false end
+    input = (input:gsub("^%s+", "")):gsub("%s+$", "")
+    if input == "" then return out, false end
+    local name, surname = strsplit("-", (input:gsub("%s+", "-", 1)), 2)
+    name = name:lower()
+    surname = (surname and surname ~= "") and surname:gsub("%s", ""):lower() or nil
+    local seen = {}
+    local function Consider(key)
+        if seen[key] then return end
+        local kn, ks = strsplit("-", key, 2)
+        kn, ks = kn:lower(), (ks or ""):lower()
+        if kn:sub(1, #name) ~= name then return end
+        if surname and ks:sub(1, #surname) ~= surname then return end
+        seen[key] = true
+        local score, count = ns.GetScore(key)
+        out[#out + 1] = { key = key, count = count, score = score, exact = (kn == name and (not surname or ks == surname)) }
+    end
+    if ns.me then Consider(ns.me) end
+    for key in pairs(ns.db.votes) do Consider(key) end
+    table.sort(out, function(a, b)
+        if a.exact ~= b.exact then return a.exact end
+        if a.count ~= b.count then return a.count > b.count end
+        return a.key < b.key
+    end)
+    return out, surname ~= nil
+end
+
 -- Guilds exist in the database once somebody has reported them; your own guild always does.
 -- Only guilds of YOUR ruleset are searched (rulesets are separate worlds).
 function ns.FindGuild(input)
@@ -483,11 +577,20 @@ function ns.FindGuild(input)
     return best
 end
 
--- Entry of ns.db.played for a player if you were in a group with them recently, else nil.
+-- Read-only access, for messages and lists.
+function ns.MinSharedSecs() return MIN_SHARED_SECS end
+
+-- Entry of ns.db.played for a player if you were in a group with them recently (and long enough), else nil.
 function ns.PlayedEntry(key)
     local e = ns.db.played and ns.db.played[key]
-    if e and (e.t or 0) >= time() - PLAY_WINDOW then return e end
+    if e and (e.t or 0) >= time() - PLAY_WINDOW
+        and ((e.secs or 0) >= MIN_SHARED_SECS or ns.HasRecentTrade(e)) then return e end
     return nil
+end
+
+-- A completed trade (Trade.lua) also counts as having met somebody, for the same number of days.
+function ns.HasRecentTrade(e)
+    return e ~= nil and type(e.trade) == "number" and e.trade >= time() - PLAY_WINDOW
 end
 
 -- May you START a report about this target (player key or guild key)?
@@ -511,6 +614,35 @@ end
 function ns.MinReviewerLevel()
     return MIN_REVIEWER_LEVEL
 end
+function ns.LevelRange()
+    return LEVEL_RANGE
+end
+
+-- Do these two levels allow a report? (the reviewer's level and the target's level when they met)
+function ns.LevelsMatch(mine, theirs)
+    return type(mine) == "number" and type(theirs) == "number" and mine > 0 and theirs > 0
+        and math.abs(mine - theirs) <= LEVEL_RANGE
+end
+
+-- Level of a player as we saw it when we met (group or trade); older entries fall back to the cached profile.
+function ns.TargetLevel(key)
+    local e = ns.db.played and ns.db.played[key]
+    local lvl = e and e.lvl
+    if type(lvl) ~= "number" then
+        local prof = ns.db.profiles and ns.db.profiles[key]
+        lvl = prof and prof.level
+    end
+    return type(lvl) == "number" and lvl > 0 and lvl or nil
+end
+
+-- May you rate this PLAYER given the level difference? true, or false + "unknown" / "range". Guilds have no level.
+function ns.LevelInRange(key)
+    if ns.IsGuildKey(key) then return true end
+    local theirs = ns.TargetLevel(key)
+    if not theirs then return false, "unknown" end
+    if not ns.LevelsMatch(UnitLevel("player"), theirs) then return false, "range" end
+    return true
+end
 
 ---------------------------------------------------------------- anti-spam
 -- Rules (per reviewer/target pair):
@@ -533,9 +665,23 @@ function ns.FormatDuration(seconds)
     return string.format(L["%d min"], math.max(1, math.ceil(seconds / 60)))
 end
 
+-- Text for a refused SaveVote (reason, remaining as returned by it)
+function ns.SaveErrorText(key, reason, remaining)
+    if reason == "level" then return string.format(L["Only level %d characters can leave reports."], ns.MinReviewerLevel())
+    elseif reason == "cooldown" then
+        return string.format(L["You rated %s recently. You can rate them again in %s."], ns.ShortName(key), ns.FormatDuration(remaining))
+    elseif reason == "noplay" then
+        return string.format(L["You can only rate players you spent at least %d seconds with in a group, or traded with, in the last %d days."], ns.MinSharedSecs(), (ns.PlayRules()))
+    elseif reason == "range" then return string.format(L["You can only rate players within %d levels of your own."], ns.LevelRange())
+    elseif reason == "unknown" then return L["Their level is not known, so they can't be rated."]
+    elseif reason == "alt" then return string.format(L["Your character %s already reported %s."], ns.ShortName(remaining), ns.ShortName(key))
+    elseif reason == "self" then return L["That is one of your characters."] end
+    return L["This report could not be saved."]
+end
+
 -- Returns "created" or "edited" on success.
 -- Blocked: nil, "level" (reviewer too low), nil, "cooldown", secondsRemaining, nil, "alt", otherCharacter,
--- or nil, "noplay" (you haven't played with them recently).
+-- or nil, "noplay" (you haven't played with them recently), or nil, "range" / "unknown" (their level).
 -- Works for players and guilds (key = guild key); the category must match the kind.
 function ns.SaveVote(key, catId, note)
     local cat = ns.CAT_BY_ID[catId]
@@ -551,6 +697,10 @@ function ns.SaveVote(key, catId, note)
     local remaining = ns.CooldownRemaining(key)
     if remaining > 0 and not existing then return nil, "cooldown", remaining end
     if remaining == 0 and not ns.HavePlayedWith(key) then return nil, "noplay" end   -- a NEW report needs shared play
+    if remaining == 0 and not guild then                                -- ... with somebody of a similar level
+        local okLevel, why = ns.LevelInRange(key)
+        if not okLevel then return nil, why end
+    end
 
     local now = time()
     local result = "edited"
@@ -563,11 +713,13 @@ function ns.SaveVote(key, catId, note)
     local tp = (not guild) and ns.db.profiles[key] or nil
     store[key][ns.me] = {
         cat = cat.id, note = ns.CleanNote(note), t = now, c = started, lvl = UnitLevel("player"),
+        tl = (not guild) and (ns.TargetLevel(key) or (existing and existing.tl)) or nil,   -- target's level when we met
         g = ns.GuildHash((GetGuildInfo("player"))),          -- my guild
         tg = ns.GuildHash(tp and tp.guild or ""),            -- target's guild as I saw it (players)
         a = ns.AccountToken(key),                            -- account token for this target
     }
     if ns.Sync then ns.Sync.OnReport(key) end
+    if ns.UpdateMinimapBadge then ns.UpdateMinimapBadge() end
     return result
 end
 
@@ -578,6 +730,7 @@ function ns.RemoveVote(key)
     local old = t[ns.me]
     t[ns.me] = nil
     if ns.Sync then ns.Sync.OnRemove(key, old.c or old.t, old.t) end
+    if ns.UpdateMinimapBadge then ns.UpdateMinimapBadge() end
     if not next(t) then
         store[key] = nil
         ns.db.profiles[key] = nil

@@ -12,7 +12,8 @@ local ROW_H = 40
 
 local windows = {}   -- themeId -> window
 local dialog         -- current window
-local state = { key = nil, notFound = false, query = nil, options = false, recent = false, quick = false }
+local state = { key = nil, notFound = false, query = nil, options = false, recent = false, quick = false,
+                search = false, results = nil }
 
 local function CategoryText(cat)
     return string.format("%s (%+d)", cat.label, cat.weight)
@@ -59,20 +60,92 @@ local function CharCount(text)
     return (strlenutf8 or string.len)(text or "")
 end
 
+---------------------------------------------------------------- position and size
+-- The window can be moved (drag) and scaled (corner grip, options, /karma window). Scaling keeps the layout
+-- intact because the whole window grows or shrinks together; only the scale and the position are saved.
+local SCALE_MIN, SCALE_MAX = 0.7, 1.4
+local BASE_W = 860
+ns.WINDOW_SCALE_MIN, ns.WINDOW_SCALE_MAX = SCALE_MIN, SCALE_MAX
+
+local function ClampScale(x)
+    if type(x) ~= "number" then return 1 end
+    return math.max(SCALE_MIN, math.min(SCALE_MAX, math.floor(x * 100 + 0.5) / 100))
+end
+
+function ns.GetWindowScale() return ClampScale(ns.db and ns.db.settings.windowScale) end
+
+function ns.SaveWindowPosition(f)
+    local point, _, rel, x, y = f:GetPoint()
+    if type(point) == "string" then ns.db.settings.windowPos = { point, rel, x, y } end
+end
+
+function ns.ApplyWindowPosition(f)
+    local pos = ns.db.settings.windowPos
+    f:ClearAllPoints()
+    if type(pos) == "table" and type(pos[1]) == "string" then
+        f:SetPoint(pos[1], UIParent, type(pos[2]) == "string" and pos[2] or pos[1], tonumber(pos[3]) or 0, tonumber(pos[4]) or 0)
+    else
+        f:SetPoint("CENTER")
+    end
+end
+
+-- Change the scale of a window keeping its top-left corner where it is
+local function ScaleKeepingCorner(f, new)
+    local old = f:GetScale()
+    local l, t = f:GetLeft(), f:GetTop()
+    f:SetScale(new)
+    if type(l) == "number" and type(t) == "number" and type(old) == "number" then
+        f:ClearAllPoints()
+        f:SetPoint("TOPLEFT", UIParent, "BOTTOMLEFT", l * old / new, t * old / new)
+    end
+end
+
+-- Corner grip: dragging it changes the size of the whole window, proportionally
+function ns.AddResizeGrip(f)
+    local grip = CreateFrame("Button", nil, f)
+    grip:SetSize(16, 16)
+    grip:SetPoint("BOTTOMRIGHT", -2, 2)
+    grip:SetFrameLevel((f:GetFrameLevel() or 1) + 30)
+    grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+    grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+    grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+    grip:SetScript("OnMouseDown", function(self) self.sizing = true end)
+    grip:SetScript("OnMouseUp", function(self)
+        if self.sizing then self.sizing = false; ns.SetWindowScale(f:GetScale(), true) end
+    end)
+    grip:SetScript("OnUpdate", function(self)
+        if not self.sizing then return end
+        local s, left = f:GetScale(), f:GetLeft()
+        local cx = GetCursorPosition and GetCursorPosition()
+        if type(left) ~= "number" or type(cx) ~= "number" then return end
+        local want = ClampScale((cx / UIParent:GetEffectiveScale() - left * s) / BASE_W)
+        if math.abs(want - s) >= 0.01 then ScaleKeepingCorner(f, want) end
+    end)
+    if ns.Tip then
+        ns.Tip(grip, L["Window size"], L["Drag to make the window bigger or smaller. Everything scales together. Reset it in the options or with /karma window reset."])
+    end
+    f.grip = grip
+end
+
 ---------------------------------------------------------------- build
 local function Build(sk, id)
-    local f = sk:Window("KarmaOfWarcraftDialog_" .. id:gsub("%-", "_"))
+    -- A new name every time: if a frame with the same name is created again (language or theme change), the game may
+    -- keep the global pointing to the OLD frame, and then Esc (UISpecialFrames) would close a window that is not shown.
+    ns.windowSeq = (ns.windowSeq or 0) + 1
+    local f = sk:Window("KarmaOfWarcraftDialog_" .. (id:gsub("%-", "_")) .. "_" .. ns.windowSeq)
     f.sk = sk
     f:SetSize(860, 580)
-    f:SetPoint("CENTER")
+    f:SetScale(ns.GetWindowScale())
+    ns.ApplyWindowPosition(f)
     f:SetFrameStrata("DIALOG")
     f:SetMovable(true)
     f:EnableMouse(true)
     f:RegisterForDrag("LeftButton")
     f:SetScript("OnDragStart", f.StartMoving)
-    f:SetScript("OnDragStop", f.StopMovingOrSizing)
+    f:SetScript("OnDragStop", function(self) self:StopMovingOrSizing(); ns.SaveWindowPosition(self) end)
     f:Hide()
     tinsert(UISpecialFrames, f:GetName())
+    ns.AddResizeGrip(f)
 
     ------------------------------------------------ top: search bar + theme
     local function DoSearch()
@@ -158,11 +231,21 @@ local function Build(sk, id)
     karmaLabel:SetText(L["KARMA"])
     f.score = sk:Text(left, 48, "text", "OUTLINE")
     f.score:SetPoint("TOPLEFT", 16, -124)
+    f.scoreNum = sk:Text(left, 16, "muted")                  -- the number under the word (word scale only)
+    f.scoreNum:SetPoint("TOPLEFT", 16, -158)
+    f.scoreMark = left:CreateTexture(nil, "OVERLAY")
+    f.scoreMark:SetSize(34, 34)
+    f.scoreMark:SetPoint("TOPLEFT", 14, -132)
+    f.scoreMark:Hide()
 
     f.extLabel = sk:Text(left, 11, "muted")
     f.extLabel:SetPoint("TOPLEFT", 16, -188)
     f.extScore = sk:Text(left, 30, "text", "OUTLINE")
     f.extScore:SetPoint("TOPLEFT", 16, -204)
+    f.extMark = left:CreateTexture(nil, "OVERLAY")
+    f.extMark:SetSize(22, 22)
+    f.extMark:SetPoint("TOPLEFT", 14, -208)
+    f.extMark:Hide()
 
     f.reports = sk:Text(left, 13, "muted")
     f.reports:SetPoint("TOPLEFT", 16, -248)
@@ -361,7 +444,7 @@ local function Build(sk, id)
         elseif reason == "noplay" then
             ns.Print(ns.IsGuildKey(state.key)
                 and L["You can rate a guild if you are a member, or if you recently played with one of its members."]
-                or string.format(L["You can only rate players you were in a group with in the last %d days."], (ns.PlayRules())))
+                or string.format(L["You can only rate players you spent at least %d seconds with in a group, or traded with, in the last %d days."], ns.MinSharedSecs(), (ns.PlayRules())))
         elseif reason == "alt" then
             ns.Print(string.format(L["Your character %s already reported %s."],
                 ns.ShortName(remaining), ns.ShortName(state.key)))
@@ -439,8 +522,9 @@ local function Build(sk, id)
 
         ---- options / recent players: these views replace the karma panels
         local special = (state.options and self.opts) or (state.quick and self.quickView)
-            or (state.recent and self.recentView) or nil
+            or (state.recent and self.recentView) or (state.search and self.searchView) or nil
         if self.opts then self.opts:Hide() end
+        if self.searchView then self.searchView:Hide() end
         if self.recentView then self.recentView:Hide() end
         if self.quickView then self.quickView:Hide() end
         self.welcome:Hide()
@@ -448,7 +532,9 @@ local function Build(sk, id)
         self.recentBtn:SetText((state.recent or state.quick) and L["Back"] or L["Recent players"])
         if special then
             self.left:Hide(); self.history:Hide(); self.footer:Hide()
-            self:SetKarmaTitle(state.options and L["Options"] or (state.quick and L["Rate players"] or L["Recent players"]))
+            self:SetKarmaTitle(state.options and L["Options"] or (state.quick and L["Rate players"]
+                or (state.recent and ((self.recentView and self.recentView.tab == "group") and L["My group"] or L["Recent players"])
+                or string.format(L["Search: %s"], state.query or ""))))
             special:Show()
             special:Refresh()
             return
@@ -464,6 +550,7 @@ local function Build(sk, id)
             self.classLine:SetText("")
             self.guild:SetText("")
             self.score:SetText(sk.hex("muted") .. "-|r")
+            self.scoreNum:SetText("")
             self.extLabel:SetText("")
             self.extScore:SetText("")
             self.reports:SetText("")
@@ -521,9 +608,49 @@ local function Build(sk, id)
 
         ---- the two karma values
         local score, count, _, same, outside = ns.GetScore(key)
-        self.score:SetText(ns.ColorScore(score, 30, count))
+        local function Place(text, mark, x, y, value, size)
+            local path = ns.ScoreMarkPath(value)
+            text:ClearAllPoints()
+            if path then
+                mark:SetTexture(path)
+                mark:Show()
+                text:SetPoint("TOPLEFT", 16 + size + 4, y)
+            else
+                mark:Hide()
+                text:SetPoint("TOPLEFT", 16, y)
+            end
+        end
+        -- word scale: the word is the big text (shrunk to fit the narrow column), the number goes under it
+        local function Big(fs, base, minSize, value, cnt, width)
+            local flags = "OUTLINE"
+            if ns.WordScaleOn() then
+                local path = ns.ScoreMarkPath(value)
+                local room = width - (path and (base + 8) or 0)
+                local size = math.min(base, 28)
+                fs:SetFont(ns.TextFont(), size, flags)
+                fs:SetText(ns.ScoreWord(value, cnt))
+                while size > minSize and (tonumber(fs:GetStringWidth()) or 0) > room do
+                    size = size - 1
+                    fs:SetFont(ns.TextFont(), size, flags)
+                end
+            else
+                fs:SetFont(ns.TextFont(), base, flags)
+                fs:SetText(ns.ColorScore(value, base, cnt, true))
+            end
+        end
+        local words = ns.WordScaleOn()
+        Big(self.score, 48, 14, score, count, 168)
+        self.scoreNum:SetText((words and count > 0) and ns.FormatNumber(score) or "")
+        Place(self.score, self.scoreMark, 16, -124, score, words and 22 or 34)
         self.extLabel:SetText(isGuild and L["WITHOUT MEMBERS"] or L["WITHOUT SAME GUILD"])
-        self.extScore:SetText(ns.ColorScore(outside, 20, count))
+        if words then
+            self.extScore:SetFont(ns.TextFont(), 18, "OUTLINE")
+            self.extScore:SetText(ns.ColorScore(outside, 18, count, true))
+        else
+            self.extScore:SetFont(ns.TextFont(), 30, "OUTLINE")
+            self.extScore:SetText(ns.ColorScore(outside, 30, count, true))
+        end
+        Place(self.extScore, self.extMark, 16, -204, outside, words and 18 or 22)
         self.reports:SetText(ns.Votes(count))
         self.confidence:SetText(ns.LowConfidence(count)
             and string.format(L["Low confidence: only %s so far. Take this score with care."], ns.Votes(count)) or "")
@@ -585,7 +712,11 @@ local function Build(sk, id)
         elseif remaining == 0 and not ns.HavePlayedWith(key) then
             SetFooter(self, false, isGuild
                 and L["You can rate a guild if you are a member, or if you recently played with one of its members."]
-                or string.format(L["You can only rate players you were in a group with in the last %d days."], (ns.PlayRules())))
+                or string.format(L["You can only rate players you spent at least %d seconds with in a group, or traded with, in the last %d days."], ns.MinSharedSecs(), (ns.PlayRules())))
+        elseif remaining == 0 and not isGuild and not ns.LevelInRange(key) then
+            SetFooter(self, false, select(2, ns.LevelInRange(key)) == "unknown"
+                and L["Their level is not known, so they can't be rated."]
+                or string.format(L["You can only rate players within %d levels of your own."], ns.LevelRange()))
         elseif remaining > 0 and not mine then
             SetFooter(self, false, string.format(L["You rated %s recently. You can rate them again in %s."],
                 name, ns.FormatDuration(remaining)))
@@ -606,7 +737,7 @@ local function Build(sk, id)
             elseif isGuild then
                 text = L["No reports yet. You can rate a guild if you are a member, or after playing with one of its members."]
             else
-                text = L["No reports yet. You can rate this player after you have been in a group together."]
+                text = L["No reports yet. You can rate this player after you have been in a group or traded together."]
             end
             self.empty:SetText(text)
         end
@@ -615,6 +746,7 @@ local function Build(sk, id)
     f.opts = ns.BuildOptionsView and ns.BuildOptionsView(f, sk) or nil
     f.recentView = ns.BuildRecentView and ns.BuildRecentView(f, sk) or nil
     f.quickView = ns.BuildQuickView and ns.BuildQuickView(f, sk) or nil
+    f.searchView = ns.BuildSearchView and ns.BuildSearchView(f, sk) or nil
     return f
 end
 
@@ -622,6 +754,27 @@ local function GetWindow()
     local id = ns.db.settings.theme
     if not windows[id] then windows[id] = Build(ns.NewSkin(id), id) end
     return windows[id]
+end
+
+-- save = true: remember it (the grip calls this when released)
+function ns.SetWindowScale(scale, save)
+    scale = ClampScale(scale)
+    ns.db.settings.windowScale = scale
+    for _, w in pairs(windows) do
+        if w:GetScale() ~= scale then ScaleKeepingCorner(w, scale) end
+    end
+    if dialog then ns.SaveWindowPosition(dialog) end
+    if ns.RefreshWindow then ns.RefreshWindow() end
+    return scale
+end
+
+function ns.ResetWindow()
+    ns.db.settings.windowScale, ns.db.settings.windowPos = nil, nil
+    for _, w in pairs(windows) do
+        w:SetScale(1)
+        w:ClearAllPoints()
+        w:SetPoint("CENTER")
+    end
 end
 
 ---------------------------------------------------------------- public API
@@ -638,7 +791,7 @@ function ns.OpenDialog(key, unit)
     end
     if ns.Sync then ns.Sync.Query(key) end
     state.key, state.notFound, state.query = key, false, nil
-    state.options, state.recent, state.quick = false, false, false
+    state.options, state.recent, state.quick, state.search = false, false, false, false
     dialog = GetWindow()
     dialog.search:SetText("")
     dialog.search:ClearFocus()
@@ -666,14 +819,33 @@ function ns.ToggleHome()
     if dialog and dialog:IsShown() then dialog:Hide() else ns.OpenHome() end
 end
 
+-- The list of the last search (read by SearchView.lua)
+function ns.SearchResults() return state.results or {} end
+
 -- Search among players and guilds that have data. "Not found" if nobody ever reported them.
 function ns.SearchPlayer(text)
     text = text and text:gsub("^%s+", ""):gsub("%s+$", "") or ""
     if text == "" then return end
-    local key = ns.FindPlayer(text) or ns.FindGuild(text)
-    if key then
+    local matches, hasSurname = ns.SearchPlayers(text)
+    local guildKey = ns.FindGuild(text)
+    local total = #matches + (guildKey and 1 or 0)
+    state.search, state.results = false, nil
+    -- one exact answer (a full "Name Surname", or a guild) opens the page; anything else is a list to choose from,
+    -- because several characters can share a name
+    local direct = (total == 1 and ((#matches == 1 and hasSurname and matches[1].exact) or (guildKey and #matches == 0)))
+    if direct then
+        local key = guildKey or matches[1].key
         if key == ns.me then ns.CacheProfile(key, "player") end
         state.key, state.notFound, state.query = key, false, nil
+    elseif total > 0 then
+        local list = {}
+        for _, m in ipairs(matches) do list[#list + 1] = m end
+        if guildKey then
+            local score, count = ns.GetScore(guildKey)
+            table.insert(list, { key = guildKey, count = count, score = score, guild = true })
+        end
+        state.search, state.results, state.query = true, list, text
+        state.key = state.key or ns.me
     else
         state.key, state.notFound, state.query = nil, true, text
     end
@@ -713,6 +885,16 @@ function ns.OpenRecent()
     EnsureTarget()
     state.options, state.recent, state.quick = false, true, false
     dialog = GetWindow()
+    if dialog.recentView then dialog.recentView.tab = "recent"; dialog.recentView.page = 1 end
+    dialog:Refresh()
+    dialog:Show()
+end
+
+function ns.OpenGroup()
+    EnsureTarget()
+    state.options, state.recent, state.quick = false, true, false
+    dialog = GetWindow()
+    if dialog.recentView then dialog.recentView.tab = "group"; dialog.recentView.page = 1 end
     dialog:Refresh()
     dialog:Show()
 end
@@ -726,15 +908,17 @@ function ns.ToggleRecentView()
         if state.recent then state.options = false end
     end
     dialog = GetWindow()
+    if state.recent and dialog.recentView then dialog.recentView.tab = "recent"; dialog.recentView.page = 1 end
     dialog:Refresh()
 end
 
 -- Rate the players you played with, one after the other.
-function ns.OpenQuick()
+-- only: optional set { [key] = true }, to rate just these people (the ones of a reminder)
+function ns.OpenQuick(only)
     EnsureTarget()
     state.options, state.recent, state.quick = false, false, true
     dialog = GetWindow()
-    if dialog.quickView then dialog.quickView:Reset() end
+    if dialog.quickView then dialog.quickView:Reset(type(only) == "table" and only or nil) end
     dialog:Refresh()
     dialog:Show()
 end
@@ -801,7 +985,12 @@ function ns.RebuildWindows()
         point, _, relPoint, x, y = old:GetPoint()
         shown, search = old:IsShown(), old.search:GetText()
     end
-    for _, w in pairs(windows) do w:Hide() end
+    for _, w in pairs(windows) do
+        w:Hide()
+        for i = #UISpecialFrames, 1, -1 do
+            if UISpecialFrames[i] == w:GetName() then table.remove(UISpecialFrames, i) end
+        end
+    end
     for id in pairs(windows) do windows[id] = nil end
     if old then
         dialog = GetWindow()

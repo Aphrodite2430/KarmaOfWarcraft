@@ -51,6 +51,7 @@ end
 
 local function Show(tries)
     if ns.db.settings.noticeHiddenFor == ns.version then return end
+    if ns.db.settings.consent == nil then return end         -- the consent window comes first and calls this when it closes
     if InCombatLockdown and InCombatLockdown() then
         if (tries or 1) <= 6 then C_Timer.After(15, function() Show((tries or 1) + 1) end) end
         return

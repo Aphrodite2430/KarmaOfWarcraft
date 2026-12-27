@@ -1,5 +1,290 @@
 # Changelog
 
+## 0.28.0
+
+### Added
+- **Two seasonal themes**: *Christmas* (pine green, cranberry red and gold) and *Darkmoon Faire* (night-sky violet and
+  fairground orange). Chosen in the options (Theme), with `/karma theme christmas|darkmoon` or by cycling the theme;
+  names translated in all five languages (the French, German and Russian ones are first drafts).
+- The theme page of the options shows the five previews in two rows.
+
+### Not done
+- Switching theme by itself during the holidays: the game calendar is switched off in WoW Forever, so the dates cannot
+  be read. Themes are chosen by hand for now.
+
+## 0.27.0
+
+### Changed
+- **Reviewer rules**: the minimum level to leave a report is now **15** (was 60), and you can only rate players
+  within **10 levels** of your own. The level of the other player is recorded when you meet (group tick, or the trade
+  window) and is not re-read later, so levelling up between the dungeon and the rating does not matter.
+  A low-level alt can no longer rate max-level players, and everybody can start building a reputation while levelling.
+- Players out of range, or whose level could not be read, stay in the Recent list but have no rating buttons (a short
+  reason is shown instead); the dialog says why too, and they are left out of the quick queue and the reminder.
+- **Sync protocol v3**: a report now carries the level of the rated player; receivers drop reports whose two levels are
+  more than 10 apart. v2 messages are ignored (nobody has a public version yet). Reports saved before this version
+  have no target level and are kept locally but not shared.
+
+### Fixed
+- The guild of a trade partner was never saved on the "played with" entry.
+
+## 0.26.0
+
+### Changed
+- **Options page reorganised**: a menu on the left (General, Theme, Accessibility, Experimental) and a scrolling area
+  on the right (mouse wheel, or drag the thin bar), so new options never need smaller text. The chosen category is
+  remembered when the window is rebuilt by a theme or language change.
+  - General: language, report a problem, minimap button, sharing, notes, warning and threshold, reminder.
+  - Theme: the three window themes (previews are a bit smaller to fit).
+  - Accessibility: window size (- / + / reset), icons next to scores.
+  - Experimental: karma in the Group Finder, words instead of numbers.
+- The window size controls moved from the top right of the page to Accessibility.
+
+## 0.25.1
+
+### Fixed
+- Word scale: the tooltip (player and guild), the Group Finder rows and the group average still showed a grey dash for
+  "nobody has reported this player"; with the word scale on they now show "Unknown". With the option off nothing changes.
+
+## 0.25.0
+
+### Added
+- **Word scale (experimental, off by default).** In the options (or `/karma words on|off`): next to the karma number
+  a word is shown - Exemplary, Trusted, Good, Average, Doubtful, Risky, Avoid - or "Unknown" for players nobody has
+  reported. It applies to tooltips, the karma window (the word is the big text, the number goes under it), the lists,
+  the group average, the Group Finder rows and the messages in the chat. The ticks and crosses stay. The score and the
+  warning threshold are unchanged; the bands are a first proposal (Average is wide: 980-1019). Few reports (under 3)
+  use paler colours as before. In the narrow Group Finder member column the number is kept.
+- Words translated in all five languages ("Trusted" is "Fidato" in Italian and "De confiance" in French so it is not
+  mistaken for the category "Reliable").
+
+### Changed
+- Options page: spacing of the rows is a little tighter to make room for the new option.
+
+## 0.24.4
+
+### Fixed
+- The rating reminder came up after a wipe, when you were out of the instance but still in the raid. It now appears
+  only when you leave the group (or it disbands): zone changes and the end of a dungeon, raid or battleground no longer
+  trigger it, and it never appears while you are in a group. Text of the option updated in all languages.
+
+## 0.24.3
+
+### Added
+- **A completed trade counts as having met a player**, like 30 seconds in a group: you can rate them for 14 days.
+  Only a trade that both sides accepted and that finished counts (the game's "Trade complete" message); a cancelled
+  one does not. Confirmed on Forever with the 0.24.2 probe. In *Recent players* these players show "trade completed";
+  the reminder after an activity still only offers people you spent minutes with.
+
+## 0.24.2
+
+### Added
+- Trade probe (debug only, changes nothing): `/karma debug` now lists the last trade events and what the game says
+  about the other player, to check on Forever whether a completed trade can be recognised.
+
+## 0.24.1
+
+### Changed
+- Shared play now needs at least 30 seconds together, also to be allowed to write a new report (before, only the
+  list of recent players asked for it). A layer swap, a quick invite or somebody who leaves at once no longer gives
+  the right to rate. Hardcoded, not a setting. The message that explains it mentions the 30 seconds.
+
+## 0.24.0
+
+### Added
+- **Consent at the first start.** A window explains what is shared and how; until the player answers, nothing is sent
+  or received. Closing it without choosing asks again at the next login. The early development notice comes after it.
+  Test command (to be removed): `/karma debug consent` shows it again, `/karma debug consent reset` also forgets the
+  answer and stops sharing.
+- **Movable, scalable window.** The position is saved; a grip in the bottom-right corner (and +/- in the options, and
+  `/karma window scale 0.7-1.4`) scales the whole window, so the layouts keep their proportions. `/karma window reset`
+  and the options' *Reset* button put it back.
+- **My group**: a third tab in *Recent players* (and `/karma group`) with the karma of the other group members,
+  lowest first, and the group average.
+- All new texts in the five languages. The "Avg" label in the Group Finder is now translated too.
+
+### Changed
+- Existing installations are asked for consent once, even if sharing was on before.
+
+## 0.23.4
+
+### Fixed
+- Esc did not close the addon window (it opened the game menu instead) after a language change: the rebuilt window
+  had the same name as the old one and the game kept pointing to the old, hidden frame. Every window now gets a
+  unique name and the old ones are removed from the Esc list.
+- Quick-rating buttons in Russian: the Cyrillic fallback font is small and narrow, so it now starts from a larger
+  size (it still shrinks only when the row is too narrow).
+
+## 0.23.3
+
+### Fixed
+- Quick-rating buttons in Russian: the text was measured with the button's default font (no Cyrillic), so it came out
+  too wide and the font was shrunk for nothing. Now the text is measured and drawn with the same font
+  (the addon's text font, which has Cyrillic where needed).
+
+## 0.23.2
+
+### Changed
+- Quick-rating row: a little wider (towards the "x"), smaller margins and a narrower name column, so the buttons can
+  keep a larger font in long languages.
+
+## 0.23.1
+
+### Fixed
+- Quick-rating buttons: the labels no longer spill out of the borders in long languages (German, French, Italian).
+  Widths are measured on a real button; if the row is too narrow, the font of all the buttons gets smaller
+  (down to a minimum) instead of squeezing the buttons. The name column is a little narrower to leave room.
+
+## 0.23.0
+
+### Added
+- **French, German and Russian** translations (first drafts, for testing: corrections welcome). Chosen in the options
+  or with `/karma language frFR|deDE|ruRU`; "Automatic" follows the client.
+- Russian texts use a font with Cyrillic letters when the client is not a Russian one (the standard font of other
+  clients has none). Tooltips and chat messages are drawn by the game with its own fonts, so on a non-Russian client
+  they may show boxes instead of Cyrillic letters.
+- The note filter now also knows common French and German offensive words (Russian is not covered).
+- `tools/check_locales.py` checks every language.
+
+## 0.22.2
+
+### Changed
+- Quick rating buttons: the width of each button follows its text (and the "Confirm?" text), between a minimum of 44
+  and a maximum of 96 pixels, so that any language fits. If they are too wide for the row together, they are
+  narrowed in proportion.
+
+## 0.22.1
+
+### Fixed
+- The short names of the quick rating buttons stayed in English with the language set to Italian (they were read
+  before the language was applied).
+
+## 0.22.0
+
+### Changed
+- **Recent players** redone: each row is now name (opens the rating page) | quick rating | x.
+  - Quick rating: one button per category (Helpful, Skilled, Reliable, AFK, Leaver, Toxic, Ninja, Scam), one click
+    rates the player without a note. A negative category asks for a second click on the same button
+    ("Confirm?"). The player then moves to the "Just rated" tab; notes are added from the full rating page.
+  - The x hides only that player from the list (they come back if you are grouped with them again).
+  - The "Rate them one by one" button is gone from this page. It is still reached from the reminder, from Ctrl+click
+    on the minimap button and with `/karma quick`.
+
+## 0.21.1
+
+### Changed
+- Search: several characters can share a name (the surname differs), so a search by name now opens a list of all the
+  matches (names that start with what you typed, best first) instead of jumping to one of them. A full
+  "Name Surname" that matches one character, or a guild, still opens its page directly.
+
+## 0.21.0
+
+### Added
+- "Recent players" now has two tabs: **Recent** (grouped with, not rated yet) and **Just rated** (rated in the last
+  hour, with the time left to edit or remove the rating). A player you rate moves from the first tab to the second.
+- **Clear the list** button (asks to click twice): hides the players in the recent list. They are still counted as
+  played with, and come back if you are grouped with them again.
+
+### Changed
+- Somebody only appears in the recent players after at least 30 seconds in a group together (layer-swap addons
+  group and leave within moments). The first moment in a group no longer counts as time together.
+
+## 0.20.12
+
+### Fixed
+- The "Rate players" button of the reminder now rates only the people the reminder is about (the activity that just
+  ended). Before it went on with everybody you had played with and not rated yet. The minimap button, the
+  "Recent players" page and `/karma quick` still offer everybody.
+
+## 0.20.11
+
+### Fixed
+- The karma panel of the window was visually broken once a score had a tick or a cross: the icon inside the large
+  number was scaled up and pushed the lines around. In the large numbers the mark is now a separate texture of
+  fixed size placed before the number.
+
+## 0.20.10
+
+### Fixed
+- A message refused because the channel had just been renumbered (or because of a throttle) is put back at the front
+  of the queue once, instead of being lost.
+
+## 0.20.9
+
+### Fixed
+- Channel numbering: the server restores our channel at login before General, Trade... exist, so it took a low number
+  and pushed them down. Now the channel is moved to the end by swapping it with the next channel one step at a time
+  (a few seconds after login and after a zone change), when the client has the swap function, and it is left when
+  you log out so there is nothing to restore. `/karma debug` shows whether the move worked.
+
+## 0.20.8
+
+### Added
+- Problems with the sharing channel are detected and the player is told (at most once every 30 minutes per kind) to
+  report them with `/karma report`: the server refusing or limiting the channel (banned, full, invalid, throttled...),
+  failing to join after several tries, messages refused by the client several times in a row, and a very high amount
+  of incoming messages (over 600 per minute).
+- `/karma debug` shows the notices received from the server about the channel, the last problem, how many sends were
+  refused and the peak of incoming messages per minute.
+
+## 0.20.7
+
+### Changed
+- Group Finder: the member list of a single player no longer gets a karma column (it is already on the row).
+
+## 0.20.6
+
+### Changed
+- Group Finder: a group row shows only the average karma of its members ("Avg"), a single player shows only his own
+  karma. `/karma debug` counts the single players and groups seen.
+
+## 0.20.5
+
+### Changed
+- Group Finder: the karma of each member is now drawn inside the member list frame (widened as needed), next to the
+  level and role icon, instead of in a separate black box.
+
+## 0.20.4
+
+### Added
+- Group Finder: hovering a group now shows a small column next to the member list with the karma of each member
+  (queries the members that are not known yet, within the usual limits).
+- The row of a group shows the average karma of the members that have reports (known/total), once the member list
+  has been shown.
+
+### Changed
+- `/karma debug` shows what the member list looked like (lines found, member info returned by the client).
+
+## 0.20.3
+
+### Fixed
+- The "Report a problem" window (and the debug window) opened behind the main window; they now open on top.
+- Group Finder: the karma text is now "Karma -" (or "Karma 1000") on a dark backing, so it is visible on any row.
+  `/karma debug` also reports the position and level of the drawn text and lists more Group Finder functions.
+
+## 0.20.2
+
+### Added
+- **Reminder on the minimap button**: a red badge shows how many players are waiting to be rated (people you played
+  with for at least 5 minutes). The tooltip says so too, and Ctrl+click on the button opens the quick rating.
+  The badge follows the "reminders" option.
+- **Report a problem** button in the options, and `/karma report`: shows the address of the addon's comments page on
+  CurseForge to copy, with a shortcut to the debug report.
+- Players who were never reviewed now show "-" in tooltips (player and guild) and in the Group Finder, instead of nothing.
+
+### Changed
+- Group Finder: the karma text is drawn on a frame above the row, with a larger font, so other row elements cannot
+  cover it. `/karma debug` reports how the first row was drawn.
+- Debug window text corrected: the report holds your own character name, not the names of others.
+
+## 0.20.1
+
+### Fixed
+- The sharing channel is now joined as a temporary channel. Before, it was a permanent one that the server restored at
+  login in the first free slot, pushing General, Trade and the other channels down by one. A permanent membership
+  left by an older version is left once and joined again as a temporary one: the numbers of the other channels are
+  back to normal from the next login on.
+
 ## 0.20.0 - closed beta 1
 
 ### Packaging

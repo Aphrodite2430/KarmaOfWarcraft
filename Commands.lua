@@ -27,10 +27,14 @@ local function Help()
     print(L["  guild [name] - open a guild (your target's, or yours if no name)"])
     print(L["  remove [name] - remove your rating"])
     print(L["  list - list your ratings"])
+    print(L["  group - show the karma of the players in your group"])
+    print(L["  words [on|off] - show karma as words (experimental)"])
+    print(L["  window - reset the window position and size, or set its scale"])
     print(L["  minimap - show or hide the minimap icon"])
     print(L["  options - open the options page"])
     print(L["  language [auto|code] - change the addon language"])
     print(L["  debug - report to copy for bug reports"])
+    print(L["  report - how to report a problem"])
     print(L["  recent - players you played with recently"])
     print(L["  quick - rate the players you played with, one after the other"])
     print(L["  remind [on|off] - reminder to rate the players you played with"])
@@ -50,7 +54,12 @@ SlashCmdList["KARMAOFWARCRAFT"] = function(msg)
     if cmd == "" then
         ns.ToggleHome()
     elseif cmd == "debug" then
-        ns.ShowDebug()
+        local a = arg:lower()
+        if a:match("^consent") then
+            ns.DebugConsent(a:find("reset", 1, true) ~= nil)      -- test only: shows the consent window again
+        else
+            ns.ShowDebug()
+        end
     elseif cmd == "recent" then
         ns.OpenRecent()
     elseif cmd == "remind" then
@@ -75,6 +84,24 @@ SlashCmdList["KARMAOFWARCRAFT"] = function(msg)
         local cur = ns.db.settings.language
         ns.Print(string.format(L["Language: %s"], cur == "auto" and (L["Automatic"] .. " / " .. ns.LanguageName(ns.activeLanguage)) or ns.LanguageName(cur)))
         print("  " .. string.format(L["Available languages: %s"], "auto, " .. table.concat(codes, ", ")))
+    elseif cmd == "window" then
+        local a, v = arg:lower():match("^(%S*)%s*(%S*)")
+        if a == "reset" then
+            ns.ResetWindow()
+            ns.Print(L["Window position and size reset."])
+        elseif a == "scale" and tonumber((v:gsub(",", "."))) then
+            ns.SetWindowScale(tonumber((v:gsub(",", "."))))
+        elseif a ~= "" then
+            ns.Print(string.format(L["Usage: /karma window reset, or /karma window scale %s-%s"], ns.WINDOW_SCALE_MIN, ns.WINDOW_SCALE_MAX))
+        end
+        ns.Print(string.format(L["Window size: %d%%"], math.floor(ns.GetWindowScale() * 100 + 0.5)))
+    elseif cmd == "words" then
+        local a = arg:lower()
+        if a == "on" or a == "off" then ns.db.settings.wordScale = (a == "on") end
+        ns.Print(string.format(L["Words instead of numbers (experimental): %s"], ns.db.settings.wordScale and L["on"] or L["off"]))
+        if ns.RefreshWindow then ns.RefreshWindow() end
+    elseif cmd == "group" or cmd == "party" then
+        ns.OpenGroup()
     elseif cmd == "options" or cmd == "config" then
         ns.OpenOptions()
     elseif cmd == "search" then
@@ -92,6 +119,7 @@ SlashCmdList["KARMAOFWARCRAFT"] = function(msg)
         arg = arg:lower()
         if arg == "on" or arg == "off" then
             ns.db.settings.sync = (arg == "on")
+            if arg == "on" then ns.db.settings.consent = true end
             ns.Sync.SetEnabled(arg == "on")
         elseif arg == "now" then
             local n = ns.Sync.LoginSync(true)
@@ -121,6 +149,8 @@ SlashCmdList["KARMAOFWARCRAFT"] = function(msg)
     elseif cmd == "rate" then
         local key, unit = KeyFromArg(arg)
         ns.OpenDialog(key, unit)
+    elseif cmd == "report" then
+        ns.ShowReport()
     elseif cmd == "quick" then
         ns.OpenQuick()
     elseif cmd == "info" then

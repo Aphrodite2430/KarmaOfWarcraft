@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Checks that Locales/itIT.lua translates every string of the addon.
+"""Checks that every Locales/<code>.lua translates every string of the addon.
 
 Run from the repository root:  python3 tools/check_locales.py
 Exit code 1 if a string is missing a translation (unused translations are only listed).
@@ -18,18 +18,24 @@ for path in glob.glob("*.lua"):
         for m in re.finditer(r'key = "((?:[^"\\]|\\.)*)"', line):
             src.add(m.group(1))
 
-text = open("Locales/itIT.lua", encoding="utf-8").read()
-have = {m.group(1) for m in re.finditer(r'^L\["((?:[^"\\]|\\.)*)"\] =', text, re.M)}
-
-missing = sorted(src - have)
-unused = sorted(have - src)
-if unused:
-    print("Translations with no matching string in the code (%d):" % len(unused))
-    for s in unused:
-        print("  ", s)
-if missing:
-    print("Strings without an Italian translation (%d):" % len(missing))
-    for s in missing:
-        print("  ", s)
-    sys.exit(1)
-print("OK: %d strings, all translated." % len(src))
+failed = False
+for path in sorted(glob.glob("Locales/*.lua")):
+    code = path.split("/")[-1][:-4]
+    if code == "Locales":
+        continue
+    text = open(path, encoding="utf-8").read()
+    have = {m.group(1) for m in re.finditer(r'^L\["((?:[^"\\]|\\.)*)"\] =', text, re.M)}
+    missing = sorted(src - have)
+    unused = sorted(have - src)
+    if unused:
+        print("%s: translations with no matching string in the code (%d):" % (code, len(unused)))
+        for t in unused:
+            print("  ", t)
+    if missing:
+        failed = True
+        print("%s: strings without a translation (%d):" % (code, len(missing)))
+        for t in missing:
+            print("  ", t)
+    else:
+        print("OK %s: %d strings, all translated." % (code, len(src)))
+sys.exit(1 if failed else 0)

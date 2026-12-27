@@ -9,8 +9,13 @@ local function Decorate(tooltip)
         if not key or key == ns.me then return end
         if ns.Sync then ns.Sync.Query(key) end
         local touched = false
+        local NONE = ns.NoKarma()                            -- nobody has written a report (yet)
 
         local score, count, top, same, outside = ns.GetScore(key)
+        if count == 0 then
+            tooltip:AddLine(string.format(L["Karma: %s"], NONE))
+            touched = true
+        end
         if count > 0 then
             ns.CacheProfile(key, unit)
             tooltip:AddLine(string.format(L["Karma: %s"], ns.Summary(score, count, top, same, outside)))
@@ -29,8 +34,10 @@ local function Decorate(tooltip)
             local gs, gc, gtop, gsame, goutside = ns.GetScore(gkey)
             if gc > 0 then
                 tooltip:AddLine(string.format(L["Guild karma: %s"], ns.Summary(gs, gc, gtop, gsame, goutside, true)))
-                touched = true
+            else
+                tooltip:AddLine(string.format(L["Guild karma: %s"], NONE))
             end
+            touched = true
         end
         if touched then tooltip:Show() end
     end)

@@ -1,12 +1,14 @@
 -- Karma of Warcraft - Sync: share first-hand reports through a hidden chat channel.
 --
--- Protocol v2, one addon message per line, fields separated by ";":
---   2;R;<player>;<cat>;<created>;<modified>;<reviewerLevel>;<reviewerGuildHash>;<targetGuildHash>;<note>;<token>
---   2;D;<player>;<created>;<modified>                      the reviewer removed a player report
---   2;Q;<player>                                           "who has reported <player>?"
---   2;GR;<guildKey>;<cat>;<created>;<modified>;<reviewerLevel>;<reviewerGuildHash>;<note>;<token>
---   2;GD;<guildKey>;<created>;<modified>                   the reviewer removed a guild report
---   2;GQ;<guildKey>                                        "who has reported this guild?"
+-- Protocol v3, one addon message per line, fields separated by ";":
+--   3;R;<player>;<cat>;<created>;<modified>;<reviewerLevel>;<targetLevel>;<reviewerGuildHash>;<targetGuildHash>;<note>;<token>
+--   3;D;<player>;<created>;<modified>                      the reviewer removed a player report
+--   3;Q;<player>                                           "who has reported <player>?"
+--   3;GR;<guildKey>;<cat>;<created>;<modified>;<reviewerLevel>;<reviewerGuildHash>;<note>;<token>
+--   3;GD;<guildKey>;<created>;<modified>                   the reviewer removed a guild report
+--   3;GQ;<guildKey>                                        "who has reported this guild?"
+-- <targetLevel> is the level of the player when the reviewer met them; receivers drop reports whose two levels
+-- are more than ns.LevelRange() apart (v3 replaced v2, which had no <targetLevel>).
 -- <guildKey> is "Guild Name#ruleset" (e.g. "Nightwatch#pvp").
 -- <token> is the LAST field and optional (older clients ignore it): 8 hex characters,
 -- SHA-256(accountSecret|target). Receivers keep one report per token and target, so the
@@ -22,7 +24,7 @@ local L = ns.L
 
 local PREFIX = "KoW"
 local CHANNEL = "KoWSync"
-local PROTO = "2"
+local PROTO = "3"
 
 local SEND_INTERVAL = 1.0      -- seconds between outgoing messages
 local QUERY_COOLDOWN = 600     -- don't ask about the same target more than every 10 min
@@ -43,6 +45,33 @@ local counts
 local stats = { sent = 0, received = 0, accepted = 0, dropped = 0, queriesIn = 0, queriesOut = 0, errors = 0,
                 loginQueries = 0 }
 
+-- Problems with the channel (refused, full, throttled, too much traffic): counted for /karma debug and shown to the
+-- player once in a while, so that it can be reported.
+local TRAFFIC_WARN = 600        -- messages received in one minute that count as "too much traffic"
+local FAIL_STREAK_WARN = 5      -- sends refused one after the other that count as "throttled"
+local WARN_EVERY = 1800         -- seconds between two warnings of the same kind
+local warnedAt, inWindowAt, inWindow = {}, 0, 0
+stats.notices, stats.problems = {}, {}
+local retried = {}
+
+local function Problem(kind, detail)
+    local now = time()
+    stats.problems[kind] = (stats.problems[kind] or 0) + 1
+    stats.lastProblem, stats.lastProblemAt = kind .. ": " .. tostring(detail), now
+    if not warnedAt[kind] or now - warnedAt[kind] >= WARN_EVERY then
+        warnedAt[kind] = now
+        ns.Print(string.format(L["Sharing problem (%s). Please report it: /karma report (add the debug report)."], tostring(detail)))
+    end
+end
+
+-- Notices of the server about our channel that mean we cannot use it as expected
+local function IsProblemNotice(code)
+    return code:find("BANNED") or code:find("WRONG_PASSWORD") or code:find("INVALID") or code:find("THROTTLE")
+        or code:find("FULL") or code:find("LIMIT") or code:find("MAX") or code:find("NOT_IN") or code:find("MUTED")
+        or code:find("NOT_MEMBER")
+end
+
+local ScheduleMove          -- defined with the connection code below
 local registerPrefix = (C_ChatInfo and C_ChatInfo.RegisterAddonMessagePrefix) or RegisterAddonMessagePrefix
 local sendAddonMessage = (C_ChatInfo and C_ChatInfo.SendAddonMessage) or SendAddonMessage
 
@@ -83,7 +112,23 @@ local function Pump()
         return
     end
     queued[msg] = nil
-    pcall(sendAddonMessage, PREFIX, msg, "CHANNEL", id)
+    local ok, result = pcall(sendAddonMessage, PREFIX, msg, "CHANNEL", id)
+    -- the client may report why a message was refused (0 / true = sent)
+    local refused = (not ok) or result == false or (type(result) == "number" and result ~= 0)
+    if refused then
+        stats.sendRefused = (stats.sendRefused or 0) + 1
+        stats.failStreak = (stats.failStreak or 0) + 1
+        stats.lastSendResult = ok and tostring(result) or "error"
+        -- invalid channel (7: it was just renumbered) or throttled (3, 8): try again once, at the front of the queue
+        if type(result) == "number" and (result == 7 or result == 3 or result == 8) and not retried[msg] then
+            retried[msg] = true
+            table.insert(queue, 1, msg)
+            queued[msg] = true
+        end
+        if stats.failStreak == FAIL_STREAK_WARN then Problem("throttled", "messages refused, result " .. stats.lastSendResult) end
+    else
+        stats.failStreak = 0
+    end
     stats.sent = stats.sent + 1
 end
 
@@ -102,8 +147,9 @@ local function ReportMsg(target, v)
             PROTO, "GR", target, v.cat, v.c or v.t, v.t, v.lvl or UnitLevel("player"), v.g or "",
         }, ";")
     else
+        if not v.tl then return nil end                       -- older reports without the target's level can't be shared
         head = table.concat({
-            PROTO, "R", target, v.cat, v.c or v.t, v.t, v.lvl or UnitLevel("player"), v.g or "", v.tg or "",
+            PROTO, "R", target, v.cat, v.c or v.t, v.t, v.lvl or UnitLevel("player"), v.tl, v.g or "", v.tg or "",
         }, ";")
     end
     local tail = ";" .. (v.a or ns.AccountToken(target))
@@ -115,7 +161,8 @@ end
 function Sync.OnReport(target)
     local byTarget = ns.Store(target)[target]
     local v = byTarget and byTarget[ns.me]
-    if v then Enqueue(ReportMsg(target, v)) end
+    local msg = v and ReportMsg(target, v)
+    if msg then Enqueue(msg) end
 end
 
 function Sync.OnRemove(target, created, modified)
@@ -233,7 +280,7 @@ local function Changed(target)
 end
 
 -- A report about a player (guild = false) or a guild (guild = true).
-local function HandleReport(guild, from, target, catId, c, t, lvl, g, tg, note, token)
+local function HandleReport(guild, from, target, catId, c, t, lvl, tl, g, tg, note, token)
     local cat = ns.CAT_BY_ID[catId]
     if not (cat and c and t and lvl) then return end
     if cat.scope ~= (guild and "guild" or "player") then return end      -- right kind of category
@@ -246,6 +293,13 @@ local function HandleReport(guild, from, target, catId, c, t, lvl, g, tg, note, 
     token = ValidHash(token) and token or ""                              -- optional, lenient
     c, t, lvl = math.floor(c), math.floor(t), math.floor(lvl)
     if lvl < ns.MinReviewerLevel() or lvl > 200 then return end          -- reviewer level rule
+    if guild then
+        tl = nil
+    else                                                                 -- ... and a similar level as the target
+        if not tl then return end
+        tl = math.floor(tl)
+        if tl < 1 or tl > 200 or not ns.LevelsMatch(lvl, tl) then return end
+    end
     local now = time()
     if not (ValidTime(c) and ValidTime(t)) or t < c then return end
     if c > now + CLOCK_SKEW or t > now + CLOCK_SKEW then return end
@@ -276,7 +330,7 @@ local function HandleReport(guild, from, target, catId, c, t, lvl, g, tg, note, 
 
     store[target] = byTarget or {}
     store[target][from] = {
-        cat = cat.id, note = ns.CleanNote(note), t = t, c = c, lvl = lvl,
+        cat = cat.id, note = ns.CleanNote(note), t = t, c = c, lvl = lvl, tl = tl,
         g = g, tg = tg, a = (token ~= "") and token or nil, remote = true,
     }
     Changed(target)
@@ -322,7 +376,7 @@ local function HandleQuery(guild, target)
 end
 
 local function OnMessage(text, sender)
-    local ver, kind, a, b, c, d, e, f, g, h, i = strsplit(";", text)
+    local ver, kind, a, b, c, d, e, f, g, h, i, j = strsplit(";", text)
     if ver ~= PROTO then return end
     -- on Forever the sender is "Name Surname"; FullName turns it into the key "Name-Surname"
     local from = ns.FullName(sender)
@@ -339,9 +393,9 @@ local function OnMessage(text, sender)
     stats.received = stats.received + 1
     if not TakeToken(from) then stats.dropped = stats.dropped + 1; return end
     if kind == "R" then
-        HandleReport(false, from, a, b, tonumber(c), tonumber(d), tonumber(e), f, g, h, i)
+        HandleReport(false, from, a, b, tonumber(c), tonumber(d), tonumber(e), tonumber(f), g, h, i, j)
     elseif kind == "GR" then
-        HandleReport(true, from, a, b, tonumber(c), tonumber(d), tonumber(e), f, "", g, h)
+        HandleReport(true, from, a, b, tonumber(c), tonumber(d), tonumber(e), nil, f, "", g, h)
     elseif kind == "D" then
         HandleRemove(false, from, a, tonumber(b), tonumber(c))
     elseif kind == "GD" then
@@ -357,8 +411,40 @@ end
 
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("CHAT_MSG_ADDON")
-frame:SetScript("OnEvent", function(_, _, prefix, text, dist, sender)
+frame:RegisterEvent("CHAT_MSG_CHANNEL_NOTICE")
+frame:RegisterEvent("ZONE_CHANGED_NEW_AREA")
+frame:RegisterEvent("PLAYER_LOGOUT")
+frame:SetScript("OnEvent", function(_, event, prefix, text, dist, sender, _, _, _, _, baseName)
+    if event == "PLAYER_LOGOUT" then
+        -- leave on the way out so the server has nothing to restore (ahead of General and Trade) at the next login
+        if enabled and ChannelId() and LeaveChannelByName then pcall(LeaveChannelByName, CHANNEL) end
+        return
+    end
     if not enabled then return end
+    if event == "ZONE_CHANGED_NEW_AREA" then
+        if ChannelId() then ScheduleMove(5) end
+        return
+    end
+    if event == "CHAT_MSG_CHANNEL_NOTICE" then
+        -- prefix = notice code, text = player, dist = language, sender = channel string, baseName = channel name
+        local code = type(prefix) == "string" and not ns.issecret(prefix) and prefix or nil
+        local chan = type(sender) == "string" and not ns.issecret(sender) and sender or ""
+        local base = type(baseName) == "string" and not ns.issecret(baseName) and baseName or ""
+        if code and (chan:find(CHANNEL, 1, true) or base:find(CHANNEL, 1, true)) then
+            stats.notices[code] = (stats.notices[code] or 0) + 1
+            if IsProblemNotice(code) then Problem("channel", code) end
+        end
+        return
+    end
+    do   -- incoming traffic per minute
+        local now = time()
+        if now - inWindowAt >= 60 then
+            stats.peakPerMinute = math.max(stats.peakPerMinute or 0, inWindow)
+            inWindowAt, inWindow = now, 0
+        end
+        inWindow = inWindow + 1
+        if inWindow == TRAFFIC_WARN then Problem("traffic", "very high incoming traffic") end
+    end
     if ns.issecret(prefix) or ns.issecret(text) or ns.issecret(dist) or ns.issecret(sender) then return end
     if prefix ~= PREFIX or dist ~= "CHANNEL" or type(text) ~= "string" or type(sender) ~= "string" then return end
     local ok, err = pcall(OnMessage, text, sender)
@@ -380,17 +466,70 @@ local function Announce()
     for i = 1, math.min(#mine, ANNOUNCE_MAX) do Sync.OnReport(mine[i][1]) end
 end
 
+-- The channel is joined as a TEMPORARY channel: the server does not remember it, so at the next login the game's own
+-- channels (General, Trade...) get their usual numbers first and ours comes after them. A permanent channel
+-- (JoinChannelByName, used by older versions) is restored by the server at login in the first free slot and
+-- pushes the others down, so an old membership is left once and joined again as a temporary one.
+local ourJoin = false
+
+-- Channel numbers are given to the first free slot, and the server restores our channel at login before the game's own
+-- channels exist, so it takes a low number and pushes General, Trade... down. Where the client allows it, the channel
+-- is moved to the end by swapping it with the next one, one step at a time, which leaves the others in their order.
+local moveToken = 0
+local function MoveToEnd()
+    local swap = C_ChatInfo and C_ChatInfo.SwapChatChannelsByChannelIndex
+    if not swap then stats.moveUnavailable = true; return end
+    for _ = 1, 20 do
+        local mine = ChannelId()
+        if not mine or not GetChannelList then return end
+        local nextId
+        local list = { GetChannelList() }
+        for i = 1, #list, 3 do
+            local id = list[i]
+            if type(id) == "number" and id > mine and (not nextId or id < nextId) then nextId = id end
+        end
+        if not nextId then return end
+        local ok = pcall(swap, mine, nextId)
+        if not ok then stats.moveFailed = (stats.moveFailed or 0) + 1; return end
+        stats.moved = (stats.moved or 0) + 1
+        if ChannelId() == mine then stats.moveFailed = (stats.moveFailed or 0) + 1; return end   -- no effect: stop
+    end
+end
+
+-- Several tries: the other channels join a few seconds after login and again when the zone changes
+function ScheduleMove(delay)
+    moveToken = moveToken + 1
+    local token = moveToken
+    C_Timer.After(delay, function() if token == moveToken and enabled then pcall(MoveToEnd) end end)
+end
+
 local function Connect(tries)
     if not enabled then return end
     if ChannelId() then
+        if not ourJoin and tries <= 3 then
+            stats.migrated = true
+            LeaveChannelByName(CHANNEL)
+            C_Timer.After(2, function() Connect(tries + 1) end)
+            return
+        end
         HideChannel()
         stats.connectedAt = stats.connectedAt or time()
+        ScheduleMove(3)
         Announce()
         if not stats.loginSyncAt then C_Timer.After(8, function() Sync.LoginSync() end) end   -- once the channel is up
         return
     end
-    if tries > 6 then return end
-    JoinChannelByName(CHANNEL)
+    if tries > 6 then
+        if not stats.joinFailed then stats.joinFailed = true; Problem("join", "could not join the sharing channel") end
+        return
+    end
+    ourJoin = true
+    if JoinTemporaryChannel then
+        local ok = pcall(JoinTemporaryChannel, CHANNEL)
+        if not ok then JoinChannelByName(CHANNEL) end
+    else
+        JoinChannelByName(CHANNEL)
+    end
     HideChannel()
     C_Timer.After(10, function() Connect(tries + 1) end)
 end
@@ -413,11 +552,8 @@ end
 ns.RegisterModule({
     OnLogin = function()
         if registerPrefix then registerPrefix(PREFIX) end
-        if ns.db.settings.sync == false then return end
-        if not ns.db.settings.syncNoticeV2 then
-            ns.db.settings.syncNoticeV2 = true
-            ns.Print(L["Your reports, including the short note, are now shared with other Karma of Warcraft users. Turn sharing off with /karma sync off."])
-        end
+        -- nothing is sent or received before the player has agreed (Consent.lua)
+        if ns.db.settings.consent ~= true or ns.db.settings.sync == false then return end
         Sync.SetEnabled(true, true)
     end,
 })
