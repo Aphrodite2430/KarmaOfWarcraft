@@ -1,0 +1,22 @@
+# Settings for the KarmaOfWarcraft packager (used by CurseForge and by the GitHub Action in .github/workflows)
+package-as: KarmaOfWarcraft
+
+manual-changelog:
+  filename: CHANGELOG.md
+  markup-type: markdown
+
+# Libraries are pulled in when the package is built and are not committed (see .gitignore).
+externals:
+  Libs/LibStub:
+    url: https://repos.curseforge.com/wow/libstub/trunk
+    tag: latest
+  Libs/CallbackHandler-1.0: https://repos.curseforge.com/wow/callbackhandler/trunk/CallbackHandler-1.0
+  Libs/LibDataBroker-1.1: https://github.com/tekkub/libdatabroker-1-1
+  Libs/LibDBIcon-1.0: https://repos.curseforge.com/wow/libdbicon-1-0/trunk/LibDBIcon-1.0
+
+# Not part of the addon (files that start with a dot are always left out)
+ignore:
+  - branding
+  - docs
+  - tools
+  - README.md
