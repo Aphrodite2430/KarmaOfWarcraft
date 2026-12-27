@@ -1,0 +1,39 @@
+name: Check
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Lua syntax (Lua 5.1, the version the game uses)
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq lua5.1
+          fail=0
+          for f in $(git ls-files '*.lua'); do
+            luac5.1 -p "$f" || fail=1
+          done
+          exit $fail
+
+      - name: Translations cover every string
+        run: python3 tools/check_locales.py
+
+      - name: Build the package (no upload)
+        uses: BigWigsMods/packager@v2
+        with:
+          args: -d
+
+      - name: Keep the package for testing
+        uses: actions/upload-artifact@v4
+        with:
+          name: KarmaOfWarcraft-build
+          path: .release/*.zip
+          if-no-files-found: error
