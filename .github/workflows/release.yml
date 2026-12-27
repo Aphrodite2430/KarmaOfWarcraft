@@ -1,0 +1,35 @@
+name: Release
+
+# Runs when a tag is pushed, for example 0.20.0-beta1 (a tag containing "beta" or "alpha" is marked as such).
+# Builds the package with the libraries, creates a GitHub release and, if the secret and the project id
+# are set, uploads the file to CurseForge. See docs/RELEASING.md.
+on:
+  push:
+    tags:
+      - '*'
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      CF_API_KEY: ${{ secrets.CF_API_KEY }}
+      GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: The tag must start with the version in the .toc
+        run: |
+          toc=$(grep -m1 '^## Version:' KarmaOfWarcraft.toc | sed 's/^## Version:[[:space:]]*//' | tr -d '\r')
+          tag="${GITHUB_REF_NAME#v}"
+          case "$tag" in
+            "$toc"|"$toc"-*|"$toc".*) echo "Tag $GITHUB_REF_NAME matches version $toc" ;;
+            *) echo "::error::Tag '$GITHUB_REF_NAME' does not start with the .toc version '$toc'"; exit 1 ;;
+          esac
+
+      - name: Package and publish
+        uses: BigWigsMods/packager@v2
