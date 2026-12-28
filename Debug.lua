@@ -203,9 +203,11 @@ local function Build()
     return f
 end
 
----------------------------------------------------------------- Links and reports
--- The addon cannot open a web page, so the addresses are shown to copy (Ctrl+C); the window closes by itself after a copy.
--- A row with an empty address is not shown.
+---------------------------------------------------------------- Links, reports and debug report (one window)
+-- The addon cannot open a web page or write to the clipboard: the addresses and the debug report are shown selected
+-- and the player presses Ctrl+C. After copying an address the window stays; after copying the debug report it closes
+-- by itself, and the window says so beforehand so that it is not taken for an error.
+-- A link with an empty address is not shown.
 ns.LINKS = {
     { id = "discord",    url = "https://discord.gg/7tfKq2wEM8" },
     { id = "github",     url = "https://github.com/Aphrodite2430/KarmaOfWarcraft/issues" },
@@ -218,10 +220,15 @@ local LINK_LABELS = {                                    -- read at use time, so
 }
 
 local reportWindow
+
+local function CtrlC(key)
+    return key == "C" and ((IsControlKeyDown and IsControlKeyDown()) or (IsMetaKeyDown and IsMetaKeyDown()))
+end
+
 local function BuildReport()
     local sk = ns.NewSkin(ns.ActiveTheme())
     local f = sk:Window("KarmaOfWarcraftReport")
-    f:SetSize(620, 300)
+    f:SetSize(680, 540)
     f:SetPoint("CENTER")
     f:SetFrameStrata("FULLSCREEN_DIALOG")
     f:SetMovable(true)
@@ -232,53 +239,86 @@ local function BuildReport()
     f:Hide()
     tinsert(UISpecialFrames, f:GetName())
 
-    local function Para(y, h)
-        local t = sk:Text(f, 13, "text")
-        t:SetPoint("TOPLEFT", 16, y)
-        t:SetWidth(588)
-        t:SetHeight(h)
+    local function Para(size, kind, w)
+        local t = sk:Text(f, size, kind)
+        t:SetWidth(w or 648)
         t:SetJustifyH("LEFT")
         t:SetJustifyV("TOP")
         t:SetWordWrap(true)
         return t
     end
-    f.intro = Para(-44, 34)
-    f.note = Para(-200, 36)
+    f.intro = Para(13, "text")
+    f.intro:SetPoint("TOPLEFT", 16, -44)
+    f.intro:SetHeight(34)
+    f.status = Para(13, "text")
+    f.status:SetHeight(34)
+    f.debugLabel = Para(12, "muted")
+    f.debugLabel:SetHeight(32)
 
+    -- links: label, read-only box, Copy button
     f.rows = {}
     for i, link in ipairs(ns.LINKS) do
         local row = { link = link }
         row.label = sk:Text(f, 12, "muted")
         row.label:SetJustifyH("LEFT")
-        row.edit = sk:EditBox(f, 588, 28)
+        row.edit = sk:EditBox(f, 540, 28)
         row.edit:SetAutoFocus(false)
         row.edit:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
         row.edit:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
         row.edit:SetScript("OnKeyDown", function(_, key)
-            if key == "C" and ((IsControlKeyDown and IsControlKeyDown()) or (IsMetaKeyDown and IsMetaKeyDown())) then
-                C_Timer.After(0.2, function() f:Hide() end)
-            end
+            if CtrlC(key) then f.status:SetText(L["Address copied. Paste it in your browser. This window stays open."]) end
         end)
         row.edit:SetScript("OnTextChanged", function(self, user)
             if user then self:SetText(link.url); self:HighlightText() end     -- read-only
         end)
+        row.copy = sk:Button(f, 96, 28, "")
+        row.copy:SetScript("OnClick", function()
+            row.edit:SetFocus(); row.edit:HighlightText()
+            f.status:SetText(L["Selected: now press Ctrl+C."])
+        end)
         f.rows[i] = row
     end
 
-    f.debugBtn = sk:Button(f, 200, 26, "", { primary = true })
-    f.debugBtn:SetPoint("BOTTOMLEFT", 16, 16)
-    f.debugBtn:SetScript("OnClick", function() f:Hide(); ns.ShowDebug() end)
-    f.closeBtn = sk:Button(f, 120, 26, "")
-    f.closeBtn:SetPoint("LEFT", f.debugBtn, "RIGHT", 8, 0)
-    f.closeBtn:SetScript("OnClick", function() f:Hide() end)
+    -- debug report: scrolling read-only text
+    local scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
+    local edit = CreateFrame("EditBox", nil, scroll)
+    edit:SetMultiLine(true)
+    edit:SetFontObject(ChatFontNormal)
+    edit:SetWidth(610)
+    edit:SetAutoFocus(false)
+    edit:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    edit:SetScript("OnKeyDown", function(_, key)
+        if CtrlC(key) then
+            f.status:SetText(L["Debug report copied. This window closes now: this is normal. Paste the report in your message."])
+            C_Timer.After(1.5, function() if f:IsShown() then f:Hide() end end)
+        end
+    end)
+    edit:SetScript("OnTextChanged", function(self, user)
+        if user and f.text then self:SetText(f.text); self:HighlightText() end   -- read-only
+    end)
+    scroll:SetScrollChild(edit)
+    f.scroll, f.debugEdit = scroll, edit
+
+    f.copyDebug = sk:Button(f, 200, 26, "", { primary = true })
+    f.copyDebug:SetPoint("BOTTOMLEFT", 16, 14)
+    f.copyDebug:SetScript("OnClick", function()
+        edit:SetFocus(); edit:HighlightText()
+        f.status:SetText(L["Selected: now press Ctrl+C."])
+    end)
+    f.refresh = sk:Button(f, 120, 26, "")
+    f.refresh:SetPoint("LEFT", f.copyDebug, "RIGHT", 8, 0)
+    f.refresh:SetScript("OnClick", function() ns.ShowDebug() end)
+    f.close = sk:Button(f, 120, 26, "")
+    f.close:SetPoint("LEFT", f.refresh, "RIGHT", 8, 0)
+    f.close:SetScript("OnClick", function() f:Hide() end)
     return f
 end
 
--- Texts, rows and height: redone at every opening.
+-- Texts, rows and report: redone at every opening.
 local function RefreshReport(f)
     f:SetKarmaTitle(L["Links and reports"])
-    f.intro:SetText(L["Click an address, copy it with Ctrl+C and open it in your browser. Discord is the best place for reports and suggestions."])
-    local y, shown = -84, 0
+    f.intro:SetText(L["Click Copy, press Ctrl+C, then paste the address in your browser. Discord is the best place for reports and suggestions."])
+    local y = -84
     for _, row in ipairs(f.rows) do
         if row.link.url ~= "" then
             row.label:ClearAllPoints()
@@ -289,49 +329,55 @@ local function RefreshReport(f)
             row.edit:SetPoint("TOPLEFT", 16, y - 18)
             row.edit:SetText(row.link.url)
             row.edit:Show()
-            y = y - 56
-            shown = shown + 1
+            row.copy:ClearAllPoints()
+            row.copy:SetPoint("LEFT", row.edit, "RIGHT", 8, 0)
+            row.copy:SetText(L["Copy"])
+            row.copy:Show()
         else
-            row.label:Hide()
-            row.edit:Hide()
+            row.label:Hide(); row.edit:Hide(); row.copy:Hide()
         end
+        if row.link.url ~= "" then y = y - 56 end
     end
-    f.note:ClearAllPoints()
-    f.note:SetPoint("TOPLEFT", 16, y - 2)
-    f.note:SetText(L["Please add the debug report to your message: it helps a lot to find the problem."])
-    f.debugBtn:SetText(L["Show the debug report"])
-    f.closeBtn:SetText(L["Close"])
-    f:SetHeight(-y + 2 + 36 + 58)
+    f.status:ClearAllPoints()
+    f.status:SetPoint("TOPLEFT", 16, y - 2)
+    f.status:SetText(L["Please add the debug report to your message: it helps a lot to find the problem."])
+    f.debugLabel:ClearAllPoints()
+    f.debugLabel:SetPoint("TOPLEFT", 16, y - 42)
+    f.debugLabel:SetText(L["Debug report (no names of other players, no notes). When you copy it, this window closes by itself: this is normal, not an error."])
+    f.scroll:ClearAllPoints()
+    f.scroll:SetPoint("TOPLEFT", 16, y - 78)
+    f.scroll:SetPoint("BOTTOMRIGHT", -36, 52)
+    f.text = ns.DebugReport()
+    f.debugEdit:SetText(f.text)
+    f.copyDebug:SetText(L["Copy debug report"])
+    f.refresh:SetText(L["Refresh"])
+    f.close:SetText(L["Close"])
+    f:SetHeight(-y + 78 + 190 + 52)
 end
 
-function ns.ShowReport()
+-- focusDebug: the debug report is selected, ready for Ctrl+C (/karma debug, Shift-click on the minimap button)
+local function OpenReport(focusDebug)
     local ok = pcall(function()
         reportWindow = reportWindow or BuildReport()
         RefreshReport(reportWindow)
         reportWindow:Show()
         if reportWindow.Raise then reportWindow:Raise() end
+        if focusDebug then
+            reportWindow.debugEdit:SetFocus()
+            reportWindow.debugEdit:HighlightText()
+            reportWindow.status:SetText(L["Selected: now press Ctrl+C."])
+        end
     end)
-    if not ok then
+    if not ok then                                       -- no window: print the addresses and the report instead
         for _, link in ipairs(ns.LINKS) do
             if link.url ~= "" then print("Karma of Warcraft: " .. link.url) end
         end
+        for line in ns.DebugReport():gmatch("[^\n]+") do print(line) end
     end
 end
 
-function ns.ShowDebug()
-    local text = ns.DebugReport()
-    local ok = pcall(function()
-        window = window or Build()
-        window.text = text
-        window.edit:SetText(text)
-        window:Show()
-        window.edit:SetFocus()
-        window.edit:HighlightText()
-    end)
-    if not ok then                                       -- no window: print it instead
-        for line in text:gmatch("[^\n]+") do print(line) end
-    end
-end
+function ns.ShowReport() OpenReport(false) end
+function ns.ShowDebug() OpenReport(true) end
 
 ---------------------------------------------------------------- calendar probe (temporary, English only)
 -- Tells whether the game calendar can be read on this client, to decide on an automatic seasonal theme.

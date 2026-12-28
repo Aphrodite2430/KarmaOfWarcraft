@@ -194,7 +194,7 @@ function ns.BuildOptionsView(f, sk)
         local report = sk:Button(g.frame, 270, 24, L["Links and reports"])
         report:SetPoint("TOPLEFT", 250, g.y)
         report:SetScript("OnClick", function() ns.ShowReport() end)
-        Tip(report, L["Links and reports"], L["Opens a small window with the addresses where to report a problem or leave feedback, to copy."])
+        Tip(report, L["Links and reports"], L["Opens the window with the links to report a problem, and the debug report to copy."])
         p.controls.report = report
         g.y = g.y - 40
 

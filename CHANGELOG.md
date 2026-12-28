@@ -3,6 +3,12 @@
 ## 0.29.3
 
 ### Changed
+- **One window for reports and the debug report.** `/karma report` and `/karma debug` (and Shift-click on the minimap
+  button) open the same window: the addresses on top, each with a **Copy** button, and the debug report below. *Copy*
+  selects the text and asks to press Ctrl+C (the game does not let an addon write to the clipboard). The window stays
+  open after an address is copied and closes by itself, after a moment, only when the debug report is copied. The
+  window tells this beforehand and after the copy, so that the closing is not taken for an error. `/karma debug`
+  opens it with the report already selected.
 - **Links and reports.** The *Report a problem* window is now *Links and reports* (`/karma report`, or `/karma links`):
   it lists the addresses to copy, one per row, for Discord (reports, suggestions, translations), GitHub issues and the
   CurseForge page. A row with no address is not shown. The texts follow a language change.
