@@ -87,3 +87,20 @@ The policy asks that add-ons are free, with code that anyone can read, without a
 in the game, that they follow the Terms of Use, and that they do not harm other players or the servers (the policy
 names excessive chat use). The addon is free and GPL, has no advertisements, and sends few messages: one at most per
 second, with receiver limits (see "How sharing works" in the README). Blizzard can disable any add-on feature.
+
+## Announcement in Discord (optional)
+
+After the package is published, the Release workflow can post the announcement of the version in the `release-notes`
+channel of the Discord server. It uses a **webhook** of that channel: no bot and nothing running anywhere.
+
+Set up once:
+1. In Discord: channel `release-notes` > *Edit channel* > *Integrations* > *Webhooks* > *New Webhook* > *Copy Webhook URL*.
+2. In GitHub: *Settings* > *Secrets and variables* > *Actions* > *New repository secret*, name `DISCORD_RELEASE_WEBHOOK`,
+   value the address copied above. Never write it in a file or in a chat: whoever has it can post in that channel.
+
+Without the secret the step is skipped. A failure of Discord does not make the release fail.
+
+What is posted: the text of `docs/announce/<version>.md` if the file exists (a short note for testers, written in the
+same pull request that raises the version), otherwise the section of that version in `CHANGELOG.md`. To see the
+message without sending it: `python tools/discord_announce.py --version 0.29.4 --tag 0.29.4-beta --print`.
+The announcement is posted on every run of a tag: running the workflow again for the same tag posts it again.
