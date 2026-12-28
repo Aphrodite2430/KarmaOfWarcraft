@@ -60,6 +60,12 @@ function ns.DebugReport()
     end
     Add("Ruleset: %s | Level: %s (can review: %s)", ns.Ruleset(), tostring(UnitLevel("player")), YesNo(ns.CanReview()))
     Add("Language: setting=%s, active=%s | Theme: %s", tostring(s.language), tostring(ns.activeLanguage), tostring(s.theme))
+    if ns.HolidayStatus then
+        local st, theme, ev = ns.HolidayStatus()
+        Add("Festival theme: auto %s | state %s | festival %s (%s) | chosen theme %s | in use %s | remembered periods %d",
+            s.autoTheme and "on" or "off", tostring(st), tostring(theme), tostring(ev), tostring(s.theme),
+            tostring(ns.ActiveTheme and ns.ActiveTheme() or "?"), ns.HolidayCacheCount and ns.HolidayCacheCount() or 0)
+    end
     Add("Window: scale=%s pos=%s", tostring(s.windowScale or 1), s.windowPos and table.concat({ tostring(s.windowPos[1]), tostring(s.windowPos[3]), tostring(s.windowPos[4]) }, ",") or "default")
     Add("Settings: consent=%s sync=%s warn=%s (threshold %s) notes=%s lfg=%s remind=%s",
         s.consent == nil and "not asked" or tostring(s.consent), OnOff(s.sync ~= false), OnOff(s.warn ~= false), tostring(s.threshold), OnOff(s.showNotes ~= false),

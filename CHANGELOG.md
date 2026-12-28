@@ -6,6 +6,8 @@
 - `/karma debug` and `/karma links`: `/karma report` is the only command. (`/karma debug consent` stays as a test command.)
 
 ### Changed
+- The debug report has a *Festival theme* line: automatic change on or off, state, festival found, chosen theme, theme in
+  use and remembered periods. It helps to find problems with the seasonal themes.
 - **The debug report has no character names.** The *Identity* line used to show your own character's name; it now
   shows only the shape of the names (length, space, hyphen, capital), which is what is needed to find naming problems.
   There is nothing to hide before pasting the report.
