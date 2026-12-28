@@ -791,7 +791,7 @@ end
 ns.modules = {}
 function ns.RegisterModule(m) ns.modules[#ns.modules + 1] = m end
 
--- The last few errors caught inside the addon, for /karma debug
+-- The last few errors caught inside the addon, for /karma report
 ns.errors = {}
 function ns.LogError(where, err)
     local list = ns.errors

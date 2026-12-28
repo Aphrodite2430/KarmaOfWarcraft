@@ -44,7 +44,7 @@ about the same player come from the same account.
 No real names, e-mails or Battle.net information. Reports you remove in the first hour are withdrawn from other
 users; reports older than that stay on the computers that received them.
 
-**Commands:** `/karma` (window), `/karma quick`, `/karma options`, `/karma debug`. The minimap button opens the window
+**Commands:** `/karma` (window), `/karma quick`, `/karma options`, `/karma report`. The minimap button opens the window
 (right-click: options, Shift-click: debug report).
 
 **Free and open source** (GPL-3.0): <https://github.com/aphrodite2430/karma-of-warcraft>

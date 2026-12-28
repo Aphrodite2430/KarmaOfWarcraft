@@ -11,7 +11,7 @@ local Lfg = {}
 ns.Lfg = Lfg
 
 local stats = { applicants = 0, results = 0, secret = 0, noname = 0, errors = 0 }
-local sample = {}                -- what the first rows looked like, for /karma debug
+local sample = {}                -- what the first rows looked like, for /karma report
 local hooked = {}                    -- name of hooked function -> true
 local rows = setmetatable({}, { __mode = "k" })   -- fontstring -> player key (for refreshing)
 local budget, budgetAt = 15, 0       -- Sync queries allowed for search results per minute
@@ -335,7 +335,7 @@ local function TryHook()
     end
 end
 
--- Names of Group Finder related globals, to find out what this client calls things (for /karma debug)
+-- Names of Group Finder related globals, to find out what this client calls things (for /karma report)
 function Lfg.Scan()
     local funcs, mixins, frames = {}, {}, {}
     for name, value in pairs(_G) do

@@ -203,7 +203,7 @@ function ns.BuildOptionsView(f, sk)
         line:SetPoint("TOPRIGHT", -6, g.y + 12)
         g.y = g.y - 8
 
-        Check(g, "minimap", L["Minimap button"], L["Show or hide the button near the minimap. Left-click opens the window, right-click the options, Shift-click the debug report."],
+        Check(g, "minimap", L["Minimap button"], L["Show or hide the button near the minimap. Left-click opens the window, right-click the options, Shift-click the links and reports."],
             function() return ns.MinimapShown() end,
             function(v) ns.SetMinimapShown(v) end)
         Check(g, "sync", L["Share reports with other users"],

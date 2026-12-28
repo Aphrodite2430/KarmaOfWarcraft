@@ -1,4 +1,4 @@
--- Karma of Warcraft - /karma debug
+-- Karma of Warcraft - /karma report
 -- A text report for bug reports: versions, settings, sync status, data counters and the last errors.
 -- It contains NO character names, notes or account secrets: only numbers and states.
 local _, ns = ...
@@ -107,7 +107,7 @@ function ns.DebugReport()
         local ok, bad, lines, complete, cancelled, count, last = ns.Trade.Status()
         Add("Trade probe: events %s%s", #ok > 0 and table.concat(ok, ", ") or "none", #bad > 0 and (" | NOT registered: " .. table.concat(bad, ", ")) or "")
         Add("  ERR_TRADE_COMPLETE=%s | ERR_TRADE_CANCELLED=%s | trades counted this session: %d (last: %s)", complete, cancelled, count or 0, tostring(last))
-        if #lines == 0 then Add("  no trade seen yet (trade with someone, then run /karma debug again)") end
+        if #lines == 0 then Add("  no trade seen yet (trade with someone, then run /karma report again)") end
         for _, l in ipairs(lines) do Add("  %s", l) end
     end
 
@@ -381,7 +381,7 @@ local function OpenReport()
 end
 
 function ns.ShowReport() OpenReport() end
-ns.ShowDebug = ns.ShowReport                              -- /karma debug and the minimap button: the same window
+ns.ShowDebug = ns.ShowReport                              -- the minimap button (Shift-click) opens the same window
 
 ---------------------------------------------------------------- calendar probe (temporary, English only)
 -- Tells whether the game calendar can be read on this client, to decide on an automatic seasonal theme.

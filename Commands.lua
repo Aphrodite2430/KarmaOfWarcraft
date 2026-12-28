@@ -33,8 +33,7 @@ local function Help()
     print(L["  minimap - show or hide the minimap icon"])
     print(L["  options - open the options page"])
     print(L["  language [auto|code] - change the addon language"])
-    print(L["  debug - the same window as report"])
-    print(L["  report - links and how to report a problem"])
+    print(L["  report - links to report a problem, and the debug report"])
     print(L["  recent - players you played with recently"])
     print(L["  quick - rate the players you played with, one after the other"])
     print(L["  remind [on|off] - reminder to rate the players you played with"])
@@ -53,13 +52,8 @@ SlashCmdList["KARMAOFWARCRAFT"] = function(msg)
     cmd = cmd:lower()
     if cmd == "" then
         ns.ToggleHome()
-    elseif cmd == "debug" then
-        local a = arg:lower()
-        if a:match("^consent") then
-            ns.DebugConsent(a:find("reset", 1, true) ~= nil)      -- test only: shows the consent window again
-        else
-            ns.ShowDebug()
-        end
+    elseif cmd == "debug" and arg:lower():match("^consent") then
+        ns.DebugConsent(arg:lower():find("reset", 1, true) ~= nil)      -- test only: shows the consent window again
     elseif cmd == "calendar" then
         ns.ShowCalendarProbe(arg:lower():find("open", 1, true) ~= nil)      -- test only: can the game calendar be read?
     elseif cmd == "recent" then
@@ -151,7 +145,7 @@ SlashCmdList["KARMAOFWARCRAFT"] = function(msg)
     elseif cmd == "rate" then
         local key, unit = KeyFromArg(arg)
         ns.OpenDialog(key, unit)
-    elseif cmd == "report" or cmd == "links" then
+    elseif cmd == "report" then
         ns.ShowReport()
     elseif cmd == "quick" then
         ns.OpenQuick()
