@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.29.1
+
+### Fixed
+- **Festival theme not loaded until the calendar was opened by hand.** After the login the game sometimes still shows
+  a calendar that makes no sense (the year 2004). The addon now asks for the calendar again a few times (5, 15 and 40
+  seconds after the start, then every 5 minutes while it is not ready) and, if the calendar is still on a wrong month,
+  moves it to the current month, like the calendar window does when it opens.
+- **The theme went back to the chosen one when the calendar was browsed.** The addon read "today" from the month that
+  the calendar was showing, and a month that is far away is not loaded by the game, so it looked like "no festival".
+  Today is now read live only when the shown month is the current one or next to it.
+- The dates of the festivals seen in the calendar (any month you look at, and the current one) are remembered in the
+  saved variables. Today's festival is found from them, so it is known right after the login, before the calendar
+  answers, and it does not change while you browse the calendar. A festival is forgotten once it is over.
+- `/karma calendar` also shows the state of the festival theme (option, state, theme, remembered periods).
+
 ## 0.29.0
 
 ### Added
