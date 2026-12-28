@@ -14,9 +14,11 @@ on:
       - 'KarmaOfWarcraft.toc'
     tags:
       - '*'
+  workflow_dispatch:      # used by the automatic path: the packager only builds when the run is on a tag
 
 permissions:
   contents: write
+  actions: write
 
 env:
   # Kind of file the automatic release publishes: "beta" (tag 0.28.4-beta) or "release" (tag 0.28.4).
@@ -64,8 +66,16 @@ jobs:
           git tag "${{ steps.tag.outputs.name }}"
           git push origin "${{ steps.tag.outputs.name }}"
 
+      # A tag pushed with the workflow's own token does not start another run, and the packager refuses to build a
+      # branch run whose commit already has a tag ("Found future tag"). So the build is started as a run on the tag.
+      - name: Start the build on the new tag
+        if: steps.tag.outputs.make == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run release.yml --ref "${{ steps.tag.outputs.name }}"
+
       - name: Package and publish
-        if: steps.tag.outputs.make != 'skip'
+        if: github.ref_type == 'tag'
         uses: BigWigsMods/packager@v2
         with:
           args: '-n KoW-{project-version}'
