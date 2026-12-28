@@ -191,10 +191,10 @@ function ns.BuildOptionsView(f, sk)
         end
         g.y = g.y - 34
 
-        local report = sk:Button(g.frame, 270, 24, L["Report a problem"])
+        local report = sk:Button(g.frame, 270, 24, L["Links and reports"])
         report:SetPoint("TOPLEFT", 250, g.y)
         report:SetScript("OnClick", function() ns.ShowReport() end)
-        Tip(report, L["Report a problem"], L["Opens a small window with the address of the comments of the addon on CurseForge, to copy."])
+        Tip(report, L["Links and reports"], L["Opens the window with the links to report a problem, and the debug report to copy."])
         p.controls.report = report
         g.y = g.y - 40
 
@@ -203,7 +203,7 @@ function ns.BuildOptionsView(f, sk)
         line:SetPoint("TOPRIGHT", -6, g.y + 12)
         g.y = g.y - 8
 
-        Check(g, "minimap", L["Minimap button"], L["Show or hide the button near the minimap. Left-click opens the window, right-click the options, Shift-click the debug report."],
+        Check(g, "minimap", L["Minimap button"], L["Show or hide the button near the minimap. Left-click opens the window, right-click the options, Shift-click the links and reports."],
             function() return ns.MinimapShown() end,
             function(v) ns.SetMinimapShown(v) end)
         Check(g, "sync", L["Share reports with other users"],

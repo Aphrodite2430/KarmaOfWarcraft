@@ -1,0 +1,35 @@
+name: Bug report
+description: Something does not work as expected
+labels: ["bug"]
+body:
+  - type: input
+    id: version
+    attributes:
+      label: Addon version
+      description: Shown by /karma debug, or in the addon list.
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened
+      description: What you did, what you expected and what you got instead. Screenshots help.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How to repeat it
+      description: Does it happen every time? After a reload or only at login?
+  - type: textarea
+    id: debug
+    attributes:
+      label: Debug report
+      description: Type /karma report, press Copy next to the debug report, then Ctrl+C, and paste it here. It has no character names and no notes.
+      render: text
+  - type: textarea
+    id: errors
+    attributes:
+      label: Lua errors
+      description: If an error window appeared, or you use an error-catching addon, paste the lines that mention KarmaOfWarcraft.
+      render: text

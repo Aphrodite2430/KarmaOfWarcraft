@@ -791,12 +791,20 @@ end
 ns.modules = {}
 function ns.RegisterModule(m) ns.modules[#ns.modules + 1] = m end
 
--- The last few errors caught inside the addon, for /karma debug
+-- The last few errors caught inside the addon, for /karma report
 ns.errors = {}
 function ns.LogError(where, err)
     local list = ns.errors
     list[#list + 1] = { t = time(), where = tostring(where), err = tostring(err):sub(1, 300) }
     while #list > 10 do table.remove(list, 1) end
+end
+
+-- One line after a problem: where to report it (the window with the addresses is /karma report)
+local hinted
+function ns.ReportHint(always)
+    if hinted and not always then return end
+    hinted = true
+    ns.Print(L["Please report it on Discord: type /karma report for the link and add the debug report."])
 end
 
 local function Fire(hook)
@@ -806,6 +814,7 @@ local function Fire(hook)
             if not ok then
                 ns.LogError(hook, err)
                 ns.Print(string.format(L["Error in %s: %s"], hook, tostring(err)))
+                ns.ReportHint()
             end
         end
     end

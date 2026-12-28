@@ -36,7 +36,7 @@ local function ShowTooltip(tooltip)
     end
     tooltip:AddLine(L["Left-click: open your karma"], 1, 1, 1)
     tooltip:AddLine(L["Right-click: options"], 1, 1, 1)
-    tooltip:AddLine(L["Shift-click: debug report"], 1, 1, 1)
+    tooltip:AddLine(L["Shift-click: links and reports"], 1, 1, 1)
     tooltip:AddLine(L["Drag: move this icon"], 0.7, 0.7, 0.7)
 end
 
