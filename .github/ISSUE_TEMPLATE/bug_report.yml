@@ -25,7 +25,7 @@ body:
     id: debug
     attributes:
       label: Debug report
-      description: Type /karma debug, press Ctrl+C and paste it here. It has no names of other players or notes. The Identity line has your own character name, which you can remove.
+      description: Type /karma report, press Copy next to the debug report, then Ctrl+C, and paste it here. It has no character names and no notes.
       render: text
   - type: textarea
     id: errors

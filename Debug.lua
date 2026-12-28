@@ -38,15 +38,22 @@ function ns.DebugReport()
     Add("Karma of Warcraft %s - debug report", tostring(ns.version))
     Add("Game %s (build %s, interface %s), client locale %s", tostring(gameVersion), tostring(build),
         tostring(interface), GetLocale and GetLocale() or "?")
-    -- how the game names characters (your own character only, plus the shape of the target's names)
+    -- how the game names characters: only the SHAPE of the names (length, space, hyphen, capital), never the names
     do
-        local function Q(v) return ns.issecret(v) and "<secret>" or (v == nil and "nil" or string.format("%q", tostring(v))) end
+        local function Shape(v)
+            if v == nil then return "nil" elseif ns.issecret(v) then return "secret" end
+            v = tostring(v)
+            local t = { string.format("%d chars", #v) }
+            if v:find("%s") then t[#t + 1] = "space" end
+            if v:find("-", 1, true) then t[#t + 1] = "hyphen" end
+            if v:find("^%u") then t[#t + 1] = "capital" end
+            return table.concat(t, ", ")
+        end
         local n, r = UnitFullName("player")
-        Add("Identity: UnitName=%s | UnitFullName=%s, %s | GetUnitName(true)=%s | GetNormalizedRealmName=%s | my key=%s",
-            Q(UnitName("player")), Q(n), Q(r), Q(GetUnitName and GetUnitName("player", true)), Q(GetNormalizedRealmName()), Q(ns.me))
+        Add("Identity (shapes only): UnitName %s | UnitFullName %s, %s | GetUnitName(true) %s | GetNormalizedRealmName %s | my key %s",
+            Shape(UnitName("player")), Shape(n), Shape(r), Shape(GetUnitName and GetUnitName("player", true)), Shape(GetNormalizedRealmName()), Shape(ns.me))
         if UnitExists("target") and UnitIsPlayer("target") then
             local tn, tr = UnitFullName("target")
-            local function Shape(v) if v == nil then return "nil" elseif ns.issecret(v) then return "secret" end return string.format("%d chars%s", #v, v:find("%s") and ", space" or "") end
             Add("  target: UnitName %s | UnitFullName %s, %s | GetUnitName(true) %s | key built: %s", Shape(UnitName("target")), Shape(tn), Shape(tr),
                 Shape(GetUnitName and GetUnitName("target", true)), ns.UnitKey("target") and "yes" or "no")
         end
@@ -351,7 +358,7 @@ local function RefreshReport(f)
     f.status:SetText(L["Please add the debug report to your message: it helps a lot to find the problem."])
     f.debugLabel:ClearAllPoints()
     f.debugLabel:SetPoint("TOPLEFT", 16, y - 42)
-    f.debugLabel:SetText(L["Debug report (no names of other players, no notes). When you copy it, this window closes by itself: this is normal, not an error."])
+    f.debugLabel:SetText(L["Debug report (no character names, no notes). When you copy it, this window closes by itself: this is normal, not an error."])
     f.scroll:ClearAllPoints()
     f.scroll:SetPoint("TOPLEFT", 16, y - 78)
     f.scroll:SetPoint("BOTTOMRIGHT", -36, 52)

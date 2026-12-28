@@ -6,6 +6,9 @@
 - `/karma debug` and `/karma links`: `/karma report` is the only command. (`/karma debug consent` stays as a test command.)
 
 ### Changed
+- **The debug report has no character names.** The *Identity* line used to show your own character's name; it now
+  shows only the shape of the names (length, space, hyphen, capital), which is what is needed to find naming problems.
+  There is nothing to hide before pasting the report.
 - **One window for reports and the debug report.** `/karma report` (and Shift-click on the minimap
   button) opens the window, with nothing selected: the addresses on top, each with a **Copy** button, and the debug report below. *Copy*
   selects that text only (anything selected before is deselected) and asks to press Ctrl+C (the game does not let an addon write to the clipboard). The window stays
