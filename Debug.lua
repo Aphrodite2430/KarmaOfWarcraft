@@ -225,6 +225,18 @@ local function CtrlC(key)
     return key == "C" and ((IsControlKeyDown and IsControlKeyDown()) or (IsMetaKeyDown and IsMetaKeyDown()))
 end
 
+-- Only one box is selected at a time: the others lose focus and their highlight.
+local function Deselect(f)
+    for _, row in ipairs(f.rows) do row.edit:ClearFocus(); row.edit:HighlightText(0, 0) end
+    f.debugEdit:ClearFocus(); f.debugEdit:HighlightText(0, 0)
+end
+local function SelectBox(f, edit)
+    Deselect(f)
+    edit:SetFocus()
+    edit:HighlightText()
+    f.status:SetText(L["Selected: now press Ctrl+C."])
+end
+
 local function BuildReport()
     local sk = ns.NewSkin(ns.ActiveTheme())
     local f = sk:Window("KarmaOfWarcraftReport")
@@ -265,6 +277,7 @@ local function BuildReport()
         row.edit:SetAutoFocus(false)
         row.edit:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
         row.edit:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
+        row.edit:SetScript("OnEditFocusLost", function(self) self:HighlightText(0, 0) end)
         row.edit:SetScript("OnKeyDown", function(_, key)
             if CtrlC(key) then f.status:SetText(L["Address copied. Paste it in your browser. This window stays open."]) end
         end)
@@ -272,10 +285,7 @@ local function BuildReport()
             if user then self:SetText(link.url); self:HighlightText() end     -- read-only
         end)
         row.copy = sk:Button(f, 96, 28, "")
-        row.copy:SetScript("OnClick", function()
-            row.edit:SetFocus(); row.edit:HighlightText()
-            f.status:SetText(L["Selected: now press Ctrl+C."])
-        end)
+        row.copy:SetScript("OnClick", function() SelectBox(f, row.edit) end)
         f.rows[i] = row
     end
 
@@ -287,6 +297,7 @@ local function BuildReport()
     edit:SetWidth(610)
     edit:SetAutoFocus(false)
     edit:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    edit:SetScript("OnEditFocusLost", function(self) self:HighlightText(0, 0) end)
     edit:SetScript("OnKeyDown", function(_, key)
         if CtrlC(key) then
             f.status:SetText(L["Debug report copied. This window closes now: this is normal. Paste the report in your message."])
@@ -301,13 +312,10 @@ local function BuildReport()
 
     f.copyDebug = sk:Button(f, 200, 26, "", { primary = true })
     f.copyDebug:SetPoint("BOTTOMLEFT", 16, 14)
-    f.copyDebug:SetScript("OnClick", function()
-        edit:SetFocus(); edit:HighlightText()
-        f.status:SetText(L["Selected: now press Ctrl+C."])
-    end)
+    f.copyDebug:SetScript("OnClick", function() SelectBox(f, edit) end)
     f.refresh = sk:Button(f, 120, 26, "")
     f.refresh:SetPoint("LEFT", f.copyDebug, "RIGHT", 8, 0)
-    f.refresh:SetScript("OnClick", function() ns.ShowDebug() end)
+    f.refresh:SetScript("OnClick", function() ns.ShowReport() end)
     f.close = sk:Button(f, 120, 26, "")
     f.close:SetPoint("LEFT", f.refresh, "RIGHT", 8, 0)
     f.close:SetScript("OnClick", function() f:Hide() end)
@@ -355,18 +363,14 @@ local function RefreshReport(f)
     f:SetHeight(-y + 78 + 190 + 52)
 end
 
--- focusDebug: the debug report is selected, ready for Ctrl+C (/karma debug, Shift-click on the minimap button)
-local function OpenReport(focusDebug)
+-- Opens the window with nothing selected (the player chooses with a Copy button)
+local function OpenReport()
     local ok = pcall(function()
         reportWindow = reportWindow or BuildReport()
         RefreshReport(reportWindow)
         reportWindow:Show()
         if reportWindow.Raise then reportWindow:Raise() end
-        if focusDebug then
-            reportWindow.debugEdit:SetFocus()
-            reportWindow.debugEdit:HighlightText()
-            reportWindow.status:SetText(L["Selected: now press Ctrl+C."])
-        end
+        Deselect(reportWindow)
     end)
     if not ok then                                       -- no window: print the addresses and the report instead
         for _, link in ipairs(ns.LINKS) do
@@ -376,8 +380,8 @@ local function OpenReport(focusDebug)
     end
 end
 
-function ns.ShowReport() OpenReport(false) end
-function ns.ShowDebug() OpenReport(true) end
+function ns.ShowReport() OpenReport() end
+ns.ShowDebug = ns.ShowReport                              -- /karma debug and the minimap button: the same window
 
 ---------------------------------------------------------------- calendar probe (temporary, English only)
 -- Tells whether the game calendar can be read on this client, to decide on an automatic seasonal theme.
