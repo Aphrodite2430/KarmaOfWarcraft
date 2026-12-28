@@ -387,6 +387,11 @@ function ns.CalendarProbe(open)
                 "/karma calendar open).")
         end
     end
+    if ns.HolidayStatus then
+        local st, theme = ns.HolidayStatus()
+        add(string.format("festival themes: option %s, state %s, theme %s, remembered festival periods %d",
+            (ns.db and ns.db.settings.autoTheme) and "on" or "off", tostring(st), tostring(theme), ns.HolidayCacheCount and ns.HolidayCacheCount() or 0))
+    end
     return table.concat(out, "\n")
 end
 
