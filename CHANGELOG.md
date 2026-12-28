@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.30.0
+
+### Changed
+- **The karma counts events, not witnesses.** Before, every report was a separate offence: one ninja looting seen by
+  the 9 other people of a raid cost 675 points (1000 became 325), and by 19 people it zeroed the player. Now reports
+  about the same target and the same category written within 24 hours of the first one are one *episode*: it counts
+  once, plus a quarter of its weight for every other witness, up to twice the weight (the ninja looting in the raid
+  costs 150 points, whatever the number of witnesses). Episodes on different days add up in full, so repeating a
+  behaviour keeps costing points, and nobody is zeroed by a single evening. The same rule is used for positive
+  reports, for guilds and when reports age. The new numbers are the same for every user on this version.
+- In the history of a player, the number on each row is its part of the episode, so the rows add up to the score.
+- The explanations of the categories and the welcome guide describe the new rule.
+
+### Faster
+- Searching for a player or a guild by name no longer computes the score of every player in the database (60 times
+  faster with 1500 players).
+- The score is computed with less work: the guild of the target is worked out once instead of once per report, and
+  guild hashes are remembered.
+- The most reported category no longer depends on the order the game lists the reports in.
+
 ## 0.29.3
 
 ### Removed

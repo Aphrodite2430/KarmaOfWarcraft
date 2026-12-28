@@ -51,7 +51,7 @@ local TICK = "|TInterface\\Buttons\\UI-CheckBox-Check:14|t"
 
 -- what a category means for the score, for its tooltip
 local function CategoryTip(cat)
-    return string.format(L["Counts as %s karma per report. A report keeps its full weight for 3 months, then loses weight: half after 3 months, a quarter after 6, nothing after a year."],
+    return string.format(L["Counts as %s karma for one event. Reports of the same kind on the same day are one event seen by several people: each witness adds a quarter, up to twice the weight. Events on different days add up. A report keeps its full weight for 3 months, then loses weight: half after 3 months, a quarter after 6, nothing after a year."],
         ns.FormatNumber(cat.weight, true))
 end
 ns.CategoryTip = CategoryTip
@@ -493,7 +493,7 @@ local function Build(sk, id)
             string.format(L["Every character starts with %d karma. The reports of other players raise it or lower it."], ns.BASE_KARMA),
             string.format(L["You can rate players you were in a group with in the last %d days. Your character must be level %d."], (ns.PlayRules()), ns.MinReviewerLevel()),
             L["Open this window with the minimap button, or from the portrait menu of a player: Karma of Warcraft."],
-            L["Reports fade with time: they lose weight after 3 months and stop counting after a year. A score built on very few reports is marked as low confidence."],
+            L["Reports of the same event count once, with a bonus for witnesses; events on different days add up. Reports fade with time: they lose weight after 3 months and stop counting after a year. A score built on very few reports is marked as low confidence."],
             L["Your reports, with the short note, are shared with the other users of the addon. You can turn sharing off in the options."],
         }
         for i, line in ipairs(lines) do self.lines[i]:SetText(TICK .. " " .. line) end
@@ -679,7 +679,7 @@ local function Build(sk, id)
                     sub = sub .. " - " .. ns.FilterNote(e.note)
                 end
                 row.sub:SetText(sub)
-                row.delta:SetText(e.weight == 0 and "0" or ns.FormatNumber(e.cat.weight * e.weight, true))
+                row.delta:SetText(e.weight == 0 and "0" or ns.FormatNumber(e.share, true))   -- its part of the episode: the rows add up to the score
                 sk:Paint(row.delta, e.weight == 0 and "muted" or (e.cat.weight > 0 and "green" or "red"))
                 row:Show()
             else

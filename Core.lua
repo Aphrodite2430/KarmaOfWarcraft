@@ -241,6 +241,82 @@ function ns.UnitGuild(unit)
     return nil
 end
 
+-- Episodes. Reports about the same target and the same category, written within EPISODE_WINDOW of the first one of
+-- the group, are one event seen by several people (a raid that saw a ninja loot): the event counts once, plus
+-- EPISODE_BONUS for every other witness, up to EPISODE_MAX times its weight. Events on different days add up in full,
+-- so repeating a behaviour keeps costing points and nobody is zeroed by a single evening. Private constants, like the
+-- level rules: the same for everybody, not in the saved variables, not changeable by a setting or a command.
+local EPISODE_WINDOW = 86400   -- seconds from the first report of the episode
+local EPISODE_BONUS = 0.25
+local EPISODE_MAX = 2
+
+local function ByTime(a, b)
+    if a.t ~= b.t then return a.t < b.t end
+    return a.reviewer < b.reviewer              -- the same order on every computer
+end
+
+-- list: { reviewer, vote, c = category, t = time, w = age weight }. Sets share on each one: the part of the value
+-- of its episode that belongs to it (the shares of an episode add up to its value; expired reports have none).
+local function AssignShares(list)
+    local groups
+    for _, e in ipairs(list) do
+        e.share = 0
+        if e.w > 0 then
+            groups = groups or {}
+            local g = groups[e.c]
+            if not g then g = {}; groups[e.c] = g end
+            g[#g + 1] = e
+        end
+    end
+    if not groups then return end
+    for c, g in pairs(groups) do
+        if #g > 1 then table.sort(g, ByTime) end
+        local i = 1
+        while i <= #g do
+            local first, j, best = g[i].t, i, g[i].w
+            while g[j + 1] and g[j + 1].t - first <= EPISODE_WINDOW do
+                j = j + 1
+                if g[j].w > best then best = g[j].w end
+            end
+            local n = j - i + 1
+            local value = c.weight * best * math.min(EPISODE_MAX, 1 + EPISODE_BONUS * (n - 1)) / n
+            for k = i, j do g[k].share = value end
+            i = j + 1
+        end
+    end
+end
+
+-- The hash of the target's guild, worked out once per target: nil means "use what the reviewer saw" (vote.tg).
+local function TargetGuildHash(key)
+    if ns.IsGuildKey(key) then return ns.GuildHash(ns.GuildName(key), ns.GuildRuleset(key)) end
+    local p = ns.db.profiles[key]
+    if p and p.guild then return ns.GuildHash(p.guild) end
+    return nil
+end
+
+local function SameGuild(th, vote)
+    local g = vote.g
+    if not g or g == "" then return false end
+    if th then return th == g end
+    return vote.tg == g
+end
+
+-- The reports of a target with their shares. keepExpired: also the ones that no longer count.
+local function Entries(key, now, keepExpired)
+    local out = {}
+    for reviewer, vote in pairs(ns.Store(key)[key] or {}) do
+        local c = ns.CAT_BY_ID[vote.cat]
+        if c then
+            local w = ns.AgeWeight(vote.t or vote.c, now)
+            if w > 0 or keepExpired then
+                out[#out + 1] = { reviewer = reviewer, vote = vote, c = c, w = w, t = vote.c or vote.t or 0 }
+            end
+        end
+    end
+    AssignShares(out)
+    return out
+end
+
 -- Returns: karma, number of reports, most impactful category id,
 -- number of reports written by members of the same guild, and the karma that
 -- leaves those reports out (equal to the first value when there are none).
@@ -248,25 +324,22 @@ function ns.GetScore(key)
     local t = ns.Store(key)[key]
     if not t then return ns.BASE_KARMA, 0, nil, 0, ns.BASE_KARMA end
     local total, outside, count, same, cats = 0, 0, 0, 0, {}
-    local now = time()
-    for _, vote in pairs(t) do
-        local c = ns.CAT_BY_ID[vote.cat]
-        local w = ns.AgeWeight(vote.t or vote.c, now)
-        if c and w > 0 then
-            local value = c.weight * w
-            total = total + value
-            count = count + 1
-            if ns.IsSameGuild(key, vote) then
-                same = same + 1
-            else
-                outside = outside + value
-            end
-            cats[c.id] = (cats[c.id] or 0) + value
+    local th = TargetGuildHash(key)
+    for _, e in ipairs(Entries(key, time(), false)) do
+        local value = e.share
+        total = total + value
+        count = count + 1
+        if SameGuild(th, e.vote) then
+            same = same + 1
+        else
+            outside = outside + value
         end
+        local id = e.c.id
+        cats[id] = (cats[id] or 0) + value
     end
     local top, topn
     for id, w in pairs(cats) do
-        if not topn or math.abs(w) > topn then top, topn = id, math.abs(w) end
+        if not topn or math.abs(w) > topn or (math.abs(w) == topn and id < top) then top, topn = id, math.abs(w) end
     end
     local function Clamp(x) return math.max(ns.MIN_KARMA, math.floor((ns.BASE_KARMA + x) * 100 + 0.5) / 100) end
     return Clamp(total), count, top, same, Clamp(outside)
@@ -419,28 +492,28 @@ end
 
 -- Guild names are never sent, only a short hash: enough to tell "same guild"
 -- without spending bytes. Compared case-insensitively.
+local hashCache, hashCacheSize = {}, 0
 function ns.GuildHash(name, ruleset)
     local gk = ns.GuildKey(name, ruleset)      -- hashes "name#ruleset", not just the name
     if not gk then return "" end
-    name = gk:lower()
+    local hit = hashCache[gk]                  -- the same few guilds come back all the time
+    if hit then return hit end
+    local lname = gk:lower()
     local h = 5381
     -- modulus keeps it to 31 bits: safe for %x on every platform
-    for i = 1, #name do h = (h * 33 + name:byte(i)) % 2147483647 end
-    return string.format("%08x", h)
+    for i = 1, #lname do h = (h * 33 + lname:byte(i)) % 2147483647 end
+    hit = string.format("%08x", h)
+    if hashCacheSize >= 500 then hashCache, hashCacheSize = {}, 0 end
+    hashCache[gk] = hit
+    hashCacheSize = hashCacheSize + 1
+    return hit
 end
 
 -- Was this report written by someone from the target's guild?
 -- (for a guild: by one of its own members). The score is computed both ways.
 -- For players it prefers what WE know about the target's guild, then what the reviewer saw.
 function ns.IsSameGuild(target, vote)
-    local g = vote.g
-    if not g or g == "" then return false end
-    if ns.IsGuildKey(target) then
-        return ns.GuildHash(ns.GuildName(target), ns.GuildRuleset(target)) == g
-    end
-    local p = ns.db.profiles[target]
-    if p and p.guild then return ns.GuildHash(p.guild) == g end
-    return vote.tg == g
+    return SameGuild(TargetGuildHash(target), vote)
 end
 
 -- Notes are shared with other users: plain text only, no separators, no chat
@@ -463,17 +536,16 @@ function ns.CleanNote(s, maxBytes)
 end
 
 -- List of reports received by a player or guild, newest first.
--- { cat = category, t = timestamp, note = string|nil, mine = boolean, same = boolean }
+-- { cat = category, t = timestamp, note = string|nil, mine = boolean, same = boolean,
+--   weight = age weight (0 = expired), share = points this report contributes (the shares add up to the total) }
 function ns.GetVotes(key)
-    local out, target = {}, key
-    for reviewer, vote in pairs(ns.Store(key)[key] or {}) do
-        local c = ns.CAT_BY_ID[vote.cat]
-        if c then
-            out[#out + 1] = {
-                cat = c, t = vote.t or 0, note = vote.note, weight = ns.AgeWeight(vote.t or vote.c),
-                mine = (reviewer == ns.me), same = ns.IsSameGuild(target, vote),
-            }
-        end
+    local out = {}
+    local th = TargetGuildHash(key)
+    for _, e in ipairs(Entries(key, time(), true)) do
+        out[#out + 1] = {
+            cat = e.c, t = e.vote.t or 0, note = e.vote.note, weight = e.w, share = e.share,
+            mine = (e.reviewer == ns.me), same = SameGuild(th, e.vote),
+        }
     end
     table.sort(out, function(a, b) return a.t > b.t end)
     return out
@@ -525,6 +597,7 @@ function ns.FindPlayer(input)
     local function Consider(key, count)
         local kn, kr = strsplit("-", key, 2)
         if kn:lower() ~= name then return end
+        if not count then count = select(2, ns.GetScore(key)) end     -- only for the names that match
         kr = (kr or ""):lower()
         if realm and kr ~= realm then return end
         local own = (kr == myRealm)
@@ -533,10 +606,7 @@ function ns.FindPlayer(input)
         end
     end
     if ns.me then Consider(ns.me, math.huge) end
-    for key in pairs(ns.db.votes) do
-        local _, count = ns.GetScore(key)
-        Consider(key, count)
-    end
+    for key in pairs(ns.db.votes) do Consider(key) end
     return best
 end
 
@@ -583,14 +653,12 @@ function ns.FindGuild(input)
     local function Consider(key, count)
         if ns.GuildRuleset(key) ~= rs then return end
         if (ns.GuildName(key) or ""):lower() ~= want then return end
+        if not count then count = select(2, ns.GetScore(key)) end     -- only for the names that match
         if not best or count > bestCount then best, bestCount = key, count end
     end
     local mine = ns.UnitGuild("player")
     if mine then Consider(ns.GuildKey(mine), math.huge) end
-    for key in pairs(ns.db.gvotes) do
-        local _, count = ns.GetScore(key)
-        Consider(key, count)
-    end
+    for key in pairs(ns.db.gvotes) do Consider(key) end
     return best
 end
 

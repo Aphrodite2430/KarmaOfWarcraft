@@ -11,7 +11,7 @@ A player reputation addon for **World of Warcraft: Forever**. Leave a positive o
 
 ## Features
 
-- **Karma score.** Every player starts at **1000**. Each report adds or removes points depending on its category.
+- **Karma score.** Every player starts at **1000**. Each report adds or removes points depending on its category. Reports about the same event count once: reports of the same kind within 24 hours are one episode, each witness adds a quarter, up to twice the weight (a raid that saw a ninja loot costs the player 150 points, not 675). Episodes on different days add up in full, so repeating a behaviour keeps costing points.
 - **Report window.** Player summary (name, class, guild, karma), report history and a panel to leave a new report. Open it from the right-click menu on a player's portrait, with `/karma rate`, or from the minimap button (left-click: your own karma, right-click: options).
 - **Search.** Look up any player that has at least one report. Unknown players show "Not found" with a hint on how the search works.
 - **Tooltip and group warning.** The tooltip shows a player's karma; you get an alert when someone at or below the warning threshold joins your group.
