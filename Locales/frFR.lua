@@ -343,3 +343,5 @@ L["rated %s ago"] = "évalué il y a %s"
 
 -- Rated before
 
+-- Tooltip
+L["%s without guild"] = "%s hors guilde"

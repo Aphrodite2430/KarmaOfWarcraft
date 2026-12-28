@@ -18,7 +18,9 @@ local function Decorate(tooltip)
         end
         if count > 0 then
             ns.CacheProfile(key, unit)
-            tooltip:AddLine(string.format(L["Karma: %s"], ns.Summary(score, count, top, same, outside)))
+            local words, numbers = ns.TooltipKarma(score, count, top, same, outside)
+            if words then tooltip:AddLine(words) end
+            tooltip:AddLine(string.format(L["Karma: %s"], numbers))
             local mine = ns.db.votes[key][ns.me]
             if mine and mine.note and mine.note ~= "" then
                 tooltip:AddLine(string.format(L["Note: %s"], ns.FilterNote(mine.note)), 0.7, 0.7, 0.7, true)
@@ -33,7 +35,9 @@ local function Decorate(tooltip)
             if ns.Sync then ns.Sync.Query(gkey) end
             local gs, gc, gtop, gsame, goutside = ns.GetScore(gkey)
             if gc > 0 then
-                tooltip:AddLine(string.format(L["Guild karma: %s"], ns.Summary(gs, gc, gtop, gsame, goutside, true)))
+                local words, numbers = ns.TooltipKarma(gs, gc, gtop, gsame, goutside, true)
+                if words then tooltip:AddLine(words) end
+                tooltip:AddLine(string.format(L["Guild karma: %s"], numbers))
             else
                 tooltip:AddLine(string.format(L["Guild karma: %s"], NONE))
             end

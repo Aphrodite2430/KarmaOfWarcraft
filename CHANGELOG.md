@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.28.3
+
+### Changed
+- **Shorter karma lines in the tooltip.** The text in brackets (number of reports, low confidence, "N from same guild")
+  is gone: the grey colour of the number already tells how reliable it is. The line now reads
+  `Karma: 1010 | 1000 without guild` (the second number only when members of the same guild have reported the player).
+- The most reported category (for example "Skilled player") moves to its own line above the karma line. With the
+  experimental word scale on, the word of the scale goes there too ("Average - Skilled player") and the karma line keeps
+  the plain number. The guild karma line follows the same layout.
+- Other screens and `/karma` commands keep the long format.
+
 ## 0.28.2
 
 ### Fixed

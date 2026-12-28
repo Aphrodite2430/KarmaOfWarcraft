@@ -400,6 +400,23 @@ function ns.Summary(score, count, top, same, outside, isGuild)
     return s
 end
 
+-- The karma of a player or guild for the tooltip, in two short lines instead of one long one:
+--   words:   [word of the scale - ] most reported category      (nil when there is nothing to say)
+--   numbers: "tick 1010 | 1000 without guild"                    (the second number only with reports from the same guild)
+-- The word of the scale (only with the word scale on) moves up here, so the numbers stay the plain numbers.
+function ns.TooltipKarma(score, count, top, same, outside, isGuild)
+    local numbers = ns.ColorScore(score, nil, count, false, true)
+    if same and same > 0 and outside then
+        numbers = numbers .. " | " .. string.format(isGuild and L["%s without members"] or L["%s without guild"],
+            ns.ColorScore(outside, nil, nil, true, true))
+    end
+    local parts = {}
+    if ns.WordScaleOn() then parts[#parts + 1] = ns.ScoreWord(score, count) end
+    local label = ns.TopLabel(top)
+    if label then parts[#parts + 1] = label end
+    return (#parts > 0) and table.concat(parts, " - ") or nil, numbers
+end
+
 -- Guild names are never sent, only a short hash: enough to tell "same guild"
 -- without spending bytes. Compared case-insensitively.
 function ns.GuildHash(name, ruleset)
