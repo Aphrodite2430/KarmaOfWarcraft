@@ -47,7 +47,8 @@ Automatic way (normal):
 4. The **Delete merged branch** workflow removes the branch of the pull request.
 
 When the addon leaves beta, change `AUTO_CHANNEL: beta` to `release` at the top of `.github/workflows/release.yml`.
-Tags made by the workflow do not start other workflows (a GitHub rule), which is why it builds the package itself.
+Tags made by the workflow do not start other workflows (a GitHub rule), so it starts the build itself as a run on the new tag
+(the packager refuses to build a branch run whose commit already has a tag).
 
 By hand (a second build of the same version): create a release in the GitHub web page, or tag the commit with a name
 that starts with the version of the `.toc`; a tag containing `beta` or `alpha` is marked as such on CurseForge:

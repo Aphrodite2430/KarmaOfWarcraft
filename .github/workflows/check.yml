@@ -26,12 +26,16 @@ jobs:
       - name: Translations cover every string
         run: python3 tools/check_locales.py
 
+      # Only for pull requests: on main the release workflow may have just tagged the same commit, and the packager
+      # does not build a branch run whose commit has a tag.
       - name: Build the package (no upload)
+        if: github.event_name == 'pull_request'
         uses: BigWigsMods/packager@v2
         with:
           args: '-d -n KoW-{project-version}'
 
       - name: Keep the package for testing
+        if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: KarmaOfWarcraft-build
