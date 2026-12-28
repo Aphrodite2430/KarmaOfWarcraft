@@ -191,10 +191,10 @@ function ns.BuildOptionsView(f, sk)
         end
         g.y = g.y - 34
 
-        local report = sk:Button(g.frame, 270, 24, L["Report a problem"])
+        local report = sk:Button(g.frame, 270, 24, L["Links and reports"])
         report:SetPoint("TOPLEFT", 250, g.y)
         report:SetScript("OnClick", function() ns.ShowReport() end)
-        Tip(report, L["Report a problem"], L["Opens a small window with the address of the comments of the addon on CurseForge, to copy."])
+        Tip(report, L["Links and reports"], L["Opens a small window with the addresses where to report a problem or leave feedback, to copy."])
         p.controls.report = report
         g.y = g.y - 40
 

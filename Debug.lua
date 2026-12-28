@@ -203,15 +203,25 @@ local function Build()
     return f
 end
 
----------------------------------------------------------------- "Report a problem"
--- The addon cannot open a web page, so the address is shown to copy (Ctrl+C), and the window closes by itself after that.
-ns.REPORT_URL = "https://www.curseforge.com/wow/addons/karma-of-warcraft/comments"
+---------------------------------------------------------------- Links and reports
+-- The addon cannot open a web page, so the addresses are shown to copy (Ctrl+C); the window closes by itself after a copy.
+-- A row with an empty address is not shown.
+ns.LINKS = {
+    { id = "discord",    url = "" },
+    { id = "github",     url = "https://github.com/Aphrodite2430/KarmaOfWarcraft/issues" },
+    { id = "curseforge", url = "https://www.curseforge.com/wow/addons/karma-of-warcraft/comments" },
+}
+local LINK_LABELS = {                                    -- read at use time, so a language change is followed
+    discord    = function() return L["Discord: reports, suggestions and translations"] end,
+    github     = function() return L["GitHub: bug reports (issues)"] end,
+    curseforge = function() return L["CurseForge: addon page and comments"] end,
+}
 
 local reportWindow
 local function BuildReport()
     local sk = ns.NewSkin(ns.ActiveTheme())
     local f = sk:Window("KarmaOfWarcraftReport")
-    f:SetSize(620, 250)
+    f:SetSize(620, 300)
     f:SetPoint("CENTER")
     f:SetFrameStrata("FULLSCREEN_DIALOG")
     f:SetMovable(true)
@@ -221,9 +231,8 @@ local function BuildReport()
     f:SetScript("OnDragStop", f.StopMovingOrSizing)
     f:Hide()
     tinsert(UISpecialFrames, f:GetName())
-    f:SetKarmaTitle(L["Report a problem"])
 
-    local function Para(y, h, text)
+    local function Para(y, h)
         local t = sk:Text(f, 13, "text")
         t:SetPoint("TOPLEFT", 16, y)
         t:SetWidth(588)
@@ -231,47 +240,82 @@ local function BuildReport()
         t:SetJustifyH("LEFT")
         t:SetJustifyV("TOP")
         t:SetWordWrap(true)
-        t:SetText(text)
         return t
     end
-    Para(-44, 40, L["Write a comment on the CurseForge page of the addon. Copy the address below with Ctrl+C and open it in your browser."])
+    f.intro = Para(-44, 34)
+    f.note = Para(-200, 36)
 
-    local edit = sk:EditBox(f, 588, 28)
-    edit:SetPoint("TOPLEFT", 16, -92)
-    edit:SetAutoFocus(false)
-    edit:SetText(ns.REPORT_URL)
-    edit:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-    edit:SetScript("OnKeyDown", function(_, key)
-        if key == "C" and ((IsControlKeyDown and IsControlKeyDown()) or (IsMetaKeyDown and IsMetaKeyDown())) then
-            C_Timer.After(0.2, function() f:Hide() end)
-        end
-    end)
-    edit:SetScript("OnTextChanged", function(self, user)
-        if user then self:SetText(ns.REPORT_URL); self:HighlightText() end     -- read-only
-    end)
-    f.edit = edit
+    f.rows = {}
+    for i, link in ipairs(ns.LINKS) do
+        local row = { link = link }
+        row.label = sk:Text(f, 12, "muted")
+        row.label:SetJustifyH("LEFT")
+        row.edit = sk:EditBox(f, 588, 28)
+        row.edit:SetAutoFocus(false)
+        row.edit:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+        row.edit:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
+        row.edit:SetScript("OnKeyDown", function(_, key)
+            if key == "C" and ((IsControlKeyDown and IsControlKeyDown()) or (IsMetaKeyDown and IsMetaKeyDown())) then
+                C_Timer.After(0.2, function() f:Hide() end)
+            end
+        end)
+        row.edit:SetScript("OnTextChanged", function(self, user)
+            if user then self:SetText(link.url); self:HighlightText() end     -- read-only
+        end)
+        f.rows[i] = row
+    end
 
-    Para(-136, 40, L["Please add the debug report to your comment: it helps a lot to find the problem."])
-
-    local debugBtn = sk:Button(f, 200, 26, L["Show the debug report"], { primary = true })
-    debugBtn:SetPoint("BOTTOMLEFT", 16, 16)
-    debugBtn:SetScript("OnClick", function() f:Hide(); ns.ShowDebug() end)
-    local close = sk:Button(f, 120, 26, L["Close"])
-    close:SetPoint("LEFT", debugBtn, "RIGHT", 8, 0)
-    close:SetScript("OnClick", function() f:Hide() end)
+    f.debugBtn = sk:Button(f, 200, 26, "", { primary = true })
+    f.debugBtn:SetPoint("BOTTOMLEFT", 16, 16)
+    f.debugBtn:SetScript("OnClick", function() f:Hide(); ns.ShowDebug() end)
+    f.closeBtn = sk:Button(f, 120, 26, "")
+    f.closeBtn:SetPoint("LEFT", f.debugBtn, "RIGHT", 8, 0)
+    f.closeBtn:SetScript("OnClick", function() f:Hide() end)
     return f
+end
+
+-- Texts, rows and height: redone at every opening.
+local function RefreshReport(f)
+    f:SetKarmaTitle(L["Links and reports"])
+    f.intro:SetText(L["Click an address, copy it with Ctrl+C and open it in your browser. Discord is the best place for reports and suggestions."])
+    local y, shown = -84, 0
+    for _, row in ipairs(f.rows) do
+        if row.link.url ~= "" then
+            row.label:ClearAllPoints()
+            row.label:SetPoint("TOPLEFT", 16, y)
+            row.label:SetText(LINK_LABELS[row.link.id]())
+            row.label:Show()
+            row.edit:ClearAllPoints()
+            row.edit:SetPoint("TOPLEFT", 16, y - 18)
+            row.edit:SetText(row.link.url)
+            row.edit:Show()
+            y = y - 56
+            shown = shown + 1
+        else
+            row.label:Hide()
+            row.edit:Hide()
+        end
+    end
+    f.note:ClearAllPoints()
+    f.note:SetPoint("TOPLEFT", 16, y - 2)
+    f.note:SetText(L["Please add the debug report to your message: it helps a lot to find the problem."])
+    f.debugBtn:SetText(L["Show the debug report"])
+    f.closeBtn:SetText(L["Close"])
+    f:SetHeight(-y + 2 + 36 + 58)
 end
 
 function ns.ShowReport()
     local ok = pcall(function()
         reportWindow = reportWindow or BuildReport()
-        reportWindow.edit:SetText(ns.REPORT_URL)
+        RefreshReport(reportWindow)
         reportWindow:Show()
         if reportWindow.Raise then reportWindow:Raise() end
-        reportWindow.edit:SetFocus()
-        reportWindow.edit:HighlightText()
     end)
-    if not ok then print("Karma of Warcraft: " .. ns.REPORT_URL) end
+    if not ok then
+        for _, link in ipairs(ns.LINKS) do
+            if link.url ~= "" then print("Karma of Warcraft: " .. link.url) end
+        end
+    end
 end
 
 function ns.ShowDebug()

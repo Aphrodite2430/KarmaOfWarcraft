@@ -34,7 +34,7 @@ local function Help()
     print(L["  options - open the options page"])
     print(L["  language [auto|code] - change the addon language"])
     print(L["  debug - report to copy for bug reports"])
-    print(L["  report - how to report a problem"])
+    print(L["  report - links and how to report a problem"])
     print(L["  recent - players you played with recently"])
     print(L["  quick - rate the players you played with, one after the other"])
     print(L["  remind [on|off] - reminder to rate the players you played with"])
@@ -151,7 +151,7 @@ SlashCmdList["KARMAOFWARCRAFT"] = function(msg)
     elseif cmd == "rate" then
         local key, unit = KeyFromArg(arg)
         ns.OpenDialog(key, unit)
-    elseif cmd == "report" then
+    elseif cmd == "report" or cmd == "links" then
         ns.ShowReport()
     elseif cmd == "quick" then
         ns.OpenQuick()

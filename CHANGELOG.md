@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.29.3
+
+### Changed
+- **Links and reports.** The *Report a problem* window is now *Links and reports* (`/karma report`, or `/karma links`):
+  it lists the addresses to copy, one per row, for Discord (reports, suggestions, translations), GitHub issues and the
+  CurseForge page. A row with no address is not shown. The texts follow a language change.
+- The welcome notice now points to `/karma report`.
+- GitHub: a bug report form (`.github/ISSUE_TEMPLATE/bug_report.yml`) asks for version, what happened, how to repeat
+  it, the debug report and any Lua errors.
+
+## 0.29.2
+
+### Changed
+- The *Darkmoon Faire* and *Hallow's End* themes looked almost the same. *Darkmoon Faire* is now light violet with
+  fairground green; *Hallow's End* is deep purple-black with pumpkin orange.
+
 ## 0.29.1
 
 ### Fixed
