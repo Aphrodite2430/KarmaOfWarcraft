@@ -354,3 +354,17 @@ L["rated %s ago"] = "valutato %s fa"
 
 -- Tooltip
 L["%s without guild"] = "%s senza gilda"
+
+-- Festival themes
+L["Lunar Festival"] = "Festival Lunare"
+L["Love is in the Air"] = "Amore nell'aria"
+L["Noblegarden"] = "Giardino dei Nobili"
+L["Midsummer"] = "Mezza Estate"
+L["Harvest Festival"] = "Festa del raccolto"
+L["Hallow's End"] = "Veglia delle streghe"
+L["SEASONAL AND FESTIVE THEMES"] = "TEMI STAGIONALI E DI FESTA"
+L["Change theme with the in-game festivals"] = "Cambia tema con le feste del gioco"
+L["When a festival from the game calendar is on (Winter Veil, Darkmoon Faire and others), the window wears its theme. Your own choice is kept and comes back when the festival ends. Off by default."] = "Quando nel calendario del gioco c'è una festa (Winter Veil, Fiera di Lunacupa e altre), la finestra usa il suo tema. La tua scelta resta salvata e torna alla fine della festa. Spento di default."
+L["Now using the %s theme (%s)."] = "Tema in uso: %s (%s)."
+L["No festival is on today: your chosen theme is used."] = "Oggi non c'è nessuna festa: si usa il tema che hai scelto."
+L["Waiting for the game calendar..."] = "In attesa del calendario del gioco..."

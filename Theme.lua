@@ -4,6 +4,7 @@
 --   forever     : native Warcraft frames, buttons and text colours
 --   christmas   : the modern layout in pine green, cranberry red and gold
 --   darkmoon    : the modern layout in night-sky violet and fairground orange (Darkmoon Faire)
+--   lunar, love, noblegarden, midsummer, harvest, hallow : more festival themes (see Holiday.lua)
 -- A "skin" is a set of widget factories bound to one theme. The window is built
 -- once per theme (see Dialog.lua); switching themes swaps windows.
 local _, ns = ...
@@ -43,36 +44,6 @@ ns.THEMES = {
         },
     },
     {
-        id = "christmas", style = "modern",                    -- pine green, cranberry red and gold
-        c = {
-            window = { 0.045, 0.10, 0.075, 0.98 }, windowBorder = { 0.72, 0.16, 0.18, 1 },
-            titlebar = { 0.30, 0.07, 0.09, 1 }, heading = { 0.98, 0.90, 0.62 },
-            panel = { 0.065, 0.13, 0.10, 0.94 }, panelBorder = { 0.17, 0.32, 0.23, 1 },
-            line = { 0.17, 0.32, 0.23, 1 },
-            text = { 0.94, 0.96, 0.93 }, muted = { 0.68, 0.77, 0.70 },
-            green = { 0.45, 0.88, 0.55 }, red = { 1.00, 0.50, 0.45 }, accent = { 0.95, 0.78, 0.30 },
-            btnBg = { 0.085, 0.16, 0.12, 1 }, btnBorder = { 0.80, 0.62, 0.26, 1 }, btnHover = { 0.15, 0.27, 0.19, 1 },
-            btnText = { 0.94, 0.96, 0.93 },
-            primaryBg = { 0.78, 0.16, 0.18, 1 }, primaryHover = { 0.88, 0.24, 0.26, 1 }, primaryText = { 1.00, 0.97, 0.92 },
-            inputBg = { 0.03, 0.07, 0.05, 1 }, inputBorder = { 0.40, 0.60, 0.45, 1 },
-        },
-    },
-    {
-        id = "darkmoon", style = "modern",                     -- night-sky violet with fairground orange
-        c = {
-            window = { 0.07, 0.05, 0.11, 0.98 }, windowBorder = { 0.82, 0.46, 0.15, 1 },
-            titlebar = { 0.18, 0.09, 0.21, 1 }, heading = { 1.00, 0.74, 0.38 },
-            panel = { 0.11, 0.08, 0.16, 0.94 }, panelBorder = { 0.37, 0.21, 0.41, 1 },
-            line = { 0.37, 0.21, 0.41, 1 },
-            text = { 0.95, 0.90, 0.89 }, muted = { 0.73, 0.65, 0.75 },
-            green = { 0.50, 0.90, 0.62 }, red = { 1.00, 0.50, 0.46 }, accent = { 0.98, 0.64, 0.22 },
-            btnBg = { 0.13, 0.08, 0.17, 1 }, btnBorder = { 0.82, 0.46, 0.15, 1 }, btnHover = { 0.25, 0.14, 0.28, 1 },
-            btnText = { 0.95, 0.90, 0.89 },
-            primaryBg = { 0.95, 0.55, 0.15, 1 }, primaryHover = { 1.00, 0.66, 0.26, 1 }, primaryText = { 0.12, 0.05, 0.02 },
-            inputBg = { 0.05, 0.03, 0.08, 1 }, inputBorder = { 0.47, 0.29, 0.52, 1 },
-        },
-    },
-    {
         id = "forever", style = "forever",
         c = {
             -- window / titlebar are only used by the preview: the real window uses native frames
@@ -85,8 +56,105 @@ ns.THEMES = {
         },
     },
 }
+
+-- Seasonal and festive themes (group = "season"): shown after the three base themes in the options.
+-- Compact palettes: window, border, bar (titlebar), heading, panel, panelBorder, text, muted, accent, primary
+-- (primary button), primaryText; the rest is derived.
+local function Mix(a, b, t) return { a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, a[3] + (b[3] - a[3]) * t, 1 } end
+local function Alpha(c, a) return { c[1], c[2], c[3], a } end
+local function Seasonal(id, p)
+    return {
+        id = id, style = "modern", group = "season",
+        c = {
+            window = Alpha(p.window, 0.98), windowBorder = p.border, titlebar = p.bar, heading = p.heading,
+            panel = Alpha(p.panel, 0.94), panelBorder = p.panelBorder, line = p.panelBorder,
+            text = p.text, muted = p.muted, green = p.green or { 0.48, 0.86, 0.56 }, red = p.red or { 1.00, 0.50, 0.45 },
+            accent = p.accent,
+            btnBg = Mix(p.window, p.panel, 0.6), btnBorder = p.btnBorder or p.border, btnHover = Mix(p.panel, p.panelBorder, 0.55),
+            btnText = p.text,
+            primaryBg = p.primary, primaryHover = Mix(p.primary, { 1, 1, 1 }, 0.15), primaryText = p.primaryText,
+            inputBg = Mix(p.window, { 0, 0, 0 }, 0.45), inputBorder = Mix(p.panelBorder, p.text, 0.25),
+        },
+    }
+end
+
+-- Lunar Festival: deep red and gold
+table.insert(ns.THEMES, Seasonal("lunar", {
+    window = { 0.10, 0.04, 0.05 }, border = { 0.85, 0.62, 0.20 }, bar = { 0.32, 0.06, 0.08 }, heading = { 1.00, 0.85, 0.45 },
+    panel = { 0.14, 0.06, 0.07 }, panelBorder = { 0.42, 0.16, 0.16 }, text = { 0.96, 0.91, 0.86 }, muted = { 0.78, 0.66, 0.62 },
+    accent = { 0.95, 0.75, 0.28 }, primary = { 0.82, 0.14, 0.14 }, primaryText = { 1.00, 0.96, 0.88 },
+}))
+-- Love is in the Air: pink
+table.insert(ns.THEMES, Seasonal("love", {
+    window = { 0.12, 0.05, 0.09 }, border = { 0.90, 0.38, 0.60 }, bar = { 0.34, 0.09, 0.22 }, heading = { 1.00, 0.80, 0.88 },
+    panel = { 0.16, 0.07, 0.12 }, panelBorder = { 0.45, 0.17, 0.31 }, text = { 0.97, 0.91, 0.94 }, muted = { 0.80, 0.66, 0.74 },
+    accent = { 1.00, 0.55, 0.75 }, primary = { 0.92, 0.32, 0.55 }, primaryText = { 1.00, 0.97, 0.98 },
+}))
+-- Noblegarden: spring pastels (soft green, pink, lavender)
+table.insert(ns.THEMES, Seasonal("noblegarden", {
+    window = { 0.08, 0.12, 0.11 }, border = { 0.72, 0.85, 0.62 }, bar = { 0.17, 0.27, 0.22 }, heading = { 0.98, 0.93, 0.70 },
+    panel = { 0.11, 0.17, 0.15 }, panelBorder = { 0.30, 0.45, 0.37 }, text = { 0.95, 0.97, 0.93 }, muted = { 0.72, 0.80, 0.74 },
+    accent = { 0.98, 0.78, 0.85 }, btnBorder = { 0.80, 0.72, 0.92 }, primary = { 0.78, 0.90, 0.62 }, primaryText = { 0.08, 0.12, 0.06 },
+}))
+-- Midsummer Fire Festival: fire orange
+table.insert(ns.THEMES, Seasonal("midsummer", {
+    window = { 0.10, 0.06, 0.04 }, border = { 0.95, 0.50, 0.12 }, bar = { 0.35, 0.14, 0.04 }, heading = { 1.00, 0.80, 0.40 },
+    panel = { 0.15, 0.09, 0.06 }, panelBorder = { 0.48, 0.25, 0.10 }, text = { 0.97, 0.92, 0.84 }, muted = { 0.80, 0.68, 0.55 },
+    accent = { 1.00, 0.62, 0.18 }, primary = { 0.95, 0.45, 0.10 }, primaryText = { 0.12, 0.05, 0.02 },
+}))
+-- Harvest Festival: autumn gold and brown
+table.insert(ns.THEMES, Seasonal("harvest", {
+    window = { 0.11, 0.07, 0.035 }, border = { 0.80, 0.55, 0.15 }, bar = { 0.30, 0.15, 0.05 }, heading = { 0.98, 0.85, 0.45 },
+    panel = { 0.16, 0.10, 0.05 }, panelBorder = { 0.42, 0.26, 0.10 }, text = { 0.95, 0.90, 0.78 }, muted = { 0.76, 0.66, 0.48 },
+    accent = { 0.90, 0.68, 0.20 }, primary = { 0.78, 0.46, 0.12 }, primaryText = { 0.12, 0.06, 0.02 },
+}))
+-- Hallow's End: near-black with pumpkin orange, purple and slime green
+table.insert(ns.THEMES, Seasonal("hallow", {
+    window = { 0.04, 0.04, 0.05 }, border = { 0.95, 0.47, 0.08 }, bar = { 0.20, 0.08, 0.24 }, heading = { 1.00, 0.72, 0.28 },
+    panel = { 0.09, 0.06, 0.11 }, panelBorder = { 0.38, 0.18, 0.45 }, text = { 0.95, 0.90, 0.88 }, muted = { 0.74, 0.64, 0.78 },
+    accent = { 0.60, 0.90, 0.25 }, primary = { 0.95, 0.45, 0.08 }, primaryText = { 0.10, 0.04, 0.02 },
+}))
+table.insert(ns.THEMES, {
+    id = "christmas", style = "modern", group = "season",                    -- pine green, cranberry red and gold
+    c = {
+        window = { 0.045, 0.10, 0.075, 0.98 }, windowBorder = { 0.72, 0.16, 0.18, 1 },
+        titlebar = { 0.30, 0.07, 0.09, 1 }, heading = { 0.98, 0.90, 0.62 },
+        panel = { 0.065, 0.13, 0.10, 0.94 }, panelBorder = { 0.17, 0.32, 0.23, 1 },
+        line = { 0.17, 0.32, 0.23, 1 },
+        text = { 0.94, 0.96, 0.93 }, muted = { 0.68, 0.77, 0.70 },
+        green = { 0.45, 0.88, 0.55 }, red = { 1.00, 0.50, 0.45 }, accent = { 0.95, 0.78, 0.30 },
+        btnBg = { 0.085, 0.16, 0.12, 1 }, btnBorder = { 0.80, 0.62, 0.26, 1 }, btnHover = { 0.15, 0.27, 0.19, 1 },
+        btnText = { 0.94, 0.96, 0.93 },
+        primaryBg = { 0.78, 0.16, 0.18, 1 }, primaryHover = { 0.88, 0.24, 0.26, 1 }, primaryText = { 1.00, 0.97, 0.92 },
+        inputBg = { 0.03, 0.07, 0.05, 1 }, inputBorder = { 0.40, 0.60, 0.45, 1 },
+    },
+})
+table.insert(ns.THEMES, {
+    id = "darkmoon", style = "modern", group = "season",                     -- night-sky violet with fairground orange
+    c = {
+        window = { 0.07, 0.05, 0.11, 0.98 }, windowBorder = { 0.82, 0.46, 0.15, 1 },
+        titlebar = { 0.18, 0.09, 0.21, 1 }, heading = { 1.00, 0.74, 0.38 },
+        panel = { 0.11, 0.08, 0.16, 0.94 }, panelBorder = { 0.37, 0.21, 0.41, 1 },
+        line = { 0.37, 0.21, 0.41, 1 },
+        text = { 0.95, 0.90, 0.89 }, muted = { 0.73, 0.65, 0.75 },
+        green = { 0.50, 0.90, 0.62 }, red = { 1.00, 0.50, 0.46 }, accent = { 0.98, 0.64, 0.22 },
+        btnBg = { 0.13, 0.08, 0.17, 1 }, btnBorder = { 0.82, 0.46, 0.15, 1 }, btnHover = { 0.25, 0.14, 0.28, 1 },
+        btnText = { 0.95, 0.90, 0.89 },
+        primaryBg = { 0.95, 0.55, 0.15, 1 }, primaryHover = { 1.00, 0.66, 0.26, 1 }, primaryText = { 0.12, 0.05, 0.02 },
+        inputBg = { 0.05, 0.03, 0.08, 1 }, inputBorder = { 0.47, 0.29, 0.52, 1 },
+    },
+})
+
 ns.THEME_BY_ID = {}
 for _, t in ipairs(ns.THEMES) do ns.THEME_BY_ID[t.id] = t end
+
+-- The theme the windows use: the one the player picked, or, with "change theme with the festivals" on, the theme of
+-- the festival that is on today (found by Holiday.lua). The player's own choice is never overwritten.
+function ns.ActiveTheme()
+    local st = ns.db and ns.db.settings
+    if st and st.autoTheme and ns.holidayTheme and ns.THEME_BY_ID[ns.holidayTheme] then return ns.holidayTheme end
+    return (st and st.theme) or "modern-gold"
+end
 
 local function Hex(col)
     return string.format("|cff%02x%02x%02x",

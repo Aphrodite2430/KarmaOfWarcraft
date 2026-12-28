@@ -23,7 +23,7 @@ local function Answer(yes)
 end
 
 local function Build()
-    local sk = ns.NewSkin(ns.db.settings.theme)
+    local sk = ns.NewSkin(ns.ActiveTheme())
     ns.consentSeq = (ns.consentSeq or 0) + 1
     local f = sk:Window("KarmaOfWarcraftConsent" .. ns.consentSeq)
     f:SetSize(520, 380)

@@ -6,7 +6,7 @@ local L = ns.L
 local window
 
 local function Build()
-    local sk = ns.NewSkin(ns.db.settings.theme)
+    local sk = ns.NewSkin(ns.ActiveTheme())
     local f = sk:Window("KarmaOfWarcraftNotice")
     f:SetSize(480, 280)
     f:SetPoint("CENTER", UIParent, "CENTER", 0, 120)

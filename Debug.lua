@@ -152,7 +152,7 @@ end
 local window
 
 local function Build()
-    local sk = ns.NewSkin(ns.db.settings.theme)
+    local sk = ns.NewSkin(ns.ActiveTheme())
     local f = sk:Window("KarmaOfWarcraftDebug")
     f:SetSize(680, 440)
     f:SetPoint("CENTER")
@@ -209,7 +209,7 @@ ns.REPORT_URL = "https://www.curseforge.com/wow/addons/karma-of-warcraft/comment
 
 local reportWindow
 local function BuildReport()
-    local sk = ns.NewSkin(ns.db.settings.theme)
+    local sk = ns.NewSkin(ns.ActiveTheme())
     local f = sk:Window("KarmaOfWarcraftReport")
     f:SetSize(620, 250)
     f:SetPoint("CENTER")
@@ -347,29 +347,41 @@ function ns.CalendarProbe(open)
         add("GetMonthInfo failed: " .. tostring(mi))
     end
 
-    local total, shown = 0, 0
+    -- every holiday of the month once (an event lasting a week appears on each of its days), with its dates;
+    -- the player's own and guild events are left out
+    local function Num(x) return type(x) == "table" and ((tonumber(x.year) or 0) * 10000 + (tonumber(x.month) or 0) * 100 + (tonumber(x.monthDay) or 0)) or nil end
+    local function Txt(x) return type(x) == "table" and string.format("%s-%s-%s", tostring(x.year), tostring(x.month), tostring(x.monthDay)) or "-" end
+    local nowNum = Num(today)
+    local seen, list, total = {}, {}, 0
     if days and C_Calendar.GetNumDayEvents and C_Calendar.GetDayEvent then
         for day = 1, days do
             local okn, n = Safe(C_Calendar.GetNumDayEvents, 0, day)
             if okn and type(n) == "number" then
                 for i = 1, n do
                     local oke, ev = Safe(C_Calendar.GetDayEvent, 0, day, i)
-                    total = total + 1
-                    if oke and type(ev) == "table" and shown < 25 then
-                        shown = shown + 1
-                        local st, et = ev.startTime, ev.endTime
-                        local function T(x) return type(x) == "table" and string.format("%s-%s-%s", tostring(x.year),
-                            tostring(x.month), tostring(x.monthDay)) or "-" end
-                        add(string.format("day %d: \"%s\" eventID=%s type=%s calendarType=%s  %s -> %s", day,
-                            tostring(ev.title), tostring(ev.eventID), tostring(ev.eventType), tostring(ev.calendarType),
-                            T(st), T(et)))
+                    if oke and type(ev) == "table" then
+                        total = total + 1
+                        if ev.calendarType ~= "PLAYER" and ev.calendarType ~= "GUILD_EVENT" and ev.calendarType ~= "GUILD_ANNOUNCEMENT" then
+                            local k = tostring(ev.eventID) .. "|" .. Txt(ev.startTime)
+                            if not seen[k] then
+                                seen[k] = true
+                                list[#list + 1] = { title = ev.title, id = ev.eventID, ct = ev.calendarType, s = ev.startTime, e = ev.endTime }
+                            end
+                        end
                     end
                 end
             elseif not okn and day == 1 then
                 add("GetNumDayEvents failed: " .. tostring(n))
             end
         end
-        add(string.format("events found in this month: %d%s", total, shown < total and " (first 25 shown)" or ""))
+        table.sort(list, function(a, b) return (Num(a.s) or 0) < (Num(b.s) or 0) end)
+        for _, ev in ipairs(list) do
+            local sN, eN = Num(ev.s), Num(ev.e)
+            local active = nowNum and sN and eN and nowNum >= sN and nowNum <= eN
+            add(string.format("%s \"%s\" id=%s %s  %s -> %s", active and "ACTIVE" or "      ", tostring(ev.title),
+                tostring(ev.id), tostring(ev.ct), Txt(ev.s), Txt(ev.e)))
+        end
+        add(string.format("%d events counted this month, %d different ones listed", total, #list))
         if total == 0 then
             add("Result: the calendar answers but has no events (disabled, or data not loaded yet - try again after " ..
                 "/karma calendar open).")

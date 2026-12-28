@@ -28,7 +28,7 @@ A player reputation addon for **World of Warcraft: Forever**. Leave a positive o
 - **Quick rating.** After an activity (or from *Recent players*, or with `/karma quick`) you can go through the players you have not rated yet, one at a time: pick a category, write an optional note, *Submit and next*.
 - **Reliable at a glance.** A score based on fewer than 3 reports is drawn in paler colours and marked *low confidence*. A small tick (above 1000) or cross (below 1000) sits next to scores, so good and bad do not depend on colour alone (can be switched off in the options).
 - **Guidance.** A short welcome guide on first start (the `?` button shows it again), helpful empty states, tooltips on every control and on each category (with its weight and how reports age), a character counter on notes and a confirmation after each report.
-- **Themes.** `modern-gold` (default), `modern-dark`, `forever` (native Warcraft look) and two seasonal ones, `christmas` and `darkmoon` (Darkmoon Faire). They are chosen by hand: the game calendar is switched off in WoW Forever, so a theme cannot follow the holidays by itself.
+- **Themes.** `modern-gold` (default), `modern-dark` and `forever` (native Warcraft look), plus eight festival themes: `christmas`, `darkmoon`, `lunar`, `love`, `noblegarden`, `midsummer`, `harvest` and `hallow`. They are chosen by hand, or with the option *Change theme with the in-game festivals* (off by default) the window wears the theme of the festival that the game calendar lists for today.
 - **Localization.** English by default, with Italian, French, German and Russian (the French, German and Russian texts are machine-assisted first drafts: corrections are welcome). Easy to extend.
 
 ### Karma scale

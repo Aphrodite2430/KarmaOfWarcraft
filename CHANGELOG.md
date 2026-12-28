@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.29.0
+
+### Added
+- **Six new festival themes**: *Lunar Festival* (deep red and gold), *Love is in the Air* (pink), *Noblegarden* (spring
+  pastels), *Midsummer* (fire orange), *Harvest Festival* (autumn gold and brown) and *Hallow's End* (near-black with
+  pumpkin orange, purple and slime green). With *Christmas* and *Darkmoon Faire* there are now eight festival themes
+  next to the three base ones.
+- **The window can follow the game's festivals by itself.** New option *Change theme with the in-game festivals*
+  (options, Theme page), **off by default**. When the game calendar lists a festival for today, the window wears its
+  theme; when it ends, your own choice comes back. Your choice is never overwritten. A line under the option says which
+  theme is in use and why.
+  - Festivals are recognised by their event ID (so it works in every language), with the English title as a fallback.
+    Priority: Love is in the Air, Lunar Festival, Winter Veil, Noblegarden, Midsummer, Harvest Festival, Hallow's End,
+    and the Darkmoon Faire (both of its places) last.
+  - The calendar is asked to load after the login and read again when the game updates it, every 5 minutes and after
+    combat. The month is worked out from the server date, so it does not matter which month the calendar shows. Nothing
+    is read in combat and errors from the calendar are ignored. If the data is not ready, nothing changes.
+- In the options the three base themes are shown first, then a separator and the festival themes.
+
+### Changed
+- The window, the consent window, the notices and the reminder use the *active* theme (the festival's when the option is
+  on).
+
+## 0.28.6
+
+### Changed
+- `/karma calendar` (test command) now lists each holiday of the month once, with its ID and dates, marks the ones that
+  are active today and leaves out the player's own events. Before, it stopped after 25 lines.
+
 ## 0.28.5
 
 ### Added

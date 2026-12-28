@@ -754,7 +754,7 @@ local function Build(sk, id)
 end
 
 local function GetWindow()
-    local id = ns.db.settings.theme
+    local id = ns.ActiveTheme()
     if not windows[id] then windows[id] = Build(ns.NewSkin(id), id) end
     return windows[id]
 end
@@ -958,13 +958,12 @@ function ns.RefreshWindow()
     if dialog and dialog:IsShown() then dialog:Refresh() end
 end
 
--- Change the window theme; keeps position, content and visibility.
-function ns.SetTheme(id)
-    if not ns.THEME_BY_ID[id] then return false end
+-- Show the window of the active theme (the chosen one, or a festival's); keeps position, content and visibility.
+function ns.ApplyTheme()
     local old = dialog
-    ns.db.settings.theme = id
+    if not old then return end                            -- no window yet: it is built in the right theme when needed
     local new = GetWindow()
-    if old and old ~= new then
+    if old ~= new then
         local point, _, relPoint, x, y = old:GetPoint()
         new:ClearAllPoints()
         new:SetPoint(point or "CENTER", UIParent, relPoint or "CENTER", x or 0, y or 0)
@@ -974,9 +973,17 @@ function ns.SetTheme(id)
         old:Hide()
         dialog = new
         if shown then new:Refresh(); new:Show() end
-    elseif old then
+    else
         old:Refresh()
     end
+end
+
+-- Choose the window theme (the player's own choice).
+function ns.SetTheme(id)
+    if not ns.THEME_BY_ID[id] then return false end
+    ns.db.settings.theme = id
+    if not dialog then GetWindow() end                    -- keeps the old behaviour: the window exists after a choice
+    ns.ApplyTheme()
     return true
 end
 
