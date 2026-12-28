@@ -1,0 +1,12 @@
+# libraries are added by the packager (see .pkgmeta), never committed
+Libs/
+
+# packager and build output
+.release/
+*.zip
+
+# editor and system files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

@@ -3,7 +3,7 @@
 --   modern-dark : the same layout in neutral dark greys ("dark mode")
 --   forever     : native Warcraft frames, buttons and text colours
 --   christmas   : the modern layout in pine green, cranberry red and gold
---   darkmoon    : the modern layout in night-sky violet and fairground orange (Darkmoon Faire)
+--   darkmoon    : the modern layout in light violet and fairground green (Darkmoon Faire)
 --   lunar, love, noblegarden, midsummer, harvest, hallow : more festival themes (see Holiday.lua)
 -- A "skin" is a set of widget factories bound to one theme. The window is built
 -- once per theme (see Dialog.lua); switching themes swaps windows.
@@ -108,11 +108,11 @@ table.insert(ns.THEMES, Seasonal("harvest", {
     panel = { 0.16, 0.10, 0.05 }, panelBorder = { 0.42, 0.26, 0.10 }, text = { 0.95, 0.90, 0.78 }, muted = { 0.76, 0.66, 0.48 },
     accent = { 0.90, 0.68, 0.20 }, primary = { 0.78, 0.46, 0.12 }, primaryText = { 0.12, 0.06, 0.02 },
 }))
--- Hallow's End: near-black with pumpkin orange, purple and slime green
+-- Hallow's End: deep purple-black with pumpkin orange
 table.insert(ns.THEMES, Seasonal("hallow", {
-    window = { 0.04, 0.04, 0.05 }, border = { 0.95, 0.47, 0.08 }, bar = { 0.20, 0.08, 0.24 }, heading = { 1.00, 0.72, 0.28 },
-    panel = { 0.09, 0.06, 0.11 }, panelBorder = { 0.38, 0.18, 0.45 }, text = { 0.95, 0.90, 0.88 }, muted = { 0.74, 0.64, 0.78 },
-    accent = { 0.60, 0.90, 0.25 }, primary = { 0.95, 0.45, 0.08 }, primaryText = { 0.10, 0.04, 0.02 },
+    window = { 0.07, 0.03, 0.09 }, border = { 0.98, 0.50, 0.08 }, bar = { 0.25, 0.08, 0.32 }, heading = { 1.00, 0.68, 0.22 },
+    panel = { 0.12, 0.05, 0.15 }, panelBorder = { 0.36, 0.14, 0.44 }, text = { 0.97, 0.92, 0.86 }, muted = { 0.78, 0.62, 0.74 },
+    accent = { 1.00, 0.55, 0.10 }, primary = { 0.98, 0.45, 0.05 }, primaryText = { 0.10, 0.03, 0.02 },
 }))
 table.insert(ns.THEMES, {
     id = "christmas", style = "modern", group = "season",                    -- pine green, cranberry red and gold
@@ -130,18 +130,18 @@ table.insert(ns.THEMES, {
     },
 })
 table.insert(ns.THEMES, {
-    id = "darkmoon", style = "modern", group = "season",                     -- night-sky violet with fairground orange
+    id = "darkmoon", style = "modern", group = "season",   -- light violet and fairground green (Darkmoon Faire)
     c = {
-        window = { 0.07, 0.05, 0.11, 0.98 }, windowBorder = { 0.82, 0.46, 0.15, 1 },
-        titlebar = { 0.18, 0.09, 0.21, 1 }, heading = { 1.00, 0.74, 0.38 },
-        panel = { 0.11, 0.08, 0.16, 0.94 }, panelBorder = { 0.37, 0.21, 0.41, 1 },
-        line = { 0.37, 0.21, 0.41, 1 },
-        text = { 0.95, 0.90, 0.89 }, muted = { 0.73, 0.65, 0.75 },
-        green = { 0.50, 0.90, 0.62 }, red = { 1.00, 0.50, 0.46 }, accent = { 0.98, 0.64, 0.22 },
-        btnBg = { 0.13, 0.08, 0.17, 1 }, btnBorder = { 0.82, 0.46, 0.15, 1 }, btnHover = { 0.25, 0.14, 0.28, 1 },
-        btnText = { 0.95, 0.90, 0.89 },
-        primaryBg = { 0.95, 0.55, 0.15, 1 }, primaryHover = { 1.00, 0.66, 0.26, 1 }, primaryText = { 0.12, 0.05, 0.02 },
-        inputBg = { 0.05, 0.03, 0.08, 1 }, inputBorder = { 0.47, 0.29, 0.52, 1 },
+        window = { 0.09, 0.07, 0.15, 0.98 }, windowBorder = { 0.68, 0.55, 0.90, 1 },
+        titlebar = { 0.24, 0.14, 0.38, 1 }, heading = { 0.80, 0.95, 0.62 },
+        panel = { 0.13, 0.10, 0.21, 0.94 }, panelBorder = { 0.42, 0.32, 0.62, 1 },
+        line = { 0.42, 0.32, 0.62, 1 },
+        text = { 0.94, 0.92, 0.97 }, muted = { 0.72, 0.68, 0.84 },
+        green = { 0.50, 0.90, 0.55 }, red = { 1.00, 0.50, 0.46 }, accent = { 0.55, 0.88, 0.45 },
+        btnBg = { 0.15, 0.11, 0.24, 1 }, btnBorder = { 0.68, 0.55, 0.90, 1 }, btnHover = { 0.26, 0.19, 0.40, 1 },
+        btnText = { 0.94, 0.92, 0.97 },
+        primaryBg = { 0.45, 0.80, 0.40, 1 }, primaryHover = { 0.56, 0.88, 0.50, 1 }, primaryText = { 0.05, 0.10, 0.04 },
+        inputBg = { 0.06, 0.05, 0.10, 1 }, inputBorder = { 0.50, 0.40, 0.70, 1 },
     },
 })
 

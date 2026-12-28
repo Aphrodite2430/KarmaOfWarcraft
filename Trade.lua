@@ -1,5 +1,5 @@
 -- Karma of Warcraft - trades: a completed trade counts as having met the other player (see ns.HasRecentTrade).
--- It also keeps a small log of the trade events for /karma debug.
+-- It also keeps a small log of the trade events for /karma report.
 -- Everything is protected with pcall (an unknown event or field must never raise an error).
 local _, ns = ...
 

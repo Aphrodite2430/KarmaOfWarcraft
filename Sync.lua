@@ -45,7 +45,7 @@ local counts
 local stats = { sent = 0, received = 0, accepted = 0, dropped = 0, queriesIn = 0, queriesOut = 0, errors = 0,
                 loginQueries = 0 }
 
--- Problems with the channel (refused, full, throttled, too much traffic): counted for /karma debug and shown to the
+-- Problems with the channel (refused, full, throttled, too much traffic): counted for /karma report and shown to the
 -- player once in a while, so that it can be reported.
 local TRAFFIC_WARN = 600        -- messages received in one minute that count as "too much traffic"
 local FAIL_STREAK_WARN = 5      -- sends refused one after the other that count as "throttled"
@@ -67,7 +67,8 @@ local function Problem(kind, detail)
     stats.lastProblem, stats.lastProblemAt = kind .. ": " .. tostring(detail), now
     if not warnedAt[kind] or now - warnedAt[kind] >= WARN_EVERY then
         warnedAt[kind] = now
-        ns.Print(string.format(L["Sharing problem (%s). Please report it: /karma report (add the debug report)."], tostring(detail)))
+        ns.Print(string.format(L["Sharing problem (%s)."], tostring(detail)))
+        ns.ReportHint(true)
     end
 end
 
@@ -203,7 +204,7 @@ function Sync.Status()
     return enabled, ChannelId() ~= nil, #queue
 end
 
--- For /karma debug: counters since login (no names, no content)
+-- For /karma report: counters since login (no names, no content)
 function Sync.Stats()
     local out = {}
     for k, v in pairs(stats) do out[k] = v end

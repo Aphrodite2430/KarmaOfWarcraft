@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.29.3
+
+### Removed
+- `/karma debug` and `/karma links`: `/karma report` is the only command. (`/karma debug consent` stays as a test command.)
+
+### Changed
+- The debug report has a *Festival theme* line: automatic change on or off, state, festival found, chosen theme, theme in
+  use and remembered periods. It helps to find problems with the seasonal themes.
+- **The debug report has no character names.** The *Identity* line used to show your own character's name; it now
+  shows only the shape of the names (length, space, hyphen, capital), which is what is needed to find naming problems.
+  There is nothing to hide before pasting the report.
+- **One window for reports and the debug report.** `/karma report` (and Shift-click on the minimap
+  button) opens the window, with nothing selected: the addresses on top, each with a **Copy** button, and the debug report below. *Copy*
+  selects that text only (anything selected before is deselected) and asks to press Ctrl+C (the game does not let an addon write to the clipboard). The window stays
+  open after an address is copied and closes by itself, after a moment, only when the debug report is copied. The
+  window tells this beforehand and after the copy, so that the closing is not taken for an error.
+- **Links and reports.** The *Report a problem* window is now *Links and reports* (`/karma report`):
+  it lists the addresses to copy, one per row, for Discord (reports, suggestions, translations), GitHub issues and the
+  CurseForge page. A row with no address is not shown. The texts follow a language change.
+- The welcome notice now points to `/karma report`. When the addon catches an error or a sharing problem, the chat
+  line is followed by a hint to report it on Discord (`/karma report` shows the link). Discord invite added.
+- GitHub: a bug report form (`.github/ISSUE_TEMPLATE/bug_report.yml`) asks for version, what happened, how to repeat
+  it, the debug report and any Lua errors.
+
+## 0.29.2
+
+### Changed
+- The *Darkmoon Faire* and *Hallow's End* themes looked almost the same. *Darkmoon Faire* is now light violet with
+  fairground green; *Hallow's End* is deep purple-black with pumpkin orange.
+
 ## 0.29.1
 
 ### Fixed

@@ -30,7 +30,7 @@ local function Build()
     body:SetJustifyH("LEFT")
     body:SetJustifyV("TOP")
     body:SetWordWrap(true)         -- sk:Text is single-line by default
-    body:SetText(L["Karma of Warcraft is still in an early phase of development. Some features are experimental (for example the Group Finder), things can change between versions and some parts may not work yet.\n\nIf something goes wrong, type /karma debug and send the report to the author."])
+    body:SetText(L["Karma of Warcraft is still in an early phase of development. Some features are experimental (for example the Group Finder), things can change between versions and some parts may not work yet.\n\nIf something goes wrong, type /karma report to see where to report it."])
 
     local cb = sk:CheckBox(f)
     cb:SetPoint("BOTTOMLEFT", 16, 52)

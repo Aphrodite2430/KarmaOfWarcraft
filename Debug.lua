@@ -1,4 +1,4 @@
--- Karma of Warcraft - /karma debug
+-- Karma of Warcraft - /karma report
 -- A text report for bug reports: versions, settings, sync status, data counters and the last errors.
 -- It contains NO character names, notes or account secrets: only numbers and states.
 local _, ns = ...
@@ -38,21 +38,34 @@ function ns.DebugReport()
     Add("Karma of Warcraft %s - debug report", tostring(ns.version))
     Add("Game %s (build %s, interface %s), client locale %s", tostring(gameVersion), tostring(build),
         tostring(interface), GetLocale and GetLocale() or "?")
-    -- how the game names characters (your own character only, plus the shape of the target's names)
+    -- how the game names characters: only the SHAPE of the names (length, space, hyphen, capital), never the names
     do
-        local function Q(v) return ns.issecret(v) and "<secret>" or (v == nil and "nil" or string.format("%q", tostring(v))) end
+        local function Shape(v)
+            if v == nil then return "nil" elseif ns.issecret(v) then return "secret" end
+            v = tostring(v)
+            local t = { string.format("%d chars", #v) }
+            if v:find("%s") then t[#t + 1] = "space" end
+            if v:find("-", 1, true) then t[#t + 1] = "hyphen" end
+            if v:find("^%u") then t[#t + 1] = "capital" end
+            return table.concat(t, ", ")
+        end
         local n, r = UnitFullName("player")
-        Add("Identity: UnitName=%s | UnitFullName=%s, %s | GetUnitName(true)=%s | GetNormalizedRealmName=%s | my key=%s",
-            Q(UnitName("player")), Q(n), Q(r), Q(GetUnitName and GetUnitName("player", true)), Q(GetNormalizedRealmName()), Q(ns.me))
+        Add("Identity (shapes only): UnitName %s | UnitFullName %s, %s | GetUnitName(true) %s | GetNormalizedRealmName %s | my key %s",
+            Shape(UnitName("player")), Shape(n), Shape(r), Shape(GetUnitName and GetUnitName("player", true)), Shape(GetNormalizedRealmName()), Shape(ns.me))
         if UnitExists("target") and UnitIsPlayer("target") then
             local tn, tr = UnitFullName("target")
-            local function Shape(v) if v == nil then return "nil" elseif ns.issecret(v) then return "secret" end return string.format("%d chars%s", #v, v:find("%s") and ", space" or "") end
             Add("  target: UnitName %s | UnitFullName %s, %s | GetUnitName(true) %s | key built: %s", Shape(UnitName("target")), Shape(tn), Shape(tr),
                 Shape(GetUnitName and GetUnitName("target", true)), ns.UnitKey("target") and "yes" or "no")
         end
     end
     Add("Ruleset: %s | Level: %s (can review: %s)", ns.Ruleset(), tostring(UnitLevel("player")), YesNo(ns.CanReview()))
     Add("Language: setting=%s, active=%s | Theme: %s", tostring(s.language), tostring(ns.activeLanguage), tostring(s.theme))
+    if ns.HolidayStatus then
+        local st, theme, ev = ns.HolidayStatus()
+        Add("Festival theme: auto %s | state %s | festival %s (%s) | chosen theme %s | in use %s | remembered periods %d",
+            s.autoTheme and "on" or "off", tostring(st), tostring(theme), tostring(ev), tostring(s.theme),
+            tostring(ns.ActiveTheme and ns.ActiveTheme() or "?"), ns.HolidayCacheCount and ns.HolidayCacheCount() or 0)
+    end
     Add("Window: scale=%s pos=%s", tostring(s.windowScale or 1), s.windowPos and table.concat({ tostring(s.windowPos[1]), tostring(s.windowPos[3]), tostring(s.windowPos[4]) }, ",") or "default")
     Add("Settings: consent=%s sync=%s warn=%s (threshold %s) notes=%s lfg=%s remind=%s",
         s.consent == nil and "not asked" or tostring(s.consent), OnOff(s.sync ~= false), OnOff(s.warn ~= false), tostring(s.threshold), OnOff(s.showNotes ~= false),
@@ -107,7 +120,7 @@ function ns.DebugReport()
         local ok, bad, lines, complete, cancelled, count, last = ns.Trade.Status()
         Add("Trade probe: events %s%s", #ok > 0 and table.concat(ok, ", ") or "none", #bad > 0 and (" | NOT registered: " .. table.concat(bad, ", ")) or "")
         Add("  ERR_TRADE_COMPLETE=%s | ERR_TRADE_CANCELLED=%s | trades counted this session: %d (last: %s)", complete, cancelled, count or 0, tostring(last))
-        if #lines == 0 then Add("  no trade seen yet (trade with someone, then run /karma debug again)") end
+        if #lines == 0 then Add("  no trade seen yet (trade with someone, then run /karma report again)") end
         for _, l in ipairs(lines) do Add("  %s", l) end
     end
 
@@ -203,15 +216,44 @@ local function Build()
     return f
 end
 
----------------------------------------------------------------- "Report a problem"
--- The addon cannot open a web page, so the address is shown to copy (Ctrl+C), and the window closes by itself after that.
-ns.REPORT_URL = "https://www.curseforge.com/wow/addons/karma-of-warcraft/comments"
+---------------------------------------------------------------- Links, reports and debug report (one window)
+-- The addon cannot open a web page or write to the clipboard: the addresses and the debug report are shown selected
+-- and the player presses Ctrl+C. After copying an address the window stays; after copying the debug report it closes
+-- by itself, and the window says so beforehand so that it is not taken for an error.
+-- A link with an empty address is not shown.
+ns.LINKS = {
+    { id = "discord",    url = "https://discord.gg/7tfKq2wEM8" },
+    { id = "github",     url = "https://github.com/Aphrodite2430/KarmaOfWarcraft/issues" },
+    { id = "curseforge", url = "https://www.curseforge.com/wow/addons/karma-of-warcraft/comments" },
+}
+local LINK_LABELS = {                                    -- read at use time, so a language change is followed
+    discord    = function() return L["Discord: reports, suggestions and translations"] end,
+    github     = function() return L["GitHub: bug reports (issues)"] end,
+    curseforge = function() return L["CurseForge: addon page and comments"] end,
+}
 
 local reportWindow
+
+local function CtrlC(key)
+    return key == "C" and ((IsControlKeyDown and IsControlKeyDown()) or (IsMetaKeyDown and IsMetaKeyDown()))
+end
+
+-- Only one box is selected at a time: the others lose focus and their highlight.
+local function Deselect(f)
+    for _, row in ipairs(f.rows) do row.edit:ClearFocus(); row.edit:HighlightText(0, 0) end
+    f.debugEdit:ClearFocus(); f.debugEdit:HighlightText(0, 0)
+end
+local function SelectBox(f, edit)
+    Deselect(f)
+    edit:SetFocus()
+    edit:HighlightText()
+    f.status:SetText(L["Selected: now press Ctrl+C."])
+end
+
 local function BuildReport()
     local sk = ns.NewSkin(ns.ActiveTheme())
     local f = sk:Window("KarmaOfWarcraftReport")
-    f:SetSize(620, 250)
+    f:SetSize(680, 540)
     f:SetPoint("CENTER")
     f:SetFrameStrata("FULLSCREEN_DIALOG")
     f:SetMovable(true)
@@ -221,73 +263,138 @@ local function BuildReport()
     f:SetScript("OnDragStop", f.StopMovingOrSizing)
     f:Hide()
     tinsert(UISpecialFrames, f:GetName())
-    f:SetKarmaTitle(L["Report a problem"])
 
-    local function Para(y, h, text)
-        local t = sk:Text(f, 13, "text")
-        t:SetPoint("TOPLEFT", 16, y)
-        t:SetWidth(588)
-        t:SetHeight(h)
+    local function Para(size, kind, w)
+        local t = sk:Text(f, size, kind)
+        t:SetWidth(w or 648)
         t:SetJustifyH("LEFT")
         t:SetJustifyV("TOP")
         t:SetWordWrap(true)
-        t:SetText(text)
         return t
     end
-    Para(-44, 40, L["Write a comment on the CurseForge page of the addon. Copy the address below with Ctrl+C and open it in your browser."])
+    f.intro = Para(13, "text")
+    f.intro:SetPoint("TOPLEFT", 16, -44)
+    f.intro:SetHeight(34)
+    f.status = Para(13, "text")
+    f.status:SetHeight(34)
+    f.debugLabel = Para(12, "muted")
+    f.debugLabel:SetHeight(32)
 
-    local edit = sk:EditBox(f, 588, 28)
-    edit:SetPoint("TOPLEFT", 16, -92)
+    -- links: label, read-only box, Copy button
+    f.rows = {}
+    for i, link in ipairs(ns.LINKS) do
+        local row = { link = link }
+        row.label = sk:Text(f, 12, "muted")
+        row.label:SetJustifyH("LEFT")
+        row.edit = sk:EditBox(f, 540, 28)
+        row.edit:SetAutoFocus(false)
+        row.edit:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+        row.edit:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
+        row.edit:SetScript("OnEditFocusLost", function(self) self:HighlightText(0, 0) end)
+        row.edit:SetScript("OnKeyDown", function(_, key)
+            if CtrlC(key) then f.status:SetText(L["Address copied. Paste it in your browser. This window stays open."]) end
+        end)
+        row.edit:SetScript("OnTextChanged", function(self, user)
+            if user then self:SetText(link.url); self:HighlightText() end     -- read-only
+        end)
+        row.copy = sk:Button(f, 96, 28, "")
+        row.copy:SetScript("OnClick", function() SelectBox(f, row.edit) end)
+        f.rows[i] = row
+    end
+
+    -- debug report: scrolling read-only text
+    local scroll = CreateFrame("ScrollFrame", nil, f, "UIPanelScrollFrameTemplate")
+    local edit = CreateFrame("EditBox", nil, scroll)
+    edit:SetMultiLine(true)
+    edit:SetFontObject(ChatFontNormal)
+    edit:SetWidth(610)
     edit:SetAutoFocus(false)
-    edit:SetText(ns.REPORT_URL)
     edit:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+    edit:SetScript("OnEditFocusLost", function(self) self:HighlightText(0, 0) end)
     edit:SetScript("OnKeyDown", function(_, key)
-        if key == "C" and ((IsControlKeyDown and IsControlKeyDown()) or (IsMetaKeyDown and IsMetaKeyDown())) then
-            C_Timer.After(0.2, function() f:Hide() end)
+        if CtrlC(key) then
+            f.status:SetText(L["Debug report copied. This window closes now: this is normal. Paste the report in your message."])
+            C_Timer.After(1.5, function() if f:IsShown() then f:Hide() end end)
         end
     end)
     edit:SetScript("OnTextChanged", function(self, user)
-        if user then self:SetText(ns.REPORT_URL); self:HighlightText() end     -- read-only
+        if user and f.text then self:SetText(f.text); self:HighlightText() end   -- read-only
     end)
-    f.edit = edit
+    scroll:SetScrollChild(edit)
+    f.scroll, f.debugEdit = scroll, edit
 
-    Para(-136, 40, L["Please add the debug report to your comment: it helps a lot to find the problem."])
-
-    local debugBtn = sk:Button(f, 200, 26, L["Show the debug report"], { primary = true })
-    debugBtn:SetPoint("BOTTOMLEFT", 16, 16)
-    debugBtn:SetScript("OnClick", function() f:Hide(); ns.ShowDebug() end)
-    local close = sk:Button(f, 120, 26, L["Close"])
-    close:SetPoint("LEFT", debugBtn, "RIGHT", 8, 0)
-    close:SetScript("OnClick", function() f:Hide() end)
+    f.copyDebug = sk:Button(f, 200, 26, "", { primary = true })
+    f.copyDebug:SetPoint("BOTTOMLEFT", 16, 14)
+    f.copyDebug:SetScript("OnClick", function() SelectBox(f, edit) end)
+    f.refresh = sk:Button(f, 120, 26, "")
+    f.refresh:SetPoint("LEFT", f.copyDebug, "RIGHT", 8, 0)
+    f.refresh:SetScript("OnClick", function() ns.ShowReport() end)
+    f.close = sk:Button(f, 120, 26, "")
+    f.close:SetPoint("LEFT", f.refresh, "RIGHT", 8, 0)
+    f.close:SetScript("OnClick", function() f:Hide() end)
     return f
 end
 
-function ns.ShowReport()
-    local ok = pcall(function()
-        reportWindow = reportWindow or BuildReport()
-        reportWindow.edit:SetText(ns.REPORT_URL)
-        reportWindow:Show()
-        if reportWindow.Raise then reportWindow:Raise() end
-        reportWindow.edit:SetFocus()
-        reportWindow.edit:HighlightText()
-    end)
-    if not ok then print("Karma of Warcraft: " .. ns.REPORT_URL) end
+-- Texts, rows and report: redone at every opening.
+local function RefreshReport(f)
+    f:SetKarmaTitle(L["Links and reports"])
+    f.intro:SetText(L["Click Copy, press Ctrl+C, then paste the address in your browser. Discord is the best place for reports and suggestions."])
+    local y = -84
+    for _, row in ipairs(f.rows) do
+        if row.link.url ~= "" then
+            row.label:ClearAllPoints()
+            row.label:SetPoint("TOPLEFT", 16, y)
+            row.label:SetText(LINK_LABELS[row.link.id]())
+            row.label:Show()
+            row.edit:ClearAllPoints()
+            row.edit:SetPoint("TOPLEFT", 16, y - 18)
+            row.edit:SetText(row.link.url)
+            row.edit:Show()
+            row.copy:ClearAllPoints()
+            row.copy:SetPoint("LEFT", row.edit, "RIGHT", 8, 0)
+            row.copy:SetText(L["Copy"])
+            row.copy:Show()
+        else
+            row.label:Hide(); row.edit:Hide(); row.copy:Hide()
+        end
+        if row.link.url ~= "" then y = y - 56 end
+    end
+    f.status:ClearAllPoints()
+    f.status:SetPoint("TOPLEFT", 16, y - 2)
+    f.status:SetText(L["Please add the debug report to your message: it helps a lot to find the problem."])
+    f.debugLabel:ClearAllPoints()
+    f.debugLabel:SetPoint("TOPLEFT", 16, y - 42)
+    f.debugLabel:SetText(L["Debug report (no character names, no notes). When you copy it, this window closes by itself: this is normal, not an error."])
+    f.scroll:ClearAllPoints()
+    f.scroll:SetPoint("TOPLEFT", 16, y - 78)
+    f.scroll:SetPoint("BOTTOMRIGHT", -36, 52)
+    f.text = ns.DebugReport()
+    f.debugEdit:SetText(f.text)
+    f.copyDebug:SetText(L["Copy debug report"])
+    f.refresh:SetText(L["Refresh"])
+    f.close:SetText(L["Close"])
+    f:SetHeight(-y + 78 + 190 + 52)
 end
 
-function ns.ShowDebug()
-    local text = ns.DebugReport()
+-- Opens the window with nothing selected (the player chooses with a Copy button)
+local function OpenReport()
     local ok = pcall(function()
-        window = window or Build()
-        window.text = text
-        window.edit:SetText(text)
-        window:Show()
-        window.edit:SetFocus()
-        window.edit:HighlightText()
+        reportWindow = reportWindow or BuildReport()
+        RefreshReport(reportWindow)
+        reportWindow:Show()
+        if reportWindow.Raise then reportWindow:Raise() end
+        Deselect(reportWindow)
     end)
-    if not ok then                                       -- no window: print it instead
-        for line in text:gmatch("[^\n]+") do print(line) end
+    if not ok then                                       -- no window: print the addresses and the report instead
+        for _, link in ipairs(ns.LINKS) do
+            if link.url ~= "" then print("Karma of Warcraft: " .. link.url) end
+        end
+        for line in ns.DebugReport():gmatch("[^\n]+") do print(line) end
     end
 end
+
+function ns.ShowReport() OpenReport() end
+ns.ShowDebug = ns.ShowReport                              -- the minimap button (Shift-click) opens the same window
 
 ---------------------------------------------------------------- calendar probe (temporary, English only)
 -- Tells whether the game calendar can be read on this client, to decide on an automatic seasonal theme.
