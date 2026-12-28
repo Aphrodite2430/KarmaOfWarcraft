@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.30.1
+
+### Changed
+- **A guild cannot raise its own karma.** The positive reports written by members of a guild about their own guild are
+  still listed in its history (marked *Member, not counted*, with 0 points) but do not count: not in the karma, not as
+  witnesses of an episode, not for the number of reports. The negative reports of members do count, because a member is
+  often the best witness of a guild with abusive leaders or unfair loot rules. This takes away the reason to ask
+  the members to rate the guild well. Players are not affected: reports of guildmates still count and are flagged.
+  The guild is the one the reviewer declares in the report, like everything else sent by a user (see the notes on
+  what a modified client can do).
+
 ## 0.30.0
 
 ### Changed

@@ -6,7 +6,7 @@ body:
     id: version
     attributes:
       label: Addon version
-      description: Shown by /karma debug, or in the addon list.
+      description: First line of the debug report in /karma report, or in the addon list.
     validations:
       required: true
   - type: textarea
