@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.28.4
+
+### Fixed
+- The tick / cross next to the karma in the player window was not lined up with the number or the word (too big and
+  too low, most visible with the word scale on). It now has the size of the text and is centred on its line.
+
 ## 0.28.3
 
 ### Changed

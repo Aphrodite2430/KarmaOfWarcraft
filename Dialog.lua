@@ -613,6 +613,9 @@ local function Build(sk, id)
             text:ClearAllPoints()
             if path then
                 mark:SetTexture(path)
+                mark:SetSize(size, size)
+                mark:ClearAllPoints()
+                mark:SetPoint("RIGHT", text, "LEFT", -4, 0)      -- centred on the text line, whatever its size
                 mark:Show()
                 text:SetPoint("TOPLEFT", 16 + size + 4, y)
             else
