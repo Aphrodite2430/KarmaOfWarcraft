@@ -31,6 +31,7 @@ jobs:
     env:
       CF_API_KEY: ${{ secrets.CF_API_KEY }}
       GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}
+      DISCORD_WEBHOOK: ${{ secrets.DISCORD_RELEASE_WEBHOOK }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -79,3 +80,12 @@ jobs:
         uses: BigWigsMods/packager@v2
         with:
           args: '-n KoW-{project-version}'
+
+      # Announces the version in Discord (webhook of the release-notes channel). Skipped without the secret, and a
+      # Discord problem never makes the release fail. See docs/RELEASING.md.
+      - name: Announce on Discord
+        if: github.ref_type == 'tag' && env.DISCORD_WEBHOOK != ''
+        continue-on-error: true
+        run: |
+          toc=$(grep -m1 '^## Version:' KarmaOfWarcraft.toc | sed 's/^## Version:[[:space:]]*//' | tr -d '\r')
+          python3 tools/discord_announce.py --version "$toc" --tag "$GITHUB_REF_NAME"
