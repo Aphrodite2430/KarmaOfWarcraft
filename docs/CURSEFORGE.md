@@ -17,7 +17,7 @@ Player and guild reputation for WoW: Forever. Rate the players you group with an
 
 ---
 
-> **Closed beta.** Things will change, break and be removed. Please report problems (see the end).
+> **Closed beta.** Things will change, break and be removed. Please report problems on Discord (see the end).
 
 **Karma of Warcraft** is a reputation system for players and guilds, made for WoW: Forever.
 
@@ -31,7 +31,9 @@ Player and guild reputation for WoW: Forever. Rate the players you group with an
 - Reports **fade with time**: full weight for 3 months, half until 6, a quarter until a year, then nothing.
 - A score built on very few reports is marked **low confidence**, and a tick or cross next to the number means that
   good and bad do not depend on colour alone.
-- Three window styles; English, Italian, French, German and Russian.
+- Eleven window styles: three everyday ones and eight festive ones (Lunar Festival, Love is in the Air, Noblegarden,
+  Midsummer, Harvest Festival, Hallow's End, Winter Veil, Darkmoon Faire) that can follow the in-game festivals
+  (off by default). English, Italian, French, German and Russian.
 
 **How it works with other players.** Reports are shared with other users of the addon through a hidden chat channel,
 one message at most per second. Only the author of a report can send it, and a report needs a recent group together,
@@ -45,12 +47,14 @@ No real names, e-mails or Battle.net information. Reports you remove in the firs
 users; reports older than that stay on the computers that received them.
 
 **Commands:** `/karma` (window), `/karma quick`, `/karma options`, `/karma report`. The minimap button opens the window
-(right-click: options, Shift-click: debug report).
+(right-click: options, Shift-click: links and reports).
 
-**Free and open source** (GPL-3.0): <https://github.com/aphrodite2430/karma-of-warcraft>
+**Free and open source** (GPL-3.0): <https://github.com/Aphrodite2430/KarmaOfWarcraft>
 
-**Reporting problems.** Shift-click the minimap button, press Ctrl+C and paste the report in a GitHub issue or a
-comment here. It contains no player names or notes.
+**Reporting problems and ideas.** Join the Discord: <https://discord.gg/7tfKq2wEM8>. In game, `/karma report` opens a
+window with the addresses and the debug report: press *Copy*, then Ctrl+C, and paste it in your post. The debug report
+has no character names and no notes. Bugs can also go to the
+[GitHub issues](https://github.com/Aphrodite2430/KarmaOfWarcraft/issues) or the comments here.
 
 *World of Warcraft is a trademark of Blizzard Entertainment, Inc. This project is not affiliated with or endorsed by
 Blizzard Entertainment.*
