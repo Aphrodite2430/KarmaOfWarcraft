@@ -60,6 +60,8 @@ SlashCmdList["KARMAOFWARCRAFT"] = function(msg)
         else
             ns.ShowDebug()
         end
+    elseif cmd == "calendar" then
+        ns.ShowCalendarProbe(arg:lower():find("open", 1, true) ~= nil)      -- test only: can the game calendar be read?
     elseif cmd == "recent" then
         ns.OpenRecent()
     elseif cmd == "remind" then
