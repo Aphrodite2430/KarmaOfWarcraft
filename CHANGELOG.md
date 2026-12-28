@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.28.5
+
+### Added
+- `/karma calendar` (test command, English only): shows in a copyable window whether the game calendar can be read on
+  this client (server date, month, events with title and ID). `/karma calendar open` asks the game to load it first.
+  Used to decide whether an automatic seasonal theme is possible. It changes nothing.
+
 ## 0.28.4
 
 ### Fixed

@@ -288,3 +288,105 @@ function ns.ShowDebug()
         for line in text:gmatch("[^\n]+") do print(line) end
     end
 end
+
+---------------------------------------------------------------- calendar probe (temporary, English only)
+-- Tells whether the game calendar can be read on this client, to decide on an automatic seasonal theme.
+-- Read only: it does not change the month the player is looking at.
+local function Safe(fn, ...)
+    local r = { pcall(fn, ...) }
+    if not r[1] then return false, tostring(r[2]) end
+    return true, unpack(r, 2)
+end
+
+function ns.CalendarProbe(open)
+    local out = {}
+    local function add(s) out[#out + 1] = s end
+    add("Karma of Warcraft " .. tostring(ns.version or "?") .. " - calendar probe")
+    add("C_Calendar: " .. (type(C_Calendar) == "table" and "present" or "MISSING"))
+    add("C_DateAndTime: " .. (type(C_DateAndTime) == "table" and "present" or "MISSING"))
+    add("PC date: " .. date("%Y-%m-%d %H:%M") .. "   game time: " .. tostring(select(1, Safe(GetGameTime))) .. ":" ..
+        tostring(select(3, Safe(GetGameTime)) or "?"))
+
+    local today
+    if type(C_DateAndTime) == "table" and C_DateAndTime.GetCurrentCalendarTime then
+        local ok, t = Safe(C_DateAndTime.GetCurrentCalendarTime)
+        if ok and type(t) == "table" then
+            today = t
+            add(string.format("server date: %s-%s-%s %s:%s", tostring(t.year), tostring(t.month), tostring(t.monthDay),
+                tostring(t.hour), tostring(t.minute)))
+        else
+            add("GetCurrentCalendarTime failed: " .. tostring(t))
+        end
+    end
+
+    if type(C_Calendar) ~= "table" then
+        add("Result: the calendar API does not exist on this client.")
+        return table.concat(out, "\n")
+    end
+
+    if open and C_Calendar.OpenCalendar then
+        add("OpenCalendar: " .. tostring(select(1, Safe(C_Calendar.OpenCalendar))))
+    end
+    local funcs = {}
+    for _, name in ipairs({ "GetMonthInfo", "GetNumDayEvents", "GetDayEvent", "GetHolidayInfo", "OpenCalendar",
+        "GetNumPendingInvites", "IsEventOpen" }) do
+        funcs[#funcs + 1] = name .. "=" .. (type(C_Calendar[name]) == "function" and "yes" or "no")
+    end
+    add("functions: " .. table.concat(funcs, " "))
+
+    local ok, mi = Safe(C_Calendar.GetMonthInfo, 0)
+    local days
+    if ok and type(mi) == "table" then
+        days = mi.numDays
+        add(string.format("calendar month (offset 0): %s-%s, %s days, first weekday %s", tostring(mi.year),
+            tostring(mi.month), tostring(mi.numDays), tostring(mi.firstWeekday)))
+        if today and (mi.month ~= today.month or mi.year ~= today.year) then
+            add("note: the calendar is showing a different month than the server date")
+        end
+    else
+        add("GetMonthInfo failed: " .. tostring(mi))
+    end
+
+    local total, shown = 0, 0
+    if days and C_Calendar.GetNumDayEvents and C_Calendar.GetDayEvent then
+        for day = 1, days do
+            local okn, n = Safe(C_Calendar.GetNumDayEvents, 0, day)
+            if okn and type(n) == "number" then
+                for i = 1, n do
+                    local oke, ev = Safe(C_Calendar.GetDayEvent, 0, day, i)
+                    total = total + 1
+                    if oke and type(ev) == "table" and shown < 25 then
+                        shown = shown + 1
+                        local st, et = ev.startTime, ev.endTime
+                        local function T(x) return type(x) == "table" and string.format("%s-%s-%s", tostring(x.year),
+                            tostring(x.month), tostring(x.monthDay)) or "-" end
+                        add(string.format("day %d: \"%s\" eventID=%s type=%s calendarType=%s  %s -> %s", day,
+                            tostring(ev.title), tostring(ev.eventID), tostring(ev.eventType), tostring(ev.calendarType),
+                            T(st), T(et)))
+                    end
+                end
+            elseif not okn and day == 1 then
+                add("GetNumDayEvents failed: " .. tostring(n))
+            end
+        end
+        add(string.format("events found in this month: %d%s", total, shown < total and " (first 25 shown)" or ""))
+        if total == 0 then
+            add("Result: the calendar answers but has no events (disabled, or data not loaded yet - try again after " ..
+                "/karma calendar open).")
+        end
+    end
+    return table.concat(out, "\n")
+end
+
+function ns.ShowCalendarProbe(open)
+    local text = ns.CalendarProbe(open)
+    local ok = pcall(function()
+        window = window or Build()
+        window.text = text
+        window.edit:SetText(text)
+        window:Show()
+        window.edit:SetFocus()
+        window.edit:HighlightText()
+    end)
+    if not ok then for line in text:gmatch("[^\n]+") do print(line) end end
+end
