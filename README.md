@@ -39,6 +39,7 @@ A player reputation addon for **World of Warcraft: Forever**. Leave a positive o
 | Helpful | +10 |
 | Skilled player | +10 |
 | AFK / inactive | -15 |
+| Ignores mechanics | -20 |
 | Leaves the group | -25 |
 | Toxic / abusive | -40 |
 | Ninja looting | -75 |

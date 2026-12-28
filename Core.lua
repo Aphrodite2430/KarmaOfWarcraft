@@ -87,6 +87,7 @@ ns.CATEGORIES = {
     { id = "reliable", weight =   15, key = "Reliable" },
     -- negative, from mildest to most severe
     { id = "afk",      weight =  -15, key = "AFK / inactive" },
+    { id = "mechanics", weight = -20, key = "Ignores mechanics" },
     { id = "leaver",   weight =  -25, key = "Leaves the group" },
     { id = "toxic",    weight =  -40, key = "Toxic / abusive" },
     { id = "ninja",    weight =  -75, key = "Ninja looting" },

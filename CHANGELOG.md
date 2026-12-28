@@ -2,6 +2,13 @@
 
 ## 0.30.1
 
+### Added
+- **New category: Ignores mechanics (-20).** For players who ignore or refuse the mechanics or the instructions of
+  the fight on purpose, as opposed to *Skilled player* on the positive side. It is milder than leaving the group (-25)
+  and heavier than being AFK (-15); its tooltip says that it is not for those who are just not good at it. It is in
+  the rating window, the quick rating and the recent players tab (short name *Mechanics*), and in the translations.
+  Users on an older version do not know this category and ignore reports that use it, until they update.
+
 ### Changed
 - **A guild cannot raise its own karma.** The positive reports written by members of a guild about their own guild are
   still listed in its history (marked *Member, not counted*, with 0 points) but do not count: not in the karma, not as

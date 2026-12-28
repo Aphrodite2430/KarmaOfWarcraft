@@ -49,10 +49,20 @@ ns.Tip = Tip
 
 local TICK = "|TInterface\\Buttons\\UI-CheckBox-Check:14|t"
 
+-- what a category is for, when its name is not enough (read at use time, so a language change is followed)
+local CATEGORY_HINTS = {
+    mechanics = function()
+        return L["For players who ignore or refuse the mechanics or the instructions of the fight on purpose. Not for those who are just not good at it."]
+    end,
+}
+
 -- what a category means for the score, for its tooltip
 local function CategoryTip(cat)
-    return string.format(L["Counts as %s karma for one event. Reports of the same kind on the same day are one event seen by several people: each witness adds a quarter, up to twice the weight. Events on different days add up. A report keeps its full weight for 3 months, then loses weight: half after 3 months, a quarter after 6, nothing after a year."],
+    local tip = string.format(L["Counts as %s karma for one event. Reports of the same kind on the same day are one event seen by several people: each witness adds a quarter, up to twice the weight. Events on different days add up. A report keeps its full weight for 3 months, then loses weight: half after 3 months, a quarter after 6, nothing after a year."],
         ns.FormatNumber(cat.weight, true))
+    local hint = CATEGORY_HINTS[cat.id]
+    if hint then tip = hint() .. "\n\n" .. tip end
+    return tip
 end
 ns.CategoryTip = CategoryTip
 
