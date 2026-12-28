@@ -1,15 +1,27 @@
 name: Release
 
-# Runs when a tag is pushed, for example 0.20.0-beta1 (a tag containing "beta" or "alpha" is marked as such).
-# Builds the package with the libraries, creates a GitHub release and, if the secret and the project id
-# are set, uploads the file to CurseForge. See docs/RELEASING.md.
+# Two ways to start it:
+#  1. Automatic: a commit that changes KarmaOfWarcraft.toc reaches main (for example the merge of a pull request that
+#     raises the version). The tag is made here, from the .toc version, and the package is built and published.
+#  2. By hand: push a tag (or draft a release in the GitHub web page) that starts with the .toc version, for example
+#     0.28.4-beta2. Use this for a second build of the same version.
+# Builds the package with the libraries, creates the GitHub release and, if the secret and the project id are set,
+# uploads the file to CurseForge. A tag containing "beta" or "alpha" is marked as such. See docs/RELEASING.md.
 on:
   push:
+    branches: [main]
+    paths:
+      - 'KarmaOfWarcraft.toc'
     tags:
       - '*'
 
 permissions:
   contents: write
+
+env:
+  # Kind of file the automatic release publishes: "beta" (tag 0.28.4-beta) or "release" (tag 0.28.4).
+  # Change this single word when the addon leaves beta.
+  AUTO_CHANNEL: beta
 
 jobs:
   release:
@@ -22,16 +34,38 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: The tag must start with the version in the .toc
+      - name: Decide the tag
+        id: tag
         run: |
           toc=$(grep -m1 '^## Version:' KarmaOfWarcraft.toc | sed 's/^## Version:[[:space:]]*//' | tr -d '\r')
-          tag="${GITHUB_REF_NAME#v}"
-          case "$tag" in
-            "$toc"|"$toc"-*|"$toc".*) echo "Tag $GITHUB_REF_NAME matches version $toc" ;;
-            *) echo "::error::Tag '$GITHUB_REF_NAME' does not start with the .toc version '$toc'"; exit 1 ;;
-          esac
+          if [ "$GITHUB_REF_TYPE" = "tag" ]; then
+            tag="${GITHUB_REF_NAME#v}"
+            case "$tag" in
+              "$toc"|"$toc"-*|"$toc".*) echo "Tag $GITHUB_REF_NAME matches version $toc" ;;
+              *) echo "::error::Tag '$GITHUB_REF_NAME' does not start with the .toc version '$toc'"; exit 1 ;;
+            esac
+            echo "make=false" >> "$GITHUB_OUTPUT"
+          else
+            if [ "$AUTO_CHANNEL" = "beta" ]; then tag="$toc-beta"; else tag="$toc"; fi
+            if git rev-parse -q --verify "refs/tags/$tag" >/dev/null; then
+              echo "Tag $tag already exists: this version was already published, nothing to do."
+              echo "make=skip" >> "$GITHUB_OUTPUT"
+            else
+              echo "make=true" >> "$GITHUB_OUTPUT"
+            fi
+          fi
+          echo "name=$tag" >> "$GITHUB_OUTPUT"
+
+      - name: Make the tag (automatic release)
+        if: steps.tag.outputs.make == 'true'
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git tag "${{ steps.tag.outputs.name }}"
+          git push origin "${{ steps.tag.outputs.name }}"
 
       - name: Package and publish
+        if: steps.tag.outputs.make != 'skip'
         uses: BigWigsMods/packager@v2
         with:
           args: '-n KoW-{project-version}'

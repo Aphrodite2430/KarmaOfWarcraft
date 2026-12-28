@@ -37,15 +37,25 @@ CurseForge.
 
 ## 3. Publishing a beta
 
-1. Update the version in `KarmaOfWarcraft.toc` (`## Version:`), write the changes in `CHANGELOG.md`, commit.
-2. Tag the commit. The tag must start with the version of the `.toc` (the **Release** workflow refuses it
-   otherwise). A tag containing `beta` or `alpha` is marked as such on CurseForge:
-   ```
-   git tag 0.20.0-beta1
-   git push origin 0.20.0-beta1
-   ```
-3. The **Release** workflow builds `KarmaOfWarcraft-0.20.0-beta1.zip` with the libraries, creates a GitHub release with
-   the file and uploads it to CurseForge. Look at the *Actions* tab: the run log lists what it did.
+Automatic way (normal):
+
+1. In a branch, raise the version in `KarmaOfWarcraft.toc` (`## Version:`) and write the changes in `CHANGELOG.md`.
+2. Open a pull request, wait for the **Check** workflow to be green and merge it.
+3. The merge changes the `.toc` on `main`, so the **Release** workflow makes the tag `<version>-beta` (for example
+   `0.28.4-beta`), builds `KoW-0.28.4-beta.zip` with the libraries, creates the GitHub release and uploads the file to
+   CurseForge. If that tag already exists nothing happens: raise the version for a new file.
+4. The **Delete merged branch** workflow removes the branch of the pull request.
+
+When the addon leaves beta, change `AUTO_CHANNEL: beta` to `release` at the top of `.github/workflows/release.yml`.
+Tags made by the workflow do not start other workflows (a GitHub rule), which is why it builds the package itself.
+
+By hand (a second build of the same version): create a release in the GitHub web page, or tag the commit with a name
+that starts with the version of the `.toc`; a tag containing `beta` or `alpha` is marked as such on CurseForge:
+```
+git tag 0.20.0-beta2
+git push origin 0.20.0-beta2
+```
+The run log in the *Actions* tab lists what the workflow did.
 
 ### If the upload to CurseForge does not work
 
