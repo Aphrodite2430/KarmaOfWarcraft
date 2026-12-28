@@ -345,3 +345,17 @@ L["rated %s ago"] = "оценён %s назад"
 
 -- Tooltip
 L["%s without guild"] = "%s без гильдии"
+
+-- Festival themes
+L["Lunar Festival"] = "Лунный фестиваль"
+L["Love is in the Air"] = "Любовная лихорадка"
+L["Noblegarden"] = "Сад чудес"
+L["Midsummer"] = "Огненный солнцеворот"
+L["Harvest Festival"] = "Праздник урожая"
+L["Hallow's End"] = "Тыквовин"
+L["SEASONAL AND FESTIVE THEMES"] = "СЕЗОННЫЕ И ПРАЗДНИЧНЫЕ ТЕМЫ"
+L["Change theme with the in-game festivals"] = "Менять тему вместе с праздниками игры"
+L["When a festival from the game calendar is on (Winter Veil, Darkmoon Faire and others), the window wears its theme. Your own choice is kept and comes back when the festival ends. Off by default."] = "Когда в игровом календаре идёт праздник (Зимний Покров, Ярмарка Новолуния и другие), окно использует его тему. Ваш выбор сохраняется и возвращается после праздника. По умолчанию выключено."
+L["Now using the %s theme (%s)."] = "Используется тема: %s (%s)."
+L["No festival is on today: your chosen theme is used."] = "Сегодня праздников нет: используется выбранная вами тема."
+L["Waiting for the game calendar..."] = "Ожидание игрового календаря..."

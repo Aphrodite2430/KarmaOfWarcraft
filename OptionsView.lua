@@ -18,6 +18,12 @@ function ns.BuildOptionsView(f, sk)
         ["forever"] = L["Forever"],
         ["christmas"] = L["Christmas"],
         ["darkmoon"] = L["Darkmoon Faire"],
+        ["lunar"] = L["Lunar Festival"],
+        ["love"] = L["Love is in the Air"],
+        ["noblegarden"] = L["Noblegarden"],
+        ["midsummer"] = L["Midsummer"],
+        ["harvest"] = L["Harvest Festival"],
+        ["hallow"] = L["Hallow's End"],
     }
     local CATEGORIES = {
         { id = "general", label = L["General"] },
@@ -263,25 +269,60 @@ function ns.BuildOptionsView(f, sk)
         local t = NewPage("theme")
         Heading(t, L["WINDOW THEME"])
         local PER_ROW, ROW_STEP = 3, CARD_H + 38
-        local rows = math.ceil(#ns.THEMES / PER_ROW)
-        local top = t.y
-        for i, th in ipairs(ns.THEMES) do
-            local x = 6 + ((i - 1) % PER_ROW) * CARD_STEP
-            t.y = top - math.floor((i - 1) / PER_ROW) * ROW_STEP
-            local sel = CreateFrame("Frame", nil, t.frame, BackdropTemplateMixin and "BackdropTemplate" or nil)
-            sel:SetPoint("TOPLEFT", x - 3, t.y + 3)
-            sel:SetSize(CARD_W + 6, CARD_H + 6)
-            if sel.SetBackdrop then
-                sel:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 2 })
-            end
-            local card = ns.BuildThemePreview(t.frame, th.id, CARD_W, CARD_H)
-            card:SetPoint("TOPLEFT", x, t.y)
-            card:SetScript("OnClick", function() ns.SetTheme(th.id) end)
-            local name = sk:Text(t.frame, 12, "text")
-            name:SetPoint("TOPLEFT", x, t.y - CARD_H - 8)
-            p.cards[th.id] = { card = card, sel = sel, name = name }
+        local base, season = {}, {}
+        for _, th in ipairs(ns.THEMES) do
+            if th.group == "season" then season[#season + 1] = th else base[#base + 1] = th end
         end
-        t.y = top - rows * ROW_STEP
+        local function Cards(list)
+            local top = t.y
+            for i, th in ipairs(list) do
+                local x = 6 + ((i - 1) % PER_ROW) * CARD_STEP
+                local y = top - math.floor((i - 1) / PER_ROW) * ROW_STEP
+                local sel = CreateFrame("Frame", nil, t.frame, BackdropTemplateMixin and "BackdropTemplate" or nil)
+                sel:SetPoint("TOPLEFT", x - 3, y + 3)
+                sel:SetSize(CARD_W + 6, CARD_H + 6)
+                if sel.SetBackdrop then
+                    sel:SetBackdrop({ edgeFile = "Interface\\Buttons\\WHITE8X8", edgeSize = 2 })
+                end
+                local card = ns.BuildThemePreview(t.frame, th.id, CARD_W, CARD_H)
+                card:SetPoint("TOPLEFT", x, y)
+                card:SetScript("OnClick", function() ns.SetTheme(th.id) end)
+                local name = sk:Text(t.frame, 12, "text")
+                name:SetPoint("TOPLEFT", x, y - CARD_H - 8)
+                p.cards[th.id] = { card = card, sel = sel, name = name }
+            end
+            t.y = top - math.ceil(#list / PER_ROW) * ROW_STEP
+        end
+        Cards(base)
+
+        -- separator, then the festival themes and the option that switches to them by itself
+        t.y = t.y - 6
+        local sep = sk:Line(t.frame)
+        sep:SetPoint("TOPLEFT", 6, t.y)
+        sep:SetWidth(PAGE_W - 12)
+        t.y = t.y - 12
+        Heading(t, L["SEASONAL AND FESTIVE THEMES"])
+        Check(t, "autoTheme", L["Change theme with the in-game festivals"],
+            L["When a festival from the game calendar is on (Winter Veil, Darkmoon Faire and others), the window wears its theme. Your own choice is kept and comes back when the festival ends. Off by default."],
+            function() return ns.db.settings.autoTheme == true end,
+            function(v) ns.SetAutoTheme(v) end)
+        local status = sk:Text(t.frame, 12, "muted")
+        status:SetPoint("TOPLEFT", 6, t.y + 2)
+        status:SetWidth(PAGE_W - 12)
+        t.y = t.y - 26
+        refreshers[#refreshers + 1] = function()
+            local st, theme, ev = ns.HolidayStatus()
+            if st == "active" then
+                status:SetText(string.format(L["Now using the %s theme (%s)."], THEME_NAMES[theme] or theme, tostring(ev or "")))
+            elseif st == "none" then
+                status:SetText(L["No festival is on today: your chosen theme is used."])
+            elseif st == "waiting" then
+                status:SetText(L["Waiting for the game calendar..."])
+            else
+                status:SetText("")
+            end
+        end
+        Cards(season)
         refreshers[#refreshers + 1] = function()
             local c = sk.c
             for id, w in pairs(p.cards) do

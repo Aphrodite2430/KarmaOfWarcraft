@@ -174,8 +174,8 @@ end
 local function Hide() if toast then toast:Hide() end end
 
 local function Show(count, batch)
-    local sk = ns.NewSkin(ns.db.settings.theme)
-    local id = ns.db.settings.theme .. "/" .. (ns.activeLanguage or "")
+    local sk = ns.NewSkin(ns.ActiveTheme())
+    local id = ns.ActiveTheme() .. "/" .. (ns.activeLanguage or "")
     if not toast or toast.buildId ~= id then
         if toast then toast:Hide() end
         local f = sk:Panel(UIParent)
