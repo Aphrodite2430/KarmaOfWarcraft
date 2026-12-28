@@ -147,7 +147,7 @@ Messages are rate-limited (one per second) and queries are cached to keep traffi
 
 ### Who can be rated, and how reports age
 
-- You can start a report about a player only after being in a group with them within the last 14 days, and only if you spent at least 30 seconds together (so a layer swap or a quick invite does not count) or completed a trade with them. The reminder after you leave a group only offers players you spent at least 5 minutes with; others are still listed under *Recent players*.
+- You can start a report about a player only after being in a group with them within the last 14 days, and only if you spent at least 30 seconds together (so a layer swap or a quick invite does not count) or completed a trade with them. The reminder after you leave a group only offers players you spent at least 5 minutes with; others are still listed under *Recent players*. A player you already rated is offered again (reminder and *Recent players*, marked "rated N d ago") when you play with them again and your rating is at least 7 days old for guildmates, 1 day for everybody else; rating again replaces the old report.
   Guilds: you belong to it, or you played with one of its members.
 - A report counts fully for 3 months, at half value from 3 to 6 months, a quarter from 6 to 12 months, and not at all after 12 months.
 

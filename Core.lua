@@ -665,6 +665,11 @@ function ns.FormatDuration(seconds)
     return string.format(L["%d min"], math.max(1, math.ceil(seconds / 60)))
 end
 
+-- "3 d" (days) for how long ago something was
+function ns.FormatDays(seconds)
+    return string.format(L["%d d"], math.max(1, math.floor(seconds / 86400)))
+end
+
 -- Text for a refused SaveVote (reason, remaining as returned by it)
 function ns.SaveErrorText(key, reason, remaining)
     if reason == "level" then return string.format(L["Only level %d characters can leave reports."], ns.MinReviewerLevel())
@@ -718,6 +723,8 @@ function ns.SaveVote(key, catId, note)
         tg = ns.GuildHash(tp and tp.guild or ""),            -- target's guild as I saw it (players)
         a = ns.AccountToken(key),                            -- account token for this target
     }
+    local pe = (not guild) and ns.db.played[key] or nil
+    if pe then pe.secs0 = pe.secs or 0 end           -- time together at this rating: only new play makes it due again
     if ns.Sync then ns.Sync.OnReport(key) end
     if ns.UpdateMinimapBadge then ns.UpdateMinimapBadge() end
     return result

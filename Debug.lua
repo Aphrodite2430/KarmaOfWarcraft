@@ -71,7 +71,8 @@ function ns.DebugReport()
             st.sent, st.received, st.accepted, st.dropped, st.queriesIn, st.queriesOut, st.errors)
         Add("  own messages echoed back and ignored: %d | sender name shape seen: %s", st.selfEcho or 0, st.senderShape or "none")
         if st.joinFailed then Add("  PROBLEM: could not join the channel after several tries") end
-        if st.lastProblem then Add("  last problem: %s (%s ago) | warnings: %s", st.lastProblem, Ago(st.lastProblemAt), (function()
+        if st.locked then Add("  addon messages locked by the game (e.g. in an instance), kept and retried: %d times", st.locked) end
+        if st.lastProblem then Add("  last problem: %s (%s) | warnings: %s", st.lastProblem, Ago(st.lastProblemAt), (function()
             local t = {}
             for k, v in pairs(st.problems or {}) do t[#t + 1] = k .. "=" .. v end
             table.sort(t); return table.concat(t, ", ")

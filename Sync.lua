@@ -53,6 +53,13 @@ local WARN_EVERY = 1800         -- seconds between two warnings of the same kind
 local warnedAt, inWindowAt, inWindow = {}, 0, 0
 stats.notices, stats.problems = {}, {}
 local retried = {}
+-- The game refuses addon messages while they are locked (for example inside an instance): result 11,
+-- Enum.SendAddonMessageResult.AddOnMessageLockdown. Not an error and not a throttle: keep the messages and
+-- try again a little later, without bothering the player.
+local LOCKDOWN = (Enum and Enum.SendAddonMessageResult and Enum.SendAddonMessageResult.AddOnMessageLockdown) or 11
+local LOCK_PAUSE = 15           -- seconds to wait after a refusal because of the lockdown
+local LOCK_TRIES = 80           -- refusals one message survives (about 20 minutes) before it is dropped
+local lockedUntil, lockTries = 0, {}
 
 local function Problem(kind, detail)
     local now = time()
@@ -106,6 +113,7 @@ end
 local function Pump()
     local id = ChannelId()
     if not id then return end                 -- wait until connected
+    if time() < lockedUntil then return end   -- addon messages are locked at the moment
     local msg = table.remove(queue, 1)
     if not msg then
         if ticker then ticker:Cancel(); ticker = nil end
@@ -115,6 +123,19 @@ local function Pump()
     local ok, result = pcall(sendAddonMessage, PREFIX, msg, "CHANNEL", id)
     -- the client may report why a message was refused (0 / true = sent)
     local refused = (not ok) or result == false or (type(result) == "number" and result ~= 0)
+    if ok and result == LOCKDOWN then
+        stats.locked = (stats.locked or 0) + 1
+        lockedUntil = time() + LOCK_PAUSE
+        lockTries[msg] = (lockTries[msg] or 0) + 1
+        if lockTries[msg] < LOCK_TRIES then
+            table.insert(queue, 1, msg)       -- keep it, in front: it goes out as soon as the lock is over
+            queued[msg] = true
+        else
+            lockTries[msg] = nil
+        end
+        return
+    end
+    lockTries[msg] = nil
     if refused then
         stats.sendRefused = (stats.sendRefused or 0) + 1
         stats.failStreak = (stats.failStreak or 0) + 1

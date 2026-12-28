@@ -18,6 +18,10 @@ local MIN_LISTED = ns.MinSharedSecs()   -- seconds in a group before somebody ap
 Played.MIN_LISTED = MIN_LISTED
 local REMIND_AFTER = 300       -- seconds together before the reminder offers to rate somebody
 local NEW_SESSION_GAP = 1800       -- seconds without seeing someone: next time counts as a new activity
+-- A player you already rated is offered again (reminder, Recent list) when you play with them again and your rating is
+-- at least this old: sooner for people outside your guild, later for guildmates (you play with them all the time).
+local REASK_OTHER = 86400          -- 1 day
+local REASK_GUILD = 7 * 86400      -- 7 days
 local lastTick
 local wasGroup = false
 local toast, toastId = nil, 0
@@ -66,8 +70,20 @@ function Played.Tick()
     end
 end
 
+-- Is a past rating old enough to be asked again? Needs new play (or a trade) after the rating.
+-- Returns stale, seconds together since the rating, traded since the rating.
+local function Restale(e, rated, now)
+    local ratedAt = rated.t or 0
+    local mine = GetGuildInfo and GetGuildInfo("player")
+    local gap = (type(mine) == "string" and mine ~= "" and e.guild == mine) and REASK_GUILD or REASK_OTHER
+    if now - ratedAt < gap or (e.t or 0) <= ratedAt then return false end
+    local fresh = math.max(0, (e.secs or 0) - (e.secs0 or 0))
+    local traded = (e.trade or 0) > ratedAt and ns.HasRecentTrade(e) or false
+    return true, fresh, traded
+end
+
 -- Players you can rate now (played with long enough, recently), longest time together first.
--- opts.unrated: only those you haven't rated; opts.fresh: only those not reminded yet;
+-- opts.unrated: only those you haven't rated (or rated long enough ago, see Restale); opts.fresh: only those not reminded yet;
 -- opts.minSecs: only those you spent at least that long with (never less than MIN_LISTED);
 -- opts.inRange: only those whose level allows a report (the others have levelProblem = "range" / "unknown").
 -- Players cleared from the list stay hidden until you are in a group with them again.
@@ -78,13 +94,20 @@ function Played.List(opts)
     for key, e in pairs(ns.db.played) do
         if ns.PlayedEntry(key) and not (e.hid and (e.t or 0) <= e.hid) then
             local rated = ns.db.votes[key] and ns.db.votes[key][ns.me]
+            local now = time()
+            local stale, secs, traded = false, e.secs or 0, ns.HasRecentTrade(e)
+            if rated then
+                local st, freshSecs, freshTrade = Restale(e, rated, now)
+                if st then stale, secs, traded = true, freshSecs, freshTrade end   -- only the time since the rating counts
+            end
             -- a completed trade also lists the player, except where a minimum time is asked (the reminder)
-            local enough = (e.secs or 0) >= minSecs or ((opts.minSecs or 0) <= MIN_LISTED and ns.HasRecentTrade(e))
-            if not (opts.unrated and rated) and not (opts.fresh and e.rem) and enough then
+            local enough = secs >= minSecs or ((opts.minSecs or 0) <= MIN_LISTED and traded)
+            if not (opts.unrated and rated and not stale) and not (opts.fresh and e.rem) and enough then
                 local inRange, why = ns.LevelInRange(key)
                 if not (opts.inRange and not inRange) then
-                    out[#out + 1] = { key = key, t = e.t, secs = e.secs or 0, rated = rated ~= nil, guild = e.guild,
-                        trade = ns.HasRecentTrade(e) or nil, lvl = ns.TargetLevel(key),
+                    out[#out + 1] = { key = key, t = e.t, secs = secs, rated = rated ~= nil, guild = e.guild,
+                        trade = traded or nil, lvl = ns.TargetLevel(key),
+                        ratedAgo = stale and (now - (rated.t or now)) or nil,
                         levelProblem = (not inRange) and why or nil }
                 end
             end

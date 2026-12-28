@@ -336,3 +336,10 @@ L["Level unknown: can't be rated."] = "Stufe unbekannt: nicht bewertbar."
 -- Seasonal themes
 L["Christmas"] = "Weihnachten"
 L["Darkmoon Faire"] = "Dunkelmond-Jahrmarkt"
+
+-- Rated before
+L["%d d"] = "%d T"
+L["rated %s ago"] = "bewertet vor %s"
+
+-- Rated before
+

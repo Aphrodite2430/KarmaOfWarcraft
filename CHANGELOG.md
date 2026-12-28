@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.28.2
+
+### Fixed
+- **False "Sharing problem" warning in instances.** The game refuses addon messages while they are locked (result 11,
+  seen inside an instance). The addon took five refusals in a row for throttling, printed "Sharing problem (messages
+  refused, result 11)" in the chat and lost those messages. Now they are kept at the front of the queue, sent again as
+  soon as the lock is over (checked every 15 seconds, for about 20 minutes), and the player is not bothered.
+- The debug report counts these refusals ("addon messages locked by the game ... kept and retried") and no longer
+  prints "ago ago" after the last problem.
+
+## 0.28.1
+
+### Changed
+- **Players you already rated are offered again.** Until now anybody you had a report on disappeared from the reminder,
+  the Recent list, the quick queue and the minimap badge for good. Now, after you play with them again, they come back
+  when your rating is at least **7 days** old for guildmates and **1 day** old for everybody else. Only the time
+  together since the rating counts (5 minutes for the reminder, 30 seconds for the list), and a trade made after it
+  counts too. The row says "rated N d ago".
+- Rating again replaces the old report (still one voice per player) and starts the wait again.
+
 ## 0.28.0
 
 ### Added

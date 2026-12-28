@@ -362,7 +362,8 @@ function ns.BuildRecentView(f, sk)
                     or (e.secs < 60 and L["less than a minute together"])
                     or string.format(L["%d min together"], math.floor(e.secs / 60))
                 local guild = e.guild and ("<" .. e.guild .. ">  ") or ""
-                row.name.l2:SetText(guild .. together)
+                local again = e.ratedAgo and ("  -  " .. string.format(L["rated %s ago"], ns.FormatDays(e.ratedAgo))) or ""
+                row.name.l2:SetText(guild .. together .. again)
                 -- too far in level (or unknown): listed, but no rating buttons
                 local why = e.levelProblem
                 for _, ch in ipairs(row.chips) do ch:SetShown(not why) end

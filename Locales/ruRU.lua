@@ -336,3 +336,10 @@ L["Level unknown: can't be rated."] = "Уровень неизвестен: оц
 -- Seasonal themes
 L["Christmas"] = "Рождество"
 L["Darkmoon Faire"] = "Ярмарка Новолуния"
+
+-- Rated before
+L["%d d"] = "%d дн."
+L["rated %s ago"] = "оценён %s назад"
+
+-- Rated before
+
