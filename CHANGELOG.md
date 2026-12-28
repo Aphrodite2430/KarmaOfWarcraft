@@ -6,7 +6,8 @@
 - **Links and reports.** The *Report a problem* window is now *Links and reports* (`/karma report`, or `/karma links`):
   it lists the addresses to copy, one per row, for Discord (reports, suggestions, translations), GitHub issues and the
   CurseForge page. A row with no address is not shown. The texts follow a language change.
-- The welcome notice now points to `/karma report`.
+- The welcome notice now points to `/karma report`. When the addon catches an error or a sharing problem, the chat
+  line is followed by a hint to report it on Discord (`/karma report` shows the link). Discord invite added.
 - GitHub: a bug report form (`.github/ISSUE_TEMPLATE/bug_report.yml`) asks for version, what happened, how to repeat
   it, the debug report and any Lua errors.
 

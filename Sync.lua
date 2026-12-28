@@ -67,7 +67,8 @@ local function Problem(kind, detail)
     stats.lastProblem, stats.lastProblemAt = kind .. ": " .. tostring(detail), now
     if not warnedAt[kind] or now - warnedAt[kind] >= WARN_EVERY then
         warnedAt[kind] = now
-        ns.Print(string.format(L["Sharing problem (%s). Please report it: /karma report (add the debug report)."], tostring(detail)))
+        ns.Print(string.format(L["Sharing problem (%s)."], tostring(detail)))
+        ns.ReportHint(true)
     end
 end
 

@@ -207,7 +207,7 @@ end
 -- The addon cannot open a web page, so the addresses are shown to copy (Ctrl+C); the window closes by itself after a copy.
 -- A row with an empty address is not shown.
 ns.LINKS = {
-    { id = "discord",    url = "" },
+    { id = "discord",    url = "https://discord.gg/7tfKq2wEM8" },
     { id = "github",     url = "https://github.com/Aphrodite2430/KarmaOfWarcraft/issues" },
     { id = "curseforge", url = "https://www.curseforge.com/wow/addons/karma-of-warcraft/comments" },
 }

@@ -194,7 +194,7 @@ can disable any add-on functionality at its discretion.
 
 ## Reporting problems
 
-Use the **Links and reports** button in the options (or `/karma report`): it shows the addresses to copy (Ctrl+C) and open in a browser. **Discord** is the best place for reports, suggestions and translations; **GitHub issues** (a form asks for what is needed) is for bugs; the **CurseForge** page has the comments. Add the debug report (Shift-click the minimap button or `/karma debug`, then Ctrl+C) to your message. It contains no names of other players or notes; the *Identity* line has your own character's name, which you can remove. If you use an error-catching addon, add the errors that mention KarmaOfWarcraft.
+Use the **Links and reports** button in the options (or `/karma report`): it shows the addresses to copy (Ctrl+C) and open in a browser. **[Discord](https://discord.gg/7tfKq2wEM8)** is the best place for reports, suggestions and translations; **GitHub issues** (a form asks for what is needed) is for bugs; the **CurseForge** page has the comments. Add the debug report (Shift-click the minimap button or `/karma debug`, then Ctrl+C) to your message. It contains no names of other players or notes; the *Identity* line has your own character's name, which you can remove. If you use an error-catching addon, add the errors that mention KarmaOfWarcraft.
 
 ## Translating
 

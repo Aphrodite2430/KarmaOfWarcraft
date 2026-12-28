@@ -799,6 +799,14 @@ function ns.LogError(where, err)
     while #list > 10 do table.remove(list, 1) end
 end
 
+-- One line after a problem: where to report it (the window with the addresses is /karma report)
+local hinted
+function ns.ReportHint(always)
+    if hinted and not always then return end
+    hinted = true
+    ns.Print(L["Please report it on Discord: type /karma report for the link and add the debug report."])
+end
+
 local function Fire(hook)
     for _, m in ipairs(ns.modules) do
         if m[hook] then
@@ -806,6 +814,7 @@ local function Fire(hook)
             if not ok then
                 ns.LogError(hook, err)
                 ns.Print(string.format(L["Error in %s: %s"], hook, tostring(err)))
+                ns.ReportHint()
             end
         end
     end
