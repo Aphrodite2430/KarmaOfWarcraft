@@ -21,7 +21,7 @@ A player reputation addon for **World of Warcraft: Forever**. Leave a positive o
 - **Note filter.** Offensive words in notes (English, Italian, French and German) are shown as asterisks, both on the sender's side and when displaying received notes. Lists are in `Censor.lua`.
 - **Guild karma.** Guilds have their own karma (start 1000, own categories, same rules as players). Open a guild from the guild line of a player, with `/karma guild [name]` or with the search bar.
 - **Two karma values.** Every player and guild shows a total karma and a second one without the reports written by members of the same guild (for a guild, its own members), so large guilds can't silently inflate a score.
-- **Same-guild transparency.** Reports written by a member of the reported player's guild are flagged, so large guilds can't silently inflate someone's karma. The flag does not change the score.
+- **Same-guild transparency.** Reports written by a member of the reported player's guild are flagged, so large guilds can't silently inflate someone's karma. The flag does not change the score. A guild cannot raise its own karma: the positive reports of its members are listed (marked *Member, not counted*) but do not count. Their negative reports do, because a member is often the best witness of a bad guild.
 - **Word scale (experimental, off by default).** Option *Words instead of numbers for karma* (or `/karma words on`): the number gets a word next to it - Exemplary (1100+), Trusted (1040+), Good (1020+), Average (980-1019), Doubtful (950+), Risky (880+), Avoid (below), or Unknown when nobody reported the player. The score itself does not change. The bands are a first proposal.
 - **My group.** A tab in *Recent players* (or `/karma group`) lists the other members of your group or raid with their karma, lowest first, and the group average.
 - **Window.** Drag it to move it; drag the corner grip (or use the options, or `/karma window scale`) to make the whole window bigger or smaller (70%-140%). Position and size are remembered.
@@ -39,6 +39,7 @@ A player reputation addon for **World of Warcraft: Forever**. Leave a positive o
 | Helpful | +10 |
 | Skilled player | +10 |
 | AFK / inactive | -15 |
+| Ignores mechanics | -20 |
 | Leaves the group | -25 |
 | Toxic / abusive | -40 |
 | Ninja looting | -75 |

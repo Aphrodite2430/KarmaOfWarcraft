@@ -34,7 +34,7 @@ A player and guild reputation addon for **World of Warcraft: Forever**. Leave a 
 - **Sharing.** Reports, including a short note (50 characters), are exchanged with other users through a hidden channel. Only reports written by the sender are accepted. The addon asks for your consent at the first start: until you answer, nothing is sent or received. Change your mind in the options or with `/karma sync on|off`.
 - **Note filter.** Offensive words in notes (English, Italian, French and German) are shown as asterisks, both on the sender's side and when displaying received notes.
 - **Guild karma.** Guilds have their own karma, with their own categories and the same rules as players. Open a guild from the guild line of a player, with `/karma guild [name]` or with the search bar.
-- **Two karma values.** Every player and guild shows a total karma and a second one without the reports written by members of the same guild (for a guild, its own members), so large guilds can't silently inflate a score. Reports written by a member of the reported player's guild are flagged as well.
+- **Two karma values.** Every player and guild shows a total karma and a second one without the reports written by members of the same guild (for a guild, its own members), so large guilds can't silently inflate a score. Reports written by a member of the reported player's guild are flagged as well. A guild cannot raise its own karma: the positive reports of its members are listed (marked *Member, not counted*) but do not count. Their negative reports do, because a member is often the best witness of a bad guild.
 - **Reports fade with time.** Full weight for 3 months, half until 6, a quarter until a year, then nothing.
 - **Quick rating.** After an activity (or from Recent players, or with `/karma quick`) you can go through the players you have not rated yet, one at a time: pick a category, write an optional note, Submit and next.
 - **Reliable at a glance.** A score based on fewer than 3 reports is drawn in paler colours and marked *low confidence*. A small tick (above 1000) or cross (below 1000) sits next to scores, so good and bad do not depend on colour alone (can be switched off in the options).
@@ -51,6 +51,7 @@ A player and guild reputation addon for **World of Warcraft: Forever**. Leave a 
 | Helpful | +10 |
 | Skilled player | +10 |
 | AFK / inactive | -15 |
+| Ignores mechanics | -20 |
 | Leaves the group | -25 |
 | Toxic / abusive | -40 |
 | Ninja looting | -75 |

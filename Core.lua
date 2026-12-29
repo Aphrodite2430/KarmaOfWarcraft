@@ -87,6 +87,7 @@ ns.CATEGORIES = {
     { id = "reliable", weight =   15, key = "Reliable" },
     -- negative, from mildest to most severe
     { id = "afk",      weight =  -15, key = "AFK / inactive" },
+    { id = "mechanics", weight = -20, key = "Ignores mechanics" },
     { id = "leaver",   weight =  -25, key = "Leaves the group" },
     { id = "toxic",    weight =  -40, key = "Toxic / abusive" },
     { id = "ninja",    weight =  -75, key = "Ninja looting" },
@@ -261,7 +262,7 @@ local function AssignShares(list)
     local groups
     for _, e in ipairs(list) do
         e.share = 0
-        if e.w > 0 then
+        if e.w > 0 and not e.skip then
             groups = groups or {}
             local g = groups[e.c]
             if not g then g = {}; groups[e.c] = g end
@@ -302,14 +303,17 @@ local function SameGuild(th, vote)
 end
 
 -- The reports of a target with their shares. keepExpired: also the ones that no longer count.
-local function Entries(key, now, keepExpired)
+-- A guild cannot raise its own karma: the positive reports of its members are listed but do not count (the negative
+-- ones do: a member is often the best witness of a bad guild). skip marks them; players are not affected.
+local function Entries(key, now, keepExpired, th, isGuild)
     local out = {}
     for reviewer, vote in pairs(ns.Store(key)[key] or {}) do
         local c = ns.CAT_BY_ID[vote.cat]
         if c then
             local w = ns.AgeWeight(vote.t or vote.c, now)
             if w > 0 or keepExpired then
-                out[#out + 1] = { reviewer = reviewer, vote = vote, c = c, w = w, t = vote.c or vote.t or 0 }
+                out[#out + 1] = { reviewer = reviewer, vote = vote, c = c, w = w, t = vote.c or vote.t or 0,
+                                  skip = isGuild and c.weight > 0 and SameGuild(th, vote) or nil }
             end
         end
     end
@@ -324,18 +328,20 @@ function ns.GetScore(key)
     local t = ns.Store(key)[key]
     if not t then return ns.BASE_KARMA, 0, nil, 0, ns.BASE_KARMA end
     local total, outside, count, same, cats = 0, 0, 0, 0, {}
-    local th = TargetGuildHash(key)
-    for _, e in ipairs(Entries(key, time(), false)) do
-        local value = e.share
-        total = total + value
-        count = count + 1
-        if SameGuild(th, e.vote) then
-            same = same + 1
-        else
-            outside = outside + value
+    local th, isGuild = TargetGuildHash(key), ns.IsGuildKey(key)
+    for _, e in ipairs(Entries(key, time(), false, th, isGuild)) do
+        if not e.skip then
+            local value = e.share
+            total = total + value
+            count = count + 1
+            if SameGuild(th, e.vote) then
+                same = same + 1
+            else
+                outside = outside + value
+            end
+            local id = e.c.id
+            cats[id] = (cats[id] or 0) + value
         end
-        local id = e.c.id
-        cats[id] = (cats[id] or 0) + value
     end
     local top, topn
     for id, w in pairs(cats) do
@@ -537,13 +543,14 @@ end
 
 -- List of reports received by a player or guild, newest first.
 -- { cat = category, t = timestamp, note = string|nil, mine = boolean, same = boolean,
---   weight = age weight (0 = expired), share = points this report contributes (the shares add up to the total) }
+--   weight = age weight (0 = expired), share = points this report contributes (the shares add up to the total),
+--   skip = a positive report of a member of the guild: listed, not counted }
 function ns.GetVotes(key)
     local out = {}
     local th = TargetGuildHash(key)
-    for _, e in ipairs(Entries(key, time(), true)) do
+    for _, e in ipairs(Entries(key, time(), true, th, ns.IsGuildKey(key))) do
         out[#out + 1] = {
-            cat = e.c, t = e.vote.t or 0, note = e.vote.note, weight = e.w, share = e.share,
+            cat = e.c, t = e.vote.t or 0, note = e.vote.note, weight = e.w, share = e.share, skip = e.skip,
             mine = (e.reviewer == ns.me), same = SameGuild(th, e.vote),
         }
     end

@@ -49,10 +49,20 @@ ns.Tip = Tip
 
 local TICK = "|TInterface\\Buttons\\UI-CheckBox-Check:14|t"
 
+-- what a category is for, when its name is not enough (read at use time, so a language change is followed)
+local CATEGORY_HINTS = {
+    mechanics = function()
+        return L["For players who ignore or refuse the mechanics or the instructions of the fight on purpose. Not for those who are just not good at it."]
+    end,
+}
+
 -- what a category means for the score, for its tooltip
 local function CategoryTip(cat)
-    return string.format(L["Counts as %s karma for one event. Reports of the same kind on the same day are one event seen by several people: each witness adds a quarter, up to twice the weight. Events on different days add up. A report keeps its full weight for 3 months, then loses weight: half after 3 months, a quarter after 6, nothing after a year."],
+    local tip = string.format(L["Counts as %s karma for one event. Reports of the same kind on the same day are one event seen by several people: each witness adds a quarter, up to twice the weight. Events on different days add up. A report keeps its full weight for 3 months, then loses weight: half after 3 months, a quarter after 6, nothing after a year."],
         ns.FormatNumber(cat.weight, true))
+    local hint = CATEGORY_HINTS[cat.id]
+    if hint then tip = hint() .. "\n\n" .. tip end
+    return tip
 end
 ns.CategoryTip = CategoryTip
 
@@ -270,7 +280,7 @@ local function Build(sk, id)
     extHit:SetSize(176, 58)
     extHit:EnableMouse(true)
     Tip(extHit, function() return f.extLabel:GetText() or "" end, function()
-        return ns.IsGuildKey(state.key or "") and L["The same score without the reports written by members of that guild."]
+        return ns.IsGuildKey(state.key or "") and L["The same score without the reports written by members of that guild. Members cannot raise the karma of their own guild: their positive reports are listed but do not count."]
             or L["The same score without the reports written by members of the same guild as the player."]
     end)
 
@@ -668,7 +678,7 @@ local function Build(sk, id)
                 local title = e.cat.label
                 if e.mine then title = title .. "  " .. sk.hex("accent") .. "[" .. L["You"] .. "]|r" end
                 if e.same then
-                    title = title .. "  " .. sk.hex("muted") .. "[" .. (isGuild and L["Member"] or L["Same guild"]) .. "]|r"
+                    title = title .. "  " .. sk.hex("muted") .. "[" .. (e.skip and L["Member, not counted"] or isGuild and L["Member"] or L["Same guild"]) .. "]|r"
                 end
                 if e.weight == 0 then
                     title = title .. "  " .. sk.hex("muted") .. "[" .. L["Expired"] .. "]|r"
@@ -679,8 +689,8 @@ local function Build(sk, id)
                     sub = sub .. " - " .. ns.FilterNote(e.note)
                 end
                 row.sub:SetText(sub)
-                row.delta:SetText(e.weight == 0 and "0" or ns.FormatNumber(e.share, true))   -- its part of the episode: the rows add up to the score
-                sk:Paint(row.delta, e.weight == 0 and "muted" or (e.cat.weight > 0 and "green" or "red"))
+                row.delta:SetText((e.weight == 0 or e.skip) and "0" or ns.FormatNumber(e.share, true))   -- its part of the episode: the rows add up to the score
+                sk:Paint(row.delta, (e.weight == 0 or e.skip) and "muted" or (e.cat.weight > 0 and "green" or "red"))
                 row:Show()
             else
                 row:Hide()

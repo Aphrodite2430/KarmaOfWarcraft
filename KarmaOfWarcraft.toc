@@ -2,7 +2,7 @@
 ## Title: Karma of Warcraft
 ## Notes: Player and guild reputation (karma) for WoW: Forever. Closed beta.
 ## Notes-itIT: Reputazione (karma) di giocatori e gilde per WoW: Forever. Beta chiusa.
-## Version: 0.30.0
+## Version: 0.30.1
 ## Author: Aforean
 ## X-Curse-Project-ID: 1898809
 ## X-License: GPL-3.0

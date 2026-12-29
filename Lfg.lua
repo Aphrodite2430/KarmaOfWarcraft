@@ -153,10 +153,19 @@ local function OnSearchEntry(entry)
             sample.memberApi = table.concat(parts, ", ")
         end
         stats.results = stats.results + 1
-        entry.KarmaOfWarcraftSolo = (type(info and info.numMembers) == "number" and info.numMembers <= 1) or false
+        -- The game's rows are reused for other groups: whatever an earlier result left on this one is wiped first,
+        -- so an error or a hidden value can never leave the text of another group on screen.
+        entry.KarmaOfWarcraftSolo = nil
+        if entry.KarmaOfWarcraftText then entry.KarmaOfWarcraftText:SetText("") end
+        local members = info and info.numMembers
+        if type(members) ~= "number" or ns.issecret(members) then
+            stats.secret = stats.secret + 1        -- size hidden by the game: a row with no certain content stays empty
+            return
+        end
+        entry.KarmaOfWarcraftSolo = members <= 1
         sample.nSolo = (sample.nSolo or 0) + (entry.KarmaOfWarcraftSolo and 1 or 0)
         sample.nGroup = (sample.nGroup or 0) + (entry.KarmaOfWarcraftSolo and 0 or 1)
-        Decorate(entry, info and info.leaderName, "BOTTOMRIGHT", -8, 6, true)
+        Decorate(entry, info.leaderName, "BOTTOMRIGHT", -8, 6, true)
         if not sample.draw and entry.KarmaOfWarcraftText then          -- how the first drawn row looked
             local fs = entry.KarmaOfWarcraftText
             sample.draw = string.format("row %sx%s, text '%s', shown %s, alpha %s",
