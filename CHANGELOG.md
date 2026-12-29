@@ -9,6 +9,11 @@
   the rating window, the quick rating and the recent players tab (short name *Mechanics*), and in the translations.
   Users on an older version do not know this category and ignore reports that use it, until they update.
 
+### Fixed
+- **Group Finder: wrong or missing karma lines.** In some lists the game hides the size of a group; the comparison
+  failed with an error and the row kept the text of the group shown there before ("Karma Unknown" on a group, no line
+  on others). Now the row is cleared first, and when the size is hidden it stays empty instead of showing a wrong line.
+
 ### Changed
 - **A guild cannot raise its own karma.** The positive reports written by members of a guild about their own guild are
   still listed in its history (marked *Member, not counted*, with 0 points) but do not count: not in the karma, not as
