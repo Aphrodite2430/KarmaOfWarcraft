@@ -36,7 +36,8 @@ ns.MIN_KARMA = 0
 local MIN_REVIEWER_LEVEL = 15
 local LEVEL_RANGE = 10
 ns.REVIEW_COOLDOWN = 3600   -- seconds: one new rating per target per hour
-ns.NOTE_MAX_CHARS = 50       -- notes are shared, so they are short (keeps traffic low)
+ns.NOTE_MAX_CHARS = 190      -- the longest note: a report carries the first NOTE_SHORT characters, the rest follows in a second message
+ns.NOTE_SHORT = 50           -- characters of the note inside the report message (what older versions show)
 ns.DEFAULT_THRESHOLD = 960   -- warn at or below this value (one toxic/ninja/scam vote is enough)
 ns.THRESHOLD_MIN, ns.THRESHOLD_MAX = ns.MIN_KARMA, ns.BASE_KARMA
 
@@ -523,16 +524,16 @@ function ns.IsSameGuild(target, vote)
 end
 
 -- Notes are shared with other users: plain text only, no separators, no chat
--- escape sequences, at most NOTE_MAX_CHARS characters (UTF-8 aware) and,
+-- escape sequences, at most maxChars (default NOTE_MAX_CHARS) characters (UTF-8 aware) and,
 -- optionally, maxBytes bytes.
-function ns.CleanNote(s, maxBytes)
+function ns.CleanNote(s, maxBytes, maxChars)
     if type(s) ~= "string" then return "" end
     s = s:gsub("|", "")
     s = s:gsub("[%c;]", " ")
     s = s:gsub("^%s+", "")
     local out, n, bytes = {}, 0, 0
     for ch in s:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
-        if n >= ns.NOTE_MAX_CHARS or (maxBytes and bytes + #ch > maxBytes) then break end
+        if n >= (maxChars or ns.NOTE_MAX_CHARS) or (maxBytes and bytes + #ch > maxBytes) then break end
         out[#out + 1] = ch
         n, bytes = n + 1, bytes + #ch
     end

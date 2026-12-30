@@ -17,7 +17,7 @@ A player reputation addon for **World of Warcraft: Forever**. Leave a positive o
 - **Tooltip and group warning.** The tooltip shows a player's karma; you get an alert when someone at or below the warning threshold joins your group.
 - **Anti-spam.** One new report per player per hour. During that hour you can only edit or remove the report you just made.
 - **Reviewer level.** Only characters of level 15 or higher (when the first dungeons open) can leave reports, and only about players within 10 levels of their own, measured when they met (group or trade). A fresh alt can no longer rate max-level players. A player whose level is not known can't be rated.
-- **Sharing.** Reports, including a short note (50 characters), are exchanged with other users through a hidden channel. Only reports written by the sender are accepted. The first time you start the addon it asks for your consent: until you answer nothing is sent or received. You can change your mind with `/karma sync on|off` or in the options.
+- **Sharing.** Reports, including a note (up to 190 characters), are exchanged with other users through a hidden channel. Only reports written by the sender are accepted. The first time you start the addon it asks for your consent: until you answer nothing is sent or received. You can change your mind with `/karma sync on|off` or in the options.
 - **Note filter.** Offensive words in notes (English, Italian, French and German) are shown as asterisks, both on the sender's side and when displaying received notes. Lists are in `Censor.lua`.
 - **Guild karma.** Guilds have their own karma (start 1000, own categories, same rules as players). Open a guild from the guild line of a player, with `/karma guild [name]` or with the search bar.
 - **Two karma values.** Every player and guild shows a total karma and a second one without the reports written by members of the same guild (for a guild, its own members), so large guilds can't silently inflate a score.
@@ -140,7 +140,7 @@ The addon joins a hidden chat channel (`KoWSync`) a few seconds after login, as 
 
 **Guilds.** Guild reports use their own message kinds (`GR`, `GD`, `GQ`) and identify the guild as `Guild Name#ruleset`. Receivers only accept guilds of their own ruleset, and check that a report's category belongs to the right kind (a player category can't be used on a guild and vice versa). Whether a report comes from a member is decided by comparing the reviewer's guild hash with the hash of the guild's name and ruleset.
 
-**Notes.** A report can carry a note of up to 50 characters. Both the sender and the receiver strip control characters, separators and chat escape sequences and cut the text to the limit, so a note is plain text only. Notes written by other users can be hidden with `/karma notes off`.
+**Notes.** A report can carry a note of up to 190 characters: the report message carries the first 50, and when the note is longer a second message follows with the whole text (older versions ignore it and keep the first 50). Both the sender and the receiver strip control characters, separators and chat escape sequences and cut the text to the limit, so a note is plain text only. Notes written by other users can be hidden with `/karma notes off`.
 
 **Same guild.** Each report carries a short hash of the reviewer's guild name and of the guild they saw the player in (the names themselves are never sent). When a report's reviewer guild matches the player's guild, it is marked "Same guild". The receiver trusts its own knowledge of the player's guild over the reviewer's claim.
 
@@ -176,7 +176,7 @@ users of the addon through the hidden channel `KoWSync`. A message contains:
 - the name of the rated character, or the guild name for guild reports;
 - the category, the time of the report, your level at the time;
 - short hashes of your guild and of the rated player's guild, not the names;
-- your note (at most 50 characters, filtered);
+- your note (at most 190 characters, filtered);
 - a short per-target code: the first 8 characters of `SHA-256(your account secret | target)`. Receivers keep one report per
   code and target. The secret never leaves your computer and codes of different targets cannot be linked.
 
