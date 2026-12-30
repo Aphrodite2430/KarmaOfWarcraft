@@ -99,7 +99,7 @@ If the client reports the addon as out of date, enable "Load out of date AddOns"
 | `Theme.lua` | Themes and widget "skins" |
 | `Dialog.lua` | The karma window |
 | `Tooltip.lua` | Tooltip line and right-click menu entry |
-| `Debug.lua` | `/karma report` window and the debug report |
+| `Debug.lua` | the *Links and reports* page of the options and the debug report |
 | `Notice.lua` | Early development notice |
 | `Played.lua` | Tracks who you played with and shows the reminder |
 | `RecentView.lua` | Recent players view |
@@ -196,7 +196,7 @@ can disable any add-on functionality at its discretion.
 
 ## Reporting problems
 
-Use the **Links and reports** button in the options (or `/karma report`): it opens one window with the addresses (each has a **Copy** button: press it, then Ctrl+C) and the debug report. The window closes by itself after you copy the debug report, and says so. **[Discord](https://discord.gg/7tfKq2wEM8)** is the best place for reports, suggestions and translations; **GitHub issues** (a form asks for what is needed) is for bugs; the **CurseForge** page has the comments. Add the debug report to your message (Shift-click on the minimap button opens the same window). It contains no character names (the *Identity* line has only the shape of the names: length, space, hyphen) and no notes, so there is nothing to hide before you paste it. If you use an error-catching addon, add the errors that mention KarmaOfWarcraft.
+Open the options, category **Links and reports** (or `/karma report`): the page has the addresses (each has a **Copy** button: press it, then Ctrl+C), the debug report, and a button to reload the interface. **[Discord](https://discord.gg/7tfKq2wEM8)** is the best place for reports, suggestions and translations; **GitHub issues** (a form asks for what is needed) is for bugs; the **CurseForge** page has the comments. Add the debug report to your message (Shift-click on the minimap button opens the same page). It contains no character names (the *Identity* line has only the shape of the names: length, space, hyphen) and no notes, so there is nothing to hide before you paste it. If you use an error-catching addon, add the errors that mention KarmaOfWarcraft.
 
 ## Translating
 

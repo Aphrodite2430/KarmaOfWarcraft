@@ -41,7 +41,7 @@ A player and guild reputation addon for **World of Warcraft: Forever**. Leave a 
 - **Guidance.** A short welcome guide on first start (the `?` button shows it again), helpful empty states, tooltips on every control and on each category (with its weight and how reports age), a character counter on notes and a confirmation after each report.
 - **Themes.** Three everyday styles (`modern-gold` by default, `modern-dark` and `forever`, the native Warcraft look) and eight festive ones: Lunar Festival, Love is in the Air, Noblegarden, Midsummer, Harvest Festival, Hallow's End, Winter Veil and Darkmoon Faire. An option (off by default) switches to the festive theme while the in-game festival is on; your chosen theme is never overwritten.
 - **Languages.** English, Italian, French, German and Russian. The addon follows the game language, or pick one in the options.
-- **Links and reports.** `/karma report` opens a window with the Discord, GitHub and CurseForge addresses (a *Copy* button for each) and a debug report to paste in your message. The debug report has no character names and no notes.
+- **Links and reports.** `/karma report` opens the options on the *Links and reports* page, with the Discord, GitHub and CurseForge addresses (a *Copy* button for each), a debug report to paste in your message and a button to reload the interface. The debug report has no character names and no notes.
 
 ### Karma scale
 

@@ -72,7 +72,7 @@ function ns.BuildRecentView(f, sk)
     -- The widths of the top buttons follow their text (other languages, the numbers between brackets); if they do
     -- not fit, the padding shrinks
     local function TextWidth(b)
-        local fs = b.label or (b.GetFontString and b:GetFontString())
+        local fs = rawget(b, "label") or (b.GetFontString and b:GetFontString())
         local w = fs and fs.GetStringWidth and fs:GetStringWidth()
         return type(w) == "number" and w or 60
     end

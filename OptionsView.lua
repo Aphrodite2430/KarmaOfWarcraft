@@ -30,6 +30,7 @@ function ns.BuildOptionsView(f, sk)
         { id = "theme", label = L["Theme"] },
         { id = "access", label = L["Accessibility"] },
         { id = "experimental", label = L["Experimental"] },
+        { id = "report", label = L["Links and reports"] },
     }
 
     local p = sk:Panel(f)
@@ -190,13 +191,6 @@ function ns.BuildOptionsView(f, sk)
             end
         end
         g.y = g.y - 34
-
-        local report = sk:Button(g.frame, 270, 24, L["Links and reports"])
-        report:SetPoint("TOPLEFT", 250, g.y)
-        report:SetScript("OnClick", function() ns.ShowReport() end)
-        Tip(report, L["Links and reports"], L["Opens the window with the links to report a problem, and the debug report to copy."])
-        p.controls.report = report
-        g.y = g.y - 40
 
         local line = sk:Line(g.frame)
         line:SetPoint("TOPLEFT", 6, g.y + 12)
@@ -389,6 +383,16 @@ function ns.BuildOptionsView(f, sk)
         e.height = -e.y + 12
     end
 
+    ---------------------------------------------------------------- Links and reports
+    do
+        local r = NewPage("report")
+        local rp = ns.BuildReportPage(r.frame, sk, PAGE_W)
+        p.controls.report = p.menu.report
+        p.reportPage = rp
+        r.height = 760
+        r.rebuild = function() rp:Refresh(); r.height = rp.height + 8 end
+    end
+
     ---------------------------------------------------------------- category switching
     function p:ShowCategory(id)
         if not pages[id] then id = "general" end
@@ -399,6 +403,7 @@ function ns.BuildOptionsView(f, sk)
             local on = (cat.id == id)
             p.menu[cat.id]:SetText((on and (sk.hex("accent") .. "> |r") or "") .. cat.label)
         end
+        if pages[id].rebuild then pages[id].rebuild() end        -- the report is made when its page opens
         child.contentH = pages[id].height or 0
         child:SetHeight(math.max(child.contentH, ViewH()))
         SetScroll(0)

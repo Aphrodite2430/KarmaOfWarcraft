@@ -900,12 +900,13 @@ local function EnsureTarget()
     end
 end
 
-function ns.OpenOptions()
+function ns.OpenOptions(category)
     EnsureTarget()
     state.options, state.recent, state.quick = true, false, false
     dialog = GetWindow()
     dialog:Refresh()
     dialog:Show()
+    if category and dialog.opts and dialog.opts.ShowCategory then dialog.opts:ShowCategory(category) end
 end
 
 function ns.ToggleOptionsView()
