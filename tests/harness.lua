@@ -2234,4 +2234,40 @@ do  -- the consent is asked again when its text changes
     ns.ShowConsent = realShow
     st.consent, st.consentVersion, st.consentRenewed, st.sync = save.c, save.v, save.r, save.sync
 end
+
+do  -- the placeholder name "Unknown" is not a name
+    local G = ns.Guids
+    local oldN, oldFull, oldIsP = UnitFullName, UnitFullName, UnitIsPlayer
+    UnitIsPlayer = function() return true end
+    UnitFullName = function() return "Unknown", "" end
+    check("unknown: a unit without data has no key", ns.UnitKey("target") == nil)
+    UnitFullName = oldFull; UnitIsPlayer = oldIsP
+    check("unknown: the check is not case sensitive", ns.IsPlaceholderName("UNKNOWN") and ns.IsPlaceholderName("unknown") and not ns.IsPlaceholderName("Unknown Soldier"))
+    local oldGUID = UnitGUID
+    UnitGUID = function() return "Player-1234-0BEEF001" end
+    local before = select(2, G.Counts())
+    G.Seen("Unknown", "party3"); G.Seen("Onlyname", "party3")
+    check("unknown: not stored, and no rename", ns.db.guids["0BEEF001"] == nil)
+    G.Seen("Real-Name", "party3")
+    check("unknown: the first real name is just a first sight", select(2, G.Counts()) == before and ns.db.guids["0BEEF001"].k == "Real-Name")
+    UnitGUID = oldGUID
+    -- data made by 0.38.0 and 0.38.1: cleaned once
+    ns.db.guids["0DIRTY01"] = { k = "Unknown", s = "1", t = time(), names = { "Unknown" } }
+    ns.db.guids["0DIRTY02"] = { k = "Good-Name", s = "1", t = time(), names = { "Unknown", "Good-Name" } }
+    ns.db.renames["Good-Name"] = { from = "Unknown", t = time() }; ns.db.renamedTo["Unknown"] = "Good-Name"
+    ns.db.played["Unknown"] = { secs = 99, t = time() }; ns.db.profiles["Unknown"] = { level = 1 }
+    ns.db.guidFix = nil
+    ns.PruneOld()
+    check("clean: placeholder identifiers are gone", ns.db.guids["0DIRTY01"] == nil and ns.db.guids["0DIRTY02"].names[1] == "Good-Name" and #ns.db.guids["0DIRTY02"].names == 1)
+    check("clean: false renames are gone", next(ns.db.renames) == nil and next(ns.db.renamedTo) == nil and #ns.db.guidLog == 0)
+    check("clean: the fake player is gone", ns.db.played["Unknown"] == nil and ns.db.profiles["Unknown"] == nil)
+    check("clean: it is done once", ns.db.guidFix == 2)
+    check("played-with limit is 1500", ns.MAX_PLAYED == 1500)
+    local pl = ns.db.played; ns.db.played = {}
+    for i = 1, 1600 do ns.db.played["Pl" .. i .. "-X"] = { secs = 60, t = time() - i } end
+    ns.PruneOld()
+    local n = 0; for _ in pairs(ns.db.played) do n = n + 1 end
+    check("played-with: 1600 become 1500, the oldest go", n == 1500 and ns.db.played["Pl1-X"] and not ns.db.played["Pl1600-X"])
+    ns.db.played = pl
+end
 print(string.format("%d checks passed, %d failed", pass, fail))

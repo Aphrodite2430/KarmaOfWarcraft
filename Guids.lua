@@ -28,6 +28,8 @@ Guids.shapes = {}                  -- source -> "Player, server id 4 digits, id 
 
 local function Db()
     local d = ns.db
+    if not d.guids then d.guids = {}; d.guidFix = 2 end      -- a new table starts clean: nothing to repair
+    -- (the line below is the layout of the table)
     d.guids = d.guids or {}        -- id -> { k = current key, names = { every key seen }, s = server part, t = last seen }
     d.myUids = d.myUids or {}      -- the identifiers of the characters of this account that logged in with the addon
     d.guidKeys = d.guidKeys or {}  -- key -> id (the reverse, to see a name taken by somebody else)
@@ -103,6 +105,7 @@ end
 -- Called with a unit whose key we have just built (from CacheProfile).
 function Guids.Seen(key, unit)
     if not (ns.db and key and unit) then return end
+    if ns.IsPlaceholderName(key) or not key:find("-", 1, true) then return end   -- the name has not arrived yet: it is not the character's name
     local source = SourceOf(unit)
     local s = Stat(source)
     local ok, guid = pcall(UnitGUID, unit)
@@ -161,9 +164,31 @@ function Guids.Counts()
     return a, b
 end
 
+-- 0.38.0/0.38.1 stored the placeholder "Unknown" as the name of players whose data had not arrived, and then reported
+-- every one of them as renamed. Once: forget what was made of it.
+local function CleanPlaceholders(d)
+    if d.guidFix == 2 then return end
+    d.guidFix = 2
+    for id, e in pairs(d.guids) do
+        if ns.IsPlaceholderName(e.k) or not tostring(e.k):find("-", 1, true) then
+            d.guids[id] = nil
+            if d.myUids then d.myUids[id] = nil end
+        elseif e.names then
+            local keep = {}
+            for _, n in ipairs(e.names) do
+                if not ns.IsPlaceholderName(n) and n:find("-", 1, true) then keep[#keep + 1] = n end
+            end
+            e.names = (#keep > 0) and keep or { e.k }
+        end
+    end
+    d.renames, d.renamedTo, d.guidLog = {}, {}, {}      -- every one of them came from the placeholder
+    d.guidKeys = {}
+end
+
 function Guids.Prune()
     local d = ns.db
     if not d.guids then return end
+    CleanPlaceholders(d)
     local list = {}
     for id, e in pairs(d.guids) do list[#list + 1] = { id, e.t or 0 } end
     if #list > MAX_IDS then                       -- the safety limit, not an expiry
@@ -207,6 +232,7 @@ ns.MyVote = Guids.MyVote
 function Guids.Wipe()
     local d = ns.db
     d.guids, d.guidKeys, d.renames, d.renamedTo, d.guidLog, d.myUids = {}, {}, {}, {}, {}, {}
+    d.guidFix = 2
     d.debugAsk = nil
 end
 

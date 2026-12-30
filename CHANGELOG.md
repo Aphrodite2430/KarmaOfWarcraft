@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.38.2
+
+### Fixed
+- **False "renamed character" notices in raids.** When a player joins a group, the game gives the name "Unknown" for a
+  moment, until the data arrives. The addon took it for a name, and when the real one came it announced "X is the same
+  character as Unknown". Now a unit without a name has no key at all (this also stops the "Unknown" player from being
+  recorded as someone you played with, in the recent activities and in the profiles), and a name without a surname is
+  never used to follow a character. What 0.38.0 and 0.38.1 had stored with that name (identifiers, renames, the fake
+  played-with entry, the fake activity member) is cleaned once, at the first login.
+- The play time that those false renames had carried to real players is not taken back (it was a few minutes each).
+
+### Changed
+- **The players played with are remembered up to 1500** (was 500). A raid of 40 filled the old limit in a few nights and
+  the oldest players, still inside the 14 days in which they can be rated, were dropped.
+
 ## 0.38.1
 
 ### Changed
