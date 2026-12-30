@@ -1,17 +1,18 @@
 -- Karma of Warcraft - "Recent players" view (inside the karma window)
 -- Three tabs: Recent (grouped with, not rated yet), Just rated (rated within the last hour) and My group
 -- (the karma of the players in the current group).
+-- The list scrolls (mouse wheel and a bar, like the options); only the rows in view exist, and they are reused.
 -- A recent row: name (opens the rating page) | quick rating, one click per category | x (hide this player).
 local _, ns = ...
 local L = ns.L
 
-local PER_PAGE_RECENT = 9
-local PER_PAGE_RATED = 12
+local POOL_RECENT = 14        -- rows that exist: the ones in view (the list scrolls; the rows are reused)
+local POOL_RATED = 16
 local ROW_H = 40
 local ROW_H_RATED = 30
 local NAME_W = 200
 local CHIP_MIN, CHIP_PAD, CHIP_GAP, GROUP_GAP, MIN_FONT = 40, 10, 3, 6, 9
-local QROW_W, XBTN_W, XBTN_GAP, CHIP_FONT, CHIP_FONT_NARROW = 810, 26, 4, 12, 15
+local QROW_W, XBTN_W, XBTN_GAP, CHIP_FONT, CHIP_FONT_NARROW = 796, 26, 4, 12, 15
 local CONFIRM_SECONDS = 4
 
 local function ClassHex(class)
@@ -32,22 +33,22 @@ function ns.BuildRecentView(f, sk)
     p:SetPoint("TOPLEFT", 12, -66)
     p:SetPoint("BOTTOMRIGHT", -12, 12)
     p:Hide()
-    p.page = 1
+    p.toTop = true
     p.tab = "recent"
 
     ---------------------------------------------------------------- top: tabs, clear
     p.tabRecent = sk:Button(p, 120, 24, "")
     p.tabRecent:SetPoint("TOPLEFT", 16, -8)
-    p.tabRecent:SetScript("OnClick", function() p.tab = "recent"; p.page = 1; p:Refresh() end)
+    p.tabRecent:SetScript("OnClick", function() p.tab = "recent"; p.toTop = true; p:Refresh() end)
     ns.Tip(p.tabRecent, L["Recent"], L["Players you were in a group with and have not rated yet."])
     p.tabRated = sk:Button(p, 120, 24, "")
     p.tabRated:SetPoint("LEFT", p.tabRecent, "RIGHT", 6, 0)
-    p.tabRated:SetScript("OnClick", function() p.tab = "rated"; p.page = 1; p:Refresh() end)
+    p.tabRated:SetScript("OnClick", function() p.tab = "rated"; p.toTop = true; p:Refresh() end)
     ns.Tip(p.tabRated, L["Just rated"], L["Players you rated in the last hour. You can still edit or remove those ratings."])
 
     p.tabGroup = sk:Button(p, 120, 24, "")
     p.tabGroup:SetPoint("LEFT", p.tabRated, "RIGHT", 6, 0)
-    p.tabGroup:SetScript("OnClick", function() p.tab = "group"; p.page = 1; p:Refresh() end)
+    p.tabGroup:SetScript("OnClick", function() p.tab = "group"; p.toTop = true; p:Refresh() end)
     ns.Tip(p.tabGroup, L["My group"], L["The karma of the other players in your current group or raid, lowest first."])
 
     p.clear = sk:Button(p, 170, 24, L["Clear the list"])
@@ -93,7 +94,7 @@ function ns.BuildRecentView(f, sk)
     p.view:SetScript("OnClick", function()
         p.byRun = not p.byRun
         ns.db.settings.recentByRun = p.byRun
-        p.page = 1
+        p.toTop = true
         p:Refresh()
     end)
     ns.Tip(p.view, L["View"], L["Switch between the list divided by activity (dungeon, raid, group...) and the flat list of players."])
@@ -111,6 +112,68 @@ function ns.BuildRecentView(f, sk)
     p.hdrQuick = sk:Text(p, 10, "muted")
     p.hdrQuick:SetPoint("TOPLEFT", 16 + NAME_W + 6, -70)
     p.hdrQuick:SetText(L["QUICK RATING (one click)"])
+
+    ---------------------------------------------------------------- the scrolling area
+    local TOP_Y, BOTTOM_Y = 86, 44
+    local sf = CreateFrame("ScrollFrame", nil, p)
+    sf:SetPoint("TOPLEFT", 16, -TOP_Y)
+    sf:SetPoint("BOTTOMRIGHT", -24, BOTTOM_Y)
+    local child = CreateFrame("Frame", nil, sf)
+    child:SetSize(QROW_W, 1)
+    sf:SetScrollChild(child)
+    sf:EnableMouseWheel(true)
+    p.scroll, p.child = sf, child
+    child.contentH = 0
+
+    local bar = CreateFrame("Frame", nil, p)
+    bar:SetWidth(6)
+    bar:SetPoint("TOPRIGHT", -10, -TOP_Y)
+    bar:SetPoint("BOTTOMRIGHT", -10, BOTTOM_Y)
+    local track = bar:CreateTexture(nil, "BACKGROUND")
+    track:SetAllPoints()
+    track:SetColorTexture(sk.c.line[1], sk.c.line[2], sk.c.line[3], 0.5)
+    local thumb = CreateFrame("Button", nil, bar)
+    thumb:SetWidth(6)
+    local thumbTex = thumb:CreateTexture(nil, "OVERLAY")
+    thumbTex:SetAllPoints()
+    thumbTex:SetColorTexture(sk.c.accent[1], sk.c.accent[2], sk.c.accent[3], 0.9)
+
+    local function Num(v, fallback) v = tonumber(v); return (v and v > 0) and v or fallback end
+    local function ViewH() return Num(sf:GetHeight(), 372) end
+    local function MaxScroll() return math.max(0, (child.contentH or 0) - ViewH()) end
+    local function Offset() return math.max(0, math.min(MaxScroll(), tonumber(sf:GetVerticalScroll()) or 0)) end
+    local function UpdateBar()
+        local max = MaxScroll()
+        if max <= 0 then bar:Hide(); return end
+        bar:Show()
+        local trackH = Num(bar:GetHeight(), ViewH())
+        local thumbH = math.max(24, trackH * ViewH() / (child.contentH or 1))
+        thumb:SetHeight(thumbH)
+        thumb:ClearAllPoints()
+        thumb:SetPoint("TOP", bar, "TOP", 0, -(Offset() / max) * (trackH - thumbH))
+    end
+    local function SetScroll(v)
+        sf:SetVerticalScroll(math.max(0, math.min(MaxScroll(), v)))
+        p:Draw()
+    end
+    p.SetScroll = SetScroll
+    sf:SetScript("OnMouseWheel", function(_, delta) SetScroll(Offset() - delta * ROW_H) end)
+    thumb:SetScript("OnMouseDown", function(self)
+        self.dragging = true
+        self.startY = select(2, GetCursorPosition())
+        self.startScroll = Offset()
+    end)
+    thumb:SetScript("OnMouseUp", function(self) self.dragging = false end)
+    thumb:SetScript("OnUpdate", function(self)
+        if not self.dragging then return end
+        local cy = select(2, GetCursorPosition())
+        if type(cy) ~= "number" or type(self.startY) ~= "number" then return end
+        local trackH = Num(bar:GetHeight(), ViewH())
+        local range = trackH - (tonumber(self:GetHeight()) or 24)
+        if range <= 0 then return end
+        local dy = (self.startY - cy) / Num(sf:GetEffectiveScale(), 1)
+        SetScroll(self.startScroll + dy * MaxScroll() / range)
+    end)
 
     ---------------------------------------------------------------- rows of the "Recent" tab
     local cats = {}
@@ -179,10 +242,9 @@ function ns.BuildRecentView(f, sk)
     end
 
     p.qrows = {}
-    for i = 1, PER_PAGE_RECENT do
-        local row = CreateFrame("Frame", nil, p)
+    for i = 1, POOL_RECENT do
+        local row = CreateFrame("Frame", nil, child)
         row:SetSize(QROW_W, ROW_H - 2)
-        row:SetPoint("TOPLEFT", 16, -86 - (i - 1) * ROW_H)
         row:Hide()
 
         local line = sk:Line(row)
@@ -303,9 +365,8 @@ function ns.BuildRecentView(f, sk)
 
     ---------------------------------------------------------------- rows of the "Just rated" tab
     p.rows = {}
-    for i = 1, PER_PAGE_RATED do
-        local b = sk:Button(p, 804, ROW_H_RATED - 4, "", { align = "LEFT" })
-        b:SetPoint("TOPLEFT", 16, -70 - (i - 1) * ROW_H_RATED)
+    for i = 1, POOL_RATED do
+        local b = sk:Button(child, QROW_W, ROW_H_RATED - 4, "", { align = "LEFT" })
         b.right = sk:Text(b, 13, "text")                  -- used by the group tab: the karma, on the right
         b.right:SetPoint("RIGHT", -10, 0)
         b.right:SetJustifyH("RIGHT")
@@ -318,15 +379,7 @@ function ns.BuildRecentView(f, sk)
     p.empty:SetWidth(780)
     p.empty:SetWordWrap(true)
 
-    ---------------------------------------------------------------- bottom: pager, message
-    p.prev = sk:Button(p, 90, 24, L["Previous"])
-    p.prev:SetPoint("BOTTOMLEFT", 16, 12)
-    p.next = sk:Button(p, 90, 24, L["Next"])
-    p.next:SetPoint("LEFT", p.prev, "RIGHT", 8, 0)
-    p.pageText = sk:Text(p, 12, "muted")
-    p.pageText:SetPoint("LEFT", p.next, "RIGHT", 12, 0)
-    p.prev:SetScript("OnClick", function() p.page = p.page - 1; p:Refresh() end)
-    p.next:SetScript("OnClick", function() p.page = p.page + 1; p:Refresh() end)
+    ---------------------------------------------------------------- bottom: summary, message
     p.summary = sk:Text(p, 13, "text")
     p.summary:SetPoint("BOTTOMRIGHT", -16, 16)
     p.summary:SetWidth(560)
@@ -386,6 +439,159 @@ function ns.BuildRecentView(f, sk)
         return out, true
     end
 
+    ---------------------------------------------------------------- filling the rows in view
+    local function FillQuick(row, item, e)
+        row.item = item or false
+        if item and item.kind ~= "player" then
+            row.e = false
+            row:Disarm()
+            row.name:Hide(); row.far:Hide(); row.remove:Hide()
+            for _, ch in ipairs(row.chips) do ch:Hide() end
+            local sec, hd = item.sec, row.hd
+            hd:Show()
+            hd.more:SetShown(item.kind == "more")
+            if item.kind == "more" then
+                hd.toggle:Hide(); hd.close:Hide(); hd.meta:SetText("")
+                hd.title:SetText(sk.hex("muted") .. string.format(L["%d more players. Click to show them."], item.n) .. "|r")
+            else
+                hd.toggle:Show()
+                hd.toggle:SetText(p.collapsed[sec.id] and "+" or "-")
+                local title, meta
+                if sec.kind == "run" then
+                    local r = sec.run
+                    title = (p.KIND[r.kind] or L["Activity"]) .. ": " .. tostring(r.name or "?")
+                    if r.diff and r.diff ~= "" and r.kind ~= "world" then title = title .. " (" .. r.diff .. ")" end
+                    meta = ns.Runs.When(r.t0 or 0, r.t1) .. "  -  " .. string.format(L["Players: %d"], #sec.players)
+                elseif sec.kind == "trades" then
+                    title = L["Trades"]
+                    meta = string.format(L["Players: %d"], #sec.players)
+                else
+                    title = L["Other players"]
+                    meta = L["Not in a recorded activity: met earlier, or in a short group outside instances."]
+                end
+                if item.cont then title = title .. "  " .. sk.hex("muted") .. "(" .. L["continued"] .. ")|r" end
+                hd.title:SetText(title)
+                hd.meta:SetText(meta)
+                hd.close:Show()
+            end
+            row:SetAlpha(1)
+            row:Show()
+        elseif item or e then
+            if row.hd then row.hd:Hide() end
+            row.name:Show(); row.remove:Show()
+            if item then                                         -- a player of a section: seconds of THIS activity
+                local pe, v = item.p.e, {}
+                for k, val in pairs(pe) do v[k] = val end
+                v.sec = item.sec
+                if item.sec.kind == "run" then v.secs, v.trade = item.p.secs, nil
+                elseif item.sec.kind == "trades" then v.tradeEvent = item.p.trade end
+                e = v
+            end
+            row.e = e
+            row:Disarm()
+            local prof = ns.db.profiles[e.key]
+            row.name.l1:SetText(ClassHex(prof and prof.class) .. ns.ShortName(e.key) .. "|r")
+            local together
+            if e.tradeEvent then
+                local ev = e.tradeEvent
+                together = (ev.zone and string.format(L["Trade in %s"], ev.zone) or L["trade completed"])
+                    .. ((ev.n or 1) > 1 and (" (x" .. ev.n .. ")") or "") .. "  -  " .. ns.Runs.When(ev.t or 0)
+            else
+                together = (e.secs < ns.MinSharedSecs() and e.trade) and L["trade completed"]
+                    or (e.secs < 60 and L["less than a minute together"])
+                    or string.format(L["%d min together"], math.floor(e.secs / 60))
+            end
+            local guild = e.guild and ("<" .. e.guild .. ">  ") or ""
+            local again = e.ratedAgo and ("  -  " .. string.format(L["rated %s ago"], ns.FormatDays(e.ratedAgo))) or ""
+            row.name.l2:SetText(guild .. together .. again)
+            -- already rated (one rating per player, the same in every activity): no buttons, only what was given
+            local done = e.rated and not e.ratedAgo
+            local why = e.levelProblem
+            for _, ch in ipairs(row.chips) do ch:SetShown(not why and not done) end
+            if done then
+                local mine = ns.MyVote(ns.db.votes[e.key])
+                local cat = mine and ns.CAT_BY_ID[mine.cat]
+                row.far:SetText(string.format(L["Rated: %s"], cat and cat.label or "?") .. (mine and ("  -  " .. ns.TimeAgo(mine.t)) or ""))
+                row.far:Show()
+            elseif why then
+                row.far:SetText(why == "unknown" and L["Level unknown: can't be rated."]
+                    or string.format(L["More than %d levels away: can't be rated."], ns.LevelRange()))
+                row.far:Show()
+            else
+                row.far:Hide()
+            end
+            row:SetAlpha(done and 0.75 or 1)
+            row:Show()
+        else
+            row.e = false
+            row:Hide()
+        end
+    end
+
+    local function FillLine(row, e, showGroup)
+        if e and showGroup then
+            local prof = ns.db.profiles[e.key]
+            local text = ClassHex(e.class or (prof and prof.class)) .. ns.ShortName(e.key) .. "|r"
+            if e.guild then text = text .. "  " .. sk.hex("muted") .. "<" .. e.guild .. ">|r" end
+            row:SetText(text)
+            if e.count > 0 then
+                row.right:SetText(ns.ColorScore(e.score, 13, e.count) .. "  " .. sk.hex("muted") .. ns.Votes(e.count) .. "|r")
+            else
+                row.right:SetText(sk.hex("muted") .. "-   " .. L["No reports yet"] .. "|r")
+            end
+            row:SetScript("OnClick", function() ns.OpenDialog(e.key) end)
+            if not row.tipped then
+                row.tipped = true
+                ns.Tip(row, L["Open this player's page"], L["Shows the karma, the reports and the rating options of this player."])
+            end
+            row:Show()
+        elseif e then
+            local prof = ns.db.profiles[e.key]
+            local text = ClassHex(prof and prof.class) .. ns.ShortName(e.key) .. "|r"
+                .. "   " .. sk.hex("muted") .. ns.TimeAgo(e.at) .. " - "
+                .. string.format(L["%s left to edit"], ns.FormatDuration(e.left))
+            if e.guild then text = text .. " - <" .. e.guild .. ">" end
+            text = text .. "|r"
+            row:SetText(text)
+            row.right:SetText("")
+            row:SetScript("OnClick", function() ns.OpenDialog(e.key) end)
+            if not row.tipped then
+                row.tipped = true
+                ns.Tip(row, L["Rate this player"], L["Open this player's karma window to rate them."])
+            end
+            row:Show()
+
+        end
+    end
+
+    -- Binds the rows that exist to the items in view (the position depends on the scroll)
+    function p:Draw()
+        local items, h = self.items or {}, self.rowH or ROW_H
+        child.contentH = #items * h
+        child:SetHeight(math.max(1, child.contentH))
+        local off = Offset()
+        if tonumber(sf:GetVerticalScroll()) and sf:GetVerticalScroll() ~= off then sf:SetVerticalScroll(off) end
+        local first = math.floor(off / h) + 1
+        local recent = self.tab == "recent"
+        local pool, other = recent and self.qrows or self.rows, recent and self.rows or self.qrows
+        for _, r in ipairs(other) do r:Hide() end
+        for i, row in ipairs(pool) do
+            local it = items[first + i - 1]
+            row:ClearAllPoints()
+            row:SetPoint("TOPLEFT", child, "TOPLEFT", 0, -(first + i - 2) * h)
+            if recent then
+                if it and it.kind == "flat" then FillQuick(row, nil, it.e)
+                elseif it then FillQuick(row, it, nil)
+                else FillQuick(row, nil, nil) end
+            elseif it then
+                FillLine(row, it, self.tab == "group")
+            else
+                row:Hide()
+            end
+        end
+        UpdateBar()
+    end
+
     ---------------------------------------------------------------- refresh
     function p:Refresh()
         local recent = ns.Played.List({ unrated = true })
@@ -394,7 +600,6 @@ function ns.BuildRecentView(f, sk)
         local tab = self.tab
         local showRated, showGroup = tab == "rated", tab == "group"
         local list = showGroup and members or (showRated and rated or recent)
-        local perPage = (showRated or showGroup) and PER_PAGE_RATED or PER_PAGE_RECENT
         local function Tab(btn, label, n, active)
             btn:SetText((active and sk.hex("accent") or "") .. label .. " (" .. n .. ")" .. (active and "|r" or ""))
         end
@@ -418,11 +623,9 @@ function ns.BuildRecentView(f, sk)
             local byKey = {}
             for _, e in ipairs(ns.Played.List({})) do byKey[e.key] = e end
             local sections = ns.Runs.Sections(byKey)
-            runPages = ns.Runs.Pages(sections, self, PER_PAGE_RECENT)
+            runPages = ns.Runs.Pages(sections, self, 1e9)      -- one long page: the list scrolls
             nothing = #sections == 0
         end
-        local pages = runPages and #runPages or math.max(1, math.ceil(#list / perPage))
-        self.page = math.max(1, math.min(self.page, pages))
 
         -- group summary: average of the known karmas
         if showGroup and #members > 0 then
@@ -438,138 +641,21 @@ function ns.BuildRecentView(f, sk)
             self.summary:SetText("")
         end
 
-        -- "Recent": quick rows (by activity: headings and players; flat: players)
-        local KIND = { party = L["Dungeon"], raid = L["Raid"], pvp = L["Battleground"], arena = L["Arena"], world = L["Group, open world"] }
-        for i = 1, PER_PAGE_RECENT do
-            local row, e, item = self.qrows[i], nil, nil
-            if tab == "recent" then
-                if runPages then item = runPages[self.page] and runPages[self.page][i] or nil
-                else e = list[(self.page - 1) * perPage + i] end
-            end
-            row.item = item or false
-            if item and item.kind ~= "player" then
-                row.e = false
-                row:Disarm()
-                row.name:Hide(); row.far:Hide(); row.remove:Hide()
-                for _, ch in ipairs(row.chips) do ch:Hide() end
-                local sec, hd = item.sec, row.hd
-                hd:Show()
-                hd.more:SetShown(item.kind == "more")
-                if item.kind == "more" then
-                    hd.toggle:Hide(); hd.close:Hide(); hd.meta:SetText("")
-                    hd.title:SetText(sk.hex("muted") .. string.format(L["%d more players. Click to show them."], item.n) .. "|r")
-                else
-                    hd.toggle:Show()
-                    hd.toggle:SetText(self.collapsed[sec.id] and "+" or "-")
-                    local title, meta
-                    if sec.kind == "run" then
-                        local r = sec.run
-                        title = (KIND[r.kind] or L["Activity"]) .. ": " .. tostring(r.name or "?")
-                        if r.diff and r.diff ~= "" and r.kind ~= "world" then title = title .. " (" .. r.diff .. ")" end
-                        meta = ns.Runs.When(r.t0 or 0, r.t1) .. "  -  " .. string.format(L["Players: %d"], #sec.players)
-                    elseif sec.kind == "trades" then
-                        title = L["Trades"]
-                        meta = string.format(L["Players: %d"], #sec.players)
-                    else
-                        title = L["Other players"]
-                        meta = L["Not in a recorded activity: met earlier, or in a short group outside instances."]
-                    end
-                    if item.cont then title = title .. "  " .. sk.hex("muted") .. "(" .. L["continued"] .. ")|r" end
-                    hd.title:SetText(title)
-                    hd.meta:SetText(meta)
-                    hd.close:Show()
-                end
-                row:SetAlpha(1)
-                row:Show()
-            elseif item or e then
-                if row.hd then row.hd:Hide() end
-                row.name:Show(); row.remove:Show()
-                if item then                                         -- a player of a section: seconds of THIS activity
-                    local pe, v = item.p.e, {}
-                    for k, val in pairs(pe) do v[k] = val end
-                    v.sec = item.sec
-                    if item.sec.kind == "run" then v.secs, v.trade = item.p.secs, nil
-                    elseif item.sec.kind == "trades" then v.tradeEvent = item.p.trade end
-                    e = v
-                end
-                row.e = e
-                row:Disarm()
-                local prof = ns.db.profiles[e.key]
-                row.name.l1:SetText(ClassHex(prof and prof.class) .. ns.ShortName(e.key) .. "|r")
-                local together
-                if e.tradeEvent then
-                    local ev = e.tradeEvent
-                    together = (ev.zone and string.format(L["Trade in %s"], ev.zone) or L["trade completed"])
-                        .. ((ev.n or 1) > 1 and (" (x" .. ev.n .. ")") or "") .. "  -  " .. ns.Runs.When(ev.t or 0)
-                else
-                    together = (e.secs < ns.MinSharedSecs() and e.trade) and L["trade completed"]
-                        or (e.secs < 60 and L["less than a minute together"])
-                        or string.format(L["%d min together"], math.floor(e.secs / 60))
-                end
-                local guild = e.guild and ("<" .. e.guild .. ">  ") or ""
-                local again = e.ratedAgo and ("  -  " .. string.format(L["rated %s ago"], ns.FormatDays(e.ratedAgo))) or ""
-                row.name.l2:SetText(guild .. together .. again)
-                -- already rated (one rating per player, the same in every activity): no buttons, only what was given
-                local done = e.rated and not e.ratedAgo
-                local why = e.levelProblem
-                for _, ch in ipairs(row.chips) do ch:SetShown(not why and not done) end
-                if done then
-                    local mine = ns.MyVote(ns.db.votes[e.key])
-                    local cat = mine and ns.CAT_BY_ID[mine.cat]
-                    row.far:SetText(string.format(L["Rated: %s"], cat and cat.label or "?") .. (mine and ("  -  " .. ns.TimeAgo(mine.t)) or ""))
-                    row.far:Show()
-                elseif why then
-                    row.far:SetText(why == "unknown" and L["Level unknown: can't be rated."]
-                        or string.format(L["More than %d levels away: can't be rated."], ns.LevelRange()))
-                    row.far:Show()
-                else
-                    row.far:Hide()
-                end
-                row:SetAlpha(done and 0.75 or 1)
-                row:Show()
+        -- what the list holds: by activity (headings and players), flat (players), or one line each
+        self.KIND = { party = L["Dungeon"], raid = L["Raid"], pvp = L["Battleground"], arena = L["Arena"], world = L["Group, open world"] }
+        local items = {}
+        if tab == "recent" then
+            if runPages then
+                for _, pg in ipairs(runPages) do for _, it in ipairs(pg) do items[#items + 1] = it end end
             else
-                row.e = false
-                row:Hide()
+                for _, e in ipairs(list) do items[#items + 1] = { kind = "flat", e = e } end
             end
+        else
+            items = list
         end
-        -- "Just rated" and "My group": one line each
-        for i = 1, PER_PAGE_RATED do
-            local row, e = self.rows[i], (showRated or showGroup) and list[(self.page - 1) * perPage + i] or nil
-            if e and showGroup then
-                local prof = ns.db.profiles[e.key]
-                local text = ClassHex(e.class or (prof and prof.class)) .. ns.ShortName(e.key) .. "|r"
-                if e.guild then text = text .. "  " .. sk.hex("muted") .. "<" .. e.guild .. ">|r" end
-                row:SetText(text)
-                if e.count > 0 then
-                    row.right:SetText(ns.ColorScore(e.score, 13, e.count) .. "  " .. sk.hex("muted") .. ns.Votes(e.count) .. "|r")
-                else
-                    row.right:SetText(sk.hex("muted") .. "-   " .. L["No reports yet"] .. "|r")
-                end
-                row:SetScript("OnClick", function() ns.OpenDialog(e.key) end)
-                if not row.tipped then
-                    row.tipped = true
-                    ns.Tip(row, L["Open this player's page"], L["Shows the karma, the reports and the rating options of this player."])
-                end
-                row:Show()
-            elseif e then
-                local prof = ns.db.profiles[e.key]
-                local text = ClassHex(prof and prof.class) .. ns.ShortName(e.key) .. "|r"
-                    .. "   " .. sk.hex("muted") .. ns.TimeAgo(e.at) .. " - "
-                    .. string.format(L["%s left to edit"], ns.FormatDuration(e.left))
-                if e.guild then text = text .. " - <" .. e.guild .. ">" end
-                text = text .. "|r"
-                row:SetText(text)
-                row.right:SetText("")
-                row:SetScript("OnClick", function() ns.OpenDialog(e.key) end)
-                if not row.tipped then
-                    row.tipped = true
-                    ns.Tip(row, L["Rate this player"], L["Open this player's karma window to rate them."])
-                end
-                row:Show()
-            else
-                row:Hide()
-            end
-        end
+        self.items, self.rowH = items, (tab == "recent") and ROW_H or ROW_H_RATED
+        if self.toTop == true then sf:SetVerticalScroll(0); self.toTop = false end
+        self:Draw()
         self.hdrName:SetShown(tab == "recent")
         self.hdrQuick:SetShown(tab == "recent")
         self.clear:SetShown(tab == "recent")
@@ -579,9 +665,6 @@ function ns.BuildRecentView(f, sk)
         self:Layout()
         local isEmpty = (runPages and nothing) or (not runPages and #list == 0)
         if isEmpty then self.empty:Show() else self.empty:Hide() end
-        self.prev:SetEnabled(self.page > 1)
-        self.next:SetEnabled(self.page < pages)
-        self.pageText:SetText(pages > 1 and string.format(L["Page %d of %d"], self.page, pages) or "")
     end
     p.GroupList = GroupList
     ns.recentViewPanel = p

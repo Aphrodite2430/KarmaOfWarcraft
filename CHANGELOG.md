@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.39.0
+
+### Changed
+- **The recent players list scrolls instead of being divided in pages.** Mouse wheel and a bar on the right, like the
+  options; no more *Previous* / *Next*. It works for the three tabs (Recent, Just rated, My group) and for the two views
+  (by activity and by player). The list keeps its place when it is refreshed (for example after a rating) and goes back
+  to the top when you change tab or view. Only the rows in view exist and they are reused, so a long list costs the
+  same as a short one. The rows are a little narrower (796 instead of 810 pixels) to leave room for the bar.
+- The search results are still divided in pages.
+
 ## 0.38.2
 
 ### Fixed
