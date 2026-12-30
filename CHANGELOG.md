@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.39.1
+
+### Changed
+- **The search results scroll** too (mouse wheel and bar), like the recent players: no more pages. A new search starts
+  at the top.
+
+### Cleaned up
+- **One scrolling area for everything.** The options, the recent players and the search use the same code now
+  (`Scroll.lua`): wheel, bar that can be dragged, position kept inside the content. The copy that was in the options is
+  gone.
+- The rows of the list by activity are one list (`Runs.Items`): the pages and the repeated heading *(continued)* are
+  gone, with the strings *Previous*, *Next*, *Page %d of %d* and *continued* in the four translations (424
+  strings per language remain).
+- The tests cover the scrolling of the three lists.
+
 ## 0.39.0
 
 ### Changed

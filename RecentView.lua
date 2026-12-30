@@ -114,66 +114,13 @@ function ns.BuildRecentView(f, sk)
     p.hdrQuick:SetText(L["QUICK RATING (one click)"])
 
     ---------------------------------------------------------------- the scrolling area
-    local TOP_Y, BOTTOM_Y = 86, 44
-    local sf = CreateFrame("ScrollFrame", nil, p)
-    sf:SetPoint("TOPLEFT", 16, -TOP_Y)
-    sf:SetPoint("BOTTOMRIGHT", -24, BOTTOM_Y)
-    local child = CreateFrame("Frame", nil, sf)
-    child:SetSize(QROW_W, 1)
-    sf:SetScrollChild(child)
-    sf:EnableMouseWheel(true)
-    p.scroll, p.child = sf, child
-    child.contentH = 0
-
-    local bar = CreateFrame("Frame", nil, p)
-    bar:SetWidth(6)
-    bar:SetPoint("TOPRIGHT", -10, -TOP_Y)
-    bar:SetPoint("BOTTOMRIGHT", -10, BOTTOM_Y)
-    local track = bar:CreateTexture(nil, "BACKGROUND")
-    track:SetAllPoints()
-    track:SetColorTexture(sk.c.line[1], sk.c.line[2], sk.c.line[3], 0.5)
-    local thumb = CreateFrame("Button", nil, bar)
-    thumb:SetWidth(6)
-    local thumbTex = thumb:CreateTexture(nil, "OVERLAY")
-    thumbTex:SetAllPoints()
-    thumbTex:SetColorTexture(sk.c.accent[1], sk.c.accent[2], sk.c.accent[3], 0.9)
-
-    local function Num(v, fallback) v = tonumber(v); return (v and v > 0) and v or fallback end
-    local function ViewH() return Num(sf:GetHeight(), 372) end
-    local function MaxScroll() return math.max(0, (child.contentH or 0) - ViewH()) end
-    local function Offset() return math.max(0, math.min(MaxScroll(), tonumber(sf:GetVerticalScroll()) or 0)) end
-    local function UpdateBar()
-        local max = MaxScroll()
-        if max <= 0 then bar:Hide(); return end
-        bar:Show()
-        local trackH = Num(bar:GetHeight(), ViewH())
-        local thumbH = math.max(24, trackH * ViewH() / (child.contentH or 1))
-        thumb:SetHeight(thumbH)
-        thumb:ClearAllPoints()
-        thumb:SetPoint("TOP", bar, "TOP", 0, -(Offset() / max) * (trackH - thumbH))
-    end
-    local function SetScroll(v)
-        sf:SetVerticalScroll(math.max(0, math.min(MaxScroll(), v)))
-        p:Draw()
-    end
-    p.SetScroll = SetScroll
-    sf:SetScript("OnMouseWheel", function(_, delta) SetScroll(Offset() - delta * ROW_H) end)
-    thumb:SetScript("OnMouseDown", function(self)
-        self.dragging = true
-        self.startY = select(2, GetCursorPosition())
-        self.startScroll = Offset()
-    end)
-    thumb:SetScript("OnMouseUp", function(self) self.dragging = false end)
-    thumb:SetScript("OnUpdate", function(self)
-        if not self.dragging then return end
-        local cy = select(2, GetCursorPosition())
-        if type(cy) ~= "number" or type(self.startY) ~= "number" then return end
-        local trackH = Num(bar:GetHeight(), ViewH())
-        local range = trackH - (tonumber(self:GetHeight()) or 24)
-        if range <= 0 then return end
-        local dy = (self.startY - cy) / Num(sf:GetEffectiveScale(), 1)
-        SetScroll(self.startScroll + dy * MaxScroll() / range)
-    end)
+    local scroll = ns.NewScroll(p, sk, { left = 16, top = 86, right = 24, bottom = 44, width = QROW_W, step = ROW_H,
+        fallbackH = 372, onScroll = function() p:Draw() end })
+    local sf, child = scroll.frame, scroll.child
+    p.scroll = sf
+    p.items = {}
+    p.child = child
+    function p.SetScroll(v) scroll:Set(v) end
 
     ---------------------------------------------------------------- rows of the "Recent" tab
     local cats = {}
@@ -469,7 +416,6 @@ function ns.BuildRecentView(f, sk)
                     title = L["Other players"]
                     meta = L["Not in a recorded activity: met earlier, or in a short group outside instances."]
                 end
-                if item.cont then title = title .. "  " .. sk.hex("muted") .. "(" .. L["continued"] .. ")|r" end
                 hd.title:SetText(title)
                 hd.meta:SetText(meta)
                 hd.close:Show()
@@ -567,10 +513,8 @@ function ns.BuildRecentView(f, sk)
     -- Binds the rows that exist to the items in view (the position depends on the scroll)
     function p:Draw()
         local items, h = self.items or {}, self.rowH or ROW_H
-        child.contentH = #items * h
-        child:SetHeight(math.max(1, child.contentH))
-        local off = Offset()
-        if tonumber(sf:GetVerticalScroll()) and sf:GetVerticalScroll() ~= off then sf:SetVerticalScroll(off) end
+        scroll:SetContentH(#items * h)
+        local off = scroll:Offset()
         local first = math.floor(off / h) + 1
         local recent = self.tab == "recent"
         local pool, other = recent and self.qrows or self.rows, recent and self.rows or self.qrows
@@ -589,7 +533,6 @@ function ns.BuildRecentView(f, sk)
                 row:Hide()
             end
         end
-        UpdateBar()
     end
 
     ---------------------------------------------------------------- refresh
@@ -618,12 +561,12 @@ function ns.BuildRecentView(f, sk)
             self.empty:SetText(L["Nobody yet. Play in a group and they will show up here."])
         end
         if self.byRun == nil then self.byRun = ns.db.settings.recentByRun ~= false end
-        local runPages, nothing
+        local runItems, nothing
         if tab == "recent" and self.byRun and ns.Runs then
             local byKey = {}
             for _, e in ipairs(ns.Played.List({})) do byKey[e.key] = e end
             local sections = ns.Runs.Sections(byKey)
-            runPages = ns.Runs.Pages(sections, self, 1e9)      -- one long page: the list scrolls
+            runItems = ns.Runs.Items(sections, self)
             nothing = #sections == 0
         end
 
@@ -645,8 +588,8 @@ function ns.BuildRecentView(f, sk)
         self.KIND = { party = L["Dungeon"], raid = L["Raid"], pvp = L["Battleground"], arena = L["Arena"], world = L["Group, open world"] }
         local items = {}
         if tab == "recent" then
-            if runPages then
-                for _, pg in ipairs(runPages) do for _, it in ipairs(pg) do items[#items + 1] = it end end
+            if runItems then
+                items = runItems
             else
                 for _, e in ipairs(list) do items[#items + 1] = { kind = "flat", e = e } end
             end
@@ -663,7 +606,7 @@ function ns.BuildRecentView(f, sk)
         self.view:SetShown(tab == "recent")
         self.view:SetText(self.byRun and L["By run"] or L["By player"])
         self:Layout()
-        local isEmpty = (runPages and nothing) or (not runPages and #list == 0)
+        local isEmpty = (runItems and nothing) or (not runItems and #list == 0)
         if isEmpty then self.empty:Show() else self.empty:Hide() end
     end
     p.GroupList = GroupList

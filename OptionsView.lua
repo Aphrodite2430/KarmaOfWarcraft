@@ -58,65 +58,8 @@ function ns.BuildOptionsView(f, sk)
     divider:SetPoint("BOTTOMLEFT", MENU_W + 22, 10)
 
     ---------------------------------------------------------------- scrolling area
-    local sf = CreateFrame("ScrollFrame", nil, p)
-    sf:SetPoint("TOPLEFT", MENU_W + 34, -8)
-    sf:SetPoint("BOTTOMRIGHT", -24, 8)
-    local child = CreateFrame("Frame", nil, sf)
-    child:SetSize(PAGE_W, 460)
-    sf:SetScrollChild(child)
-    sf:EnableMouseWheel(true)
-    child.contentH = 0
-
-    local bar = CreateFrame("Frame", nil, p)
-    bar:SetWidth(6)
-    bar:SetPoint("TOPRIGHT", -10, -8)
-    bar:SetPoint("BOTTOMRIGHT", -10, 8)
-    local track = bar:CreateTexture(nil, "BACKGROUND")
-    track:SetAllPoints()
-    track:SetColorTexture(sk.c.line[1], sk.c.line[2], sk.c.line[3], 0.5)
-    local thumb = CreateFrame("Button", nil, bar)
-    thumb:SetWidth(6)
-    local thumbTex = thumb:CreateTexture(nil, "OVERLAY")
-    thumbTex:SetAllPoints()
-    thumbTex:SetColorTexture(sk.c.accent[1], sk.c.accent[2], sk.c.accent[3], 0.9)
-
-    local function Num(v, fallback) v = tonumber(v); return (v and v > 0) and v or fallback end
-    local function ViewH() return Num(sf:GetHeight(), 460) end
-    local function MaxScroll() return math.max(0, (child.contentH or 0) - ViewH()) end
-    local function UpdateBar()
-        local max = MaxScroll()
-        if max <= 0 then bar:Hide(); return end
-        bar:Show()
-        local trackH = Num(bar:GetHeight(), ViewH())
-        local thumbH = math.max(24, trackH * ViewH() / (child.contentH or 1))
-        thumb:SetHeight(thumbH)
-        local pos = (math.max(0, tonumber(sf:GetVerticalScroll()) or 0) / max) * (trackH - thumbH)
-        thumb:ClearAllPoints()
-        thumb:SetPoint("TOP", bar, "TOP", 0, -pos)
-    end
-    local function SetScroll(v)
-        sf:SetVerticalScroll(math.max(0, math.min(MaxScroll(), v)))
-        UpdateBar()
-    end
-    sf:SetScript("OnMouseWheel", function(_, delta)
-        SetScroll((tonumber(sf:GetVerticalScroll()) or 0) - delta * 40)
-    end)
-    thumb:SetScript("OnMouseDown", function(self)
-        self.dragging = true
-        self.startY = select(2, GetCursorPosition())
-        self.startScroll = tonumber(sf:GetVerticalScroll()) or 0
-    end)
-    thumb:SetScript("OnMouseUp", function(self) self.dragging = false end)
-    thumb:SetScript("OnUpdate", function(self)
-        if not self.dragging then return end
-        local cy = select(2, GetCursorPosition())
-        if type(cy) ~= "number" or type(self.startY) ~= "number" then return end
-        local trackH = Num(bar:GetHeight(), ViewH())
-        local range = trackH - (tonumber(self:GetHeight()) or 24)
-        if range <= 0 then return end
-        local dy = (self.startY - cy) / Num(sf:GetEffectiveScale(), 1)
-        SetScroll(self.startScroll + dy * MaxScroll() / range)
-    end)
+    local scroll = ns.NewScroll(p, sk, { left = MENU_W + 34, top = 8, right = 24, bottom = 8, width = PAGE_W, step = 40, fallbackH = 460 })
+    local child = scroll.child
 
     ---------------------------------------------------------------- pages
     local pages = {}
@@ -479,14 +422,13 @@ function ns.BuildOptionsView(f, sk)
             p.menu[cat.id]:SetText((on and (sk.hex("accent") .. "> |r") or "") .. cat.label)
         end
         if pages[id].rebuild then pages[id].rebuild() end        -- the report is made when its page opens
-        child.contentH = pages[id].height or 0
-        child:SetHeight(math.max(child.contentH, ViewH()))
-        SetScroll(0)
+        scroll:SetContentH(pages[id].height or 0)
+        scroll:Set(0)
     end
 
     function p:Refresh()
         for _, fn in ipairs(refreshers) do fn() end
-        UpdateBar()
+        scroll:Update()
     end
     p:SetScript("OnShow", function() p:ShowCategory(p.category or "general") end)
     p:ShowCategory(ns.optionsCategory or "general")

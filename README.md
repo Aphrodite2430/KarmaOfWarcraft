@@ -108,6 +108,7 @@ If the client reports the addon as out of date, enable "Load out of date AddOns"
 | `Tooltip.lua` | Tooltip line and right-click menu entry |
 | `Update.lua` | the "newer version available" notice |
 | `Alias.lua` | pseudonyms of reviewers, their tendency, the ignored reviewers |
+| `Scroll.lua` | the scrolling area used by the options, the recent players and the search |
 | `Guids.lua` | recognises a renamed character from the game's own identifier (local only) |
 | `DebugAsk.lua` | the beta window that asks to send the debug report |
 | `Data.lua` | format number of the saved data, the steps that update it, `/karma data` and the deletion |

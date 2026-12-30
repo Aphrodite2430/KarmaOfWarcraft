@@ -79,7 +79,7 @@ Minimap = nil
 local ns = {}
 local function load(name) assert(loadfile(A .. name))("KarmaOfWarcraft", ns) end
 load("Locales/Locales.lua"); load("Locales/itIT.lua"); load("Locales/frFR.lua"); load("Locales/deDE.lua"); load("Locales/ruRU.lua"); load("Hash.lua"); load("Core.lua"); local coreFrame = frames[#frames]
-load("Censor.lua"); load("Theme.lua"); load("Group.lua"); load("Tooltip.lua"); load("Played.lua"); load("Trade.lua"); load("Place.lua"); load("Runs.lua"); load("RecentView.lua"); load("SearchView.lua"); load("QuickView.lua"); load("Debug.lua"); load("Data.lua"); load("Alias.lua"); load("Update.lua"); load("Guids.lua"); load("DebugAsk.lua"); load("Consent.lua"); load("Notice.lua"); load("Holiday.lua"); local preLfg=#frames; load("Lfg.lua"); local lfgFrame=frames[#frames]; load("Minimap.lua"); load("OptionsView.lua"); load("Options.lua"); load("Sync.lua"); local syncFrame = frames[#frames]
+load("Censor.lua"); load("Theme.lua"); load("Scroll.lua"); load("Group.lua"); load("Tooltip.lua"); load("Played.lua"); load("Trade.lua"); load("Place.lua"); load("Runs.lua"); load("RecentView.lua"); load("SearchView.lua"); load("QuickView.lua"); load("Debug.lua"); load("Data.lua"); load("Alias.lua"); load("Update.lua"); load("Guids.lua"); load("DebugAsk.lua"); load("Consent.lua"); load("Notice.lua"); load("Holiday.lua"); local preLfg=#frames; load("Lfg.lua"); local lfgFrame=frames[#frames]; load("Minimap.lua"); load("OptionsView.lua"); load("Options.lua"); load("Sync.lua"); local syncFrame = frames[#frames]
 load("Commands.lua")
 local registered
 local menuFns = {}
@@ -742,17 +742,14 @@ do
     check("runs list: a player with no activity is in the others", sec[5].players[1].key == "Gus-G")
     check("runs list: a trade is a section of its own", sec[4].kind == "trades" and sec[4].players[1].key == "Fay-F")
 
-    -- pages
+    -- the rows of the list
     local state = { collapsed = {}, expanded = {} }
-    local pages = ns.Runs.Pages(sec, state, 9)
-    local n = 0
-    for _, pg in ipairs(pages) do n = n + #pg; check("runs list: a page is not longer than 9", #pg <= 9) end
-    check("runs list: the first row is a heading", pages[1][1].kind == "head" and pages[1][1].sec.id == "r3")
+    local items = ns.Runs.Items(sec, state)
+    check("runs list: the first row is a heading", items[1].kind == "head" and items[1].sec.id == "r3")
     state.collapsed.r1 = true
-    local collapsed = ns.Runs.Pages(sec, state, 9)
-    local function Players(pgs) local c = 0 for _, pg in ipairs(pgs) do for _, it in ipairs(pg) do if it.kind == "player" then c = c + 1 end end end return c end
-    check("runs list: a collapsed section shows only its heading", Players(collapsed) == Players(pages) - #sec[2].players, Players(collapsed) .. " vs " .. Players(pages))
-    -- a heading is never the last row; a page that starts inside a section repeats its heading
+    local collapsed = ns.Runs.Items(sec, state)
+    local function Players(its) local c = 0 for _, it in ipairs(its) do if it.kind == "player" then c = c + 1 end end return c end
+    check("runs list: a collapsed section shows only its heading", Players(collapsed) == Players(items) - #sec[2].players, Players(collapsed) .. " vs " .. Players(items))
     local many = {}
     for i = 1, 12 do many["P" .. i .. "-X"] = 900 end
     for k in pairs(many) do db.played[k] = { lvl = 60, t = T - 100, secs = 900 } end
@@ -761,18 +758,13 @@ do
     local bk = {}
     for _, e in ipairs(ns.Played.List({})) do bk[e.key] = e end
     local bsec = ns.Runs.Sections(bk)
-    local bp = ns.Runs.Pages(bsec, { collapsed = {}, expanded = {} }, 9)
-    local okHead = true
-    for _, pg in ipairs(bp) do if pg[#pg] and pg[#pg].kind == "head" then okHead = false end end
-    check("runs list: a heading is never the last row of a page", okHead)
-    check("runs list: the second page repeats the heading", #bp >= 2 and bp[2][1].kind == "head" and bp[2][1].cont == true)
+    local bi = ns.Runs.Items(bsec, { collapsed = {}, expanded = {} })
     local moreRow
-    for _, pg in ipairs(bp) do for _, it in ipairs(pg) do if it.kind == "more" then moreRow = it end end end
+    for _, it in ipairs(bi) do if it.kind == "more" then moreRow = it end end
     check("runs list: a big activity shows 'N more players'", moreRow and moreRow.n == 4, moreRow and moreRow.n)
-    local exp = ns.Runs.Pages(bsec, { collapsed = {}, expanded = { [bsec[1].id] = true } }, 9)
-    local cnt = 0
-    for _, pg in ipairs(exp) do for _, it in ipairs(pg) do if it.kind == "player" then cnt = cnt + 1 end end end
-    check("runs list: expanding shows everybody", cnt >= 12, cnt)
+    check("runs list: no row repeats a heading (the list scrolls)", (function() local n = 0 for _, it in ipairs(bi) do if it.cont then n = n + 1 end end return n == 0 end)())
+    local exp = ns.Runs.Items(bsec, { collapsed = {}, expanded = { [bsec[1].id] = true } })
+    check("runs list: expanding shows everybody", Players(exp) >= 12, Players(exp))
 
     -- hide helpers
     ns.Runs.HideMember(ns.db.runs.list[1], "P1-X")
@@ -2301,5 +2293,32 @@ do  -- the recent players scroll (no pages)
     for i = 1, 60 do ns.db.profiles[string.format("Scroll%02d-Test", i)] = nil end
     rv.byRun, rv.tab, pos = saved.byRun, saved.tab, 0
     rv:Refresh()
+end
+
+do  -- the search results scroll too
+    local sk2 = ns.NewSkin(ns.ActiveTheme())
+    local sv = ns.BuildSearchView(CreateFrame("Frame", nil, UIParent), sk2)
+    local results = {}
+    for i = 1, 40 do results[i] = { key = string.format("Find%02d-Test", i), score = 1000, count = 0 } end
+    local realResults = ns.SearchResults
+    ns.SearchResults = function() return results end
+    local pos = 0
+    sv.scroll.GetVerticalScroll = function() return pos end
+    sv.scroll.SetVerticalScroll = function(_, v) pos = v end
+    sv.scroll.GetHeight = function() return 430 end
+    local filled, realColor = 0, ns.ColorScore
+    ns.ColorScore = function(...) filled = filled + 1; return realColor(...) end
+    sv:Refresh()
+    ns.ColorScore = realColor
+    check("search: all the results are the content", #sv.list == 40 and sv.scroll ~= nil and rawget(sv, "prev") == nil)
+    check("search: only the rows in view are filled", filled == 16 and #sv.rows == 16, filled)
+    sv.SetScroll(300)
+    check("search: scrolling moves the window of rows", pos == 300)
+    sv.SetScroll(1e6)
+    check("search: it stops at the end", pos == 40 * 30 - 430, pos)
+    results = { results[1], results[2] }
+    sv:Refresh()
+    check("search: a new search starts at the top and a short list does not scroll", pos == 0 and #sv.list == 2)
+    ns.SearchResults = realResults
 end
 print(string.format("%d checks passed, %d failed", pass, fail))
