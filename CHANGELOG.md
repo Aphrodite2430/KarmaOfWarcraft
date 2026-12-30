@@ -5,7 +5,11 @@
 ### Added
 - Options: new category **Community blacklist**, with a switch to turn the function on or off and an area to paste the
   text of a list. The text is saved only on this computer (in the saved variables), is not checked yet, is not sent to
-  anyone and is removed by *Delete my data*. This first step only stores the text; it does not use it yet.
+  anyone and is removed by *Delete my data*.
+- The text is read: **one name per line** ("Name Surname"; blank and invalid lines are skipped). When the function is on, a
+  listed player shows "On the community blacklist" in red in the tooltip and in the player window. A listed character that was
+  renamed is still recognized through the game's own identifier that the addon already keeps on this computer ("..., as
+  Old Name"). It never counts in a karma and is never sent. `/karma data` and the debug report count the names.
 
 ## 0.39.1
 

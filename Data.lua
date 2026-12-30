@@ -103,6 +103,9 @@ function ns.PrintData()
     ns.Print(string.format(L["Saved data (format %d):"], s.version))
     print(string.format(L["  Reports: %d about players and %d about guilds, %d of them written by you."], s.players, s.guilds, s.mine + s.myGuild))
     print(string.format(L["  Players played with: %d. Recent activities: %d. Trades: %d."], s.played, s.runs, s.trades))
+    if ns.Blacklist and ns.Blacklist.Count() > 0 then
+        print(string.format(ns.Blacklist.Enabled() and L["  Community blacklist on this computer: %d names, switched on."] or L["  Community blacklist on this computer: %d names, switched off."], ns.Blacklist.Count()))
+    end
     print(string.format(L["  Character identifiers kept on this computer: %d. Renames noted: %d."], s.ids, s.renames))
     print(L["  Delete all of it with /karma data delete. Your settings stay."])
 end

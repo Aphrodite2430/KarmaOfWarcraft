@@ -290,6 +290,12 @@ local function Build(sk, id)
         if not other then return nil end
         return string.format(L["The game's own identifier of this character, seen on this computer, is the same as that of %s. The reports of each name stay with that name; this is only a note for you."], ns.ShortName(other))
     end)
+    f.blacklistText = sk:Text(left, 12, "red")
+    f.blacklistText:SetPoint("TOPLEFT", 16, -424)
+    f.blacklistText:SetWidth(168)
+    f.blacklistText:SetHeight(34)
+    f.blacklistText:SetJustifyV("TOP")
+    f.blacklistText:SetWordWrap(true)
     local tendHit = CreateFrame("Frame", nil, left)
     f.tendHit = tendHit
     tendHit:SetPoint("TOPLEFT", 12, -340)
@@ -743,6 +749,7 @@ local function Build(sk, id)
         self.renameOther = rother
         self.renamed:SetText(rn or "")
         self.renameHit:SetShown(rn ~= nil)
+        self.blacklistText:SetText((not isGuild and ns.Blacklist and ns.Blacklist.Describe(key)) or "")
         self.sameGuild:SetText(same > 0
             and string.format(isGuild and L["%d from members"] or L["%d from same guild"], same) or "")
 

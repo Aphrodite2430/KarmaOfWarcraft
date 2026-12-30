@@ -79,7 +79,7 @@ Minimap = nil
 local ns = {}
 local function load(name) assert(loadfile(A .. name))("KarmaOfWarcraft", ns) end
 load("Locales/Locales.lua"); load("Locales/itIT.lua"); load("Locales/frFR.lua"); load("Locales/deDE.lua"); load("Locales/ruRU.lua"); load("Hash.lua"); load("Core.lua"); local coreFrame = frames[#frames]
-load("Censor.lua"); load("Theme.lua"); load("Scroll.lua"); load("Group.lua"); load("Tooltip.lua"); load("Played.lua"); load("Trade.lua"); load("Place.lua"); load("Runs.lua"); load("RecentView.lua"); load("SearchView.lua"); load("QuickView.lua"); load("Debug.lua"); load("Data.lua"); load("Alias.lua"); load("Update.lua"); load("Guids.lua"); load("DebugAsk.lua"); load("Consent.lua"); load("Notice.lua"); load("Holiday.lua"); local preLfg=#frames; load("Lfg.lua"); local lfgFrame=frames[#frames]; load("Minimap.lua"); load("OptionsView.lua"); load("Options.lua"); load("Sync.lua"); local syncFrame = frames[#frames]
+load("Censor.lua"); load("Theme.lua"); load("Scroll.lua"); load("Group.lua"); load("Tooltip.lua"); load("Played.lua"); load("Trade.lua"); load("Place.lua"); load("Runs.lua"); load("RecentView.lua"); load("SearchView.lua"); load("QuickView.lua"); load("Debug.lua"); load("Data.lua"); load("Alias.lua"); load("Update.lua"); load("Guids.lua"); load("Blacklist.lua"); load("DebugAsk.lua"); load("Consent.lua"); load("Notice.lua"); load("Holiday.lua"); local preLfg=#frames; load("Lfg.lua"); local lfgFrame=frames[#frames]; load("Minimap.lua"); load("OptionsView.lua"); load("Options.lua"); load("Sync.lua"); local syncFrame = frames[#frames]
 load("Commands.lua")
 local registered
 local menuFns = {}
@@ -2338,5 +2338,27 @@ do  -- community blacklist page: switch and pasted text kept locally, nothing se
     check("blacklist: the sync does not know it", #sync > 1000 and not sync:lower():find("blacklist"))
     ns.DeleteMyData()
     check("blacklist: delete my data removes the text", ns.db.blacklist == nil)
+end
+
+do  -- community blacklist: one name per line, matched by name and by the identifier we keep
+    local B = ns.Blacklist
+    local saved = ns.db.blacklist
+    ns.db.blacklist = { enabled = false, text = "Nestea Forever\n  Grevus Mini  \n\nOnlyOne\nCaïus Mortikus\nbad;line Here\nNestea Forever" }
+    check("blacklist: counts the names (blank, one-word, duplicate and ; lines skipped)", B.Count() == 3, B.Count())
+    check("blacklist: off means nobody is listed", B.Listed("Nestea-Forever") == nil and B.Describe("Nestea-Forever") == nil)
+    ns.db.blacklist.enabled = true
+    check("blacklist: a listed name", B.Listed("Nestea-Forever") == true and B.Describe("Nestea-Forever") == "On the community blacklist")
+    check("blacklist: spaces and case do not matter", B.Listed("grevus-mini") == true)
+    check("blacklist: somebody else is not listed", B.Listed("Nobody-Here") == nil and B.Listed("Onlyone") == nil)
+    -- renamed: the identifier we keep links the new name to the listed one
+    ns.db.guids = ns.db.guids or {}; ns.db.guidKeys = ns.db.guidKeys or {}
+    ns.db.guids["0ABC0001"] = { k = "Fresh-Name", names = { "Grevus-Mini", "Fresh-Name" }, s = "6941", t = 1 }
+    ns.db.guidKeys["Fresh-Name"] = "0ABC0001"
+    local ok, via = B.Listed("Fresh-Name")
+    check("blacklist: a renamed character is still recognized", ok == true and via == "Grevus-Mini" and B.Describe("Fresh-Name"):find("as") ~= nil)
+    ns.db.guids["0ABC0001"], ns.db.guidKeys["Fresh-Name"] = nil, nil
+    ns.db.blacklist.text = "Nestea Forever"
+    check("blacklist: the text is read again when it changes", B.Count() == 1 and B.Listed("Grevus-Mini") == nil)
+    ns.db.blacklist = saved
 end
 print(string.format("%d checks passed, %d failed", pass, fail))

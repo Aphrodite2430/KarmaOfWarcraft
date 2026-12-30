@@ -28,6 +28,9 @@ local function Decorate(tooltip)
             touched = true
         end
 
+        local listed = ns.Blacklist and ns.Blacklist.Describe(key)
+        if listed then tooltip:AddLine(listed, 1, 0.3, 0.3, true); touched = true end
+
         -- the player's guild
         local gname = ns.UnitGuild(unit)
         if gname then

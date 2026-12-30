@@ -44,6 +44,7 @@ Data.lua
 Alias.lua
 Update.lua
 Guids.lua
+Blacklist.lua
 DebugAsk.lua
 Consent.lua
 Notice.lua

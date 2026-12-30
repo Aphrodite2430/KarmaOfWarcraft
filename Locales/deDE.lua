@@ -458,3 +458,7 @@ L["Paste the text of the list here, then press Save."] = "Füge hier den Text de
 L["Saved on this computer: %d lines."] = "Auf diesem Computer gespeichert: %d Zeilen."
 L["Save"] = "Speichern"
 L["Empty the list"] = "Liste leeren"
+L["On the community blacklist"] = "Auf der Community-Blacklist"
+L["On the community blacklist, as %s"] = "Auf der Community-Blacklist, als %s"
+L["  Community blacklist on this computer: %d names, switched on."] = "  Community-Blacklist auf diesem Computer: %d Namen, eingeschaltet."
+L["  Community blacklist on this computer: %d names, switched off."] = "  Community-Blacklist auf diesem Computer: %d Namen, ausgeschaltet."

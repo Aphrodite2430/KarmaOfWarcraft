@@ -124,6 +124,9 @@ function ns.DebugReport()
         for _ in pairs(ns.db.ignored or {}) do ni = ni + 1 end
         Add("Reviewers: pseudonyms %d, ignored %d", na, ni)
     end
+    if ns.Blacklist then
+        Add("Community blacklist (pasted by the player, local only): %s | %d names", ns.Blacklist.Enabled() and "on" or "off", ns.Blacklist.Count())
+    end
     do
         local G = ns.Guids
         if G then
