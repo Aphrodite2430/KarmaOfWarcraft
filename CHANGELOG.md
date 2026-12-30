@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.30.2
+
+### Added
+- **Place probe in the report (`/karma report`).** A test for a coming feature: the recent players divided by activity
+  (dungeon, raid, group in a city, trades). The report now lists the places you went through in the session (type,
+  name, id and difficulty of the instance, zone, group size) and how the game answers, to see what can be read on
+  this client before building the list. It contains no player names and stores nothing.
+
+### Fixed
+- **Group Finder: wrong or missing karma lines.** In some lists the game hides the size of a group; the comparison
+  failed with an error and the row kept the text of the group shown there before ("Karma Unknown" on a group, no line
+  on others). Now the row is cleared first, and when the size is hidden it stays empty instead of showing a wrong line.
+  (This is the fix that was announced with 0.30.1.)
+
 ## 0.30.1
 
 ### Added

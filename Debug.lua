@@ -124,6 +124,13 @@ function ns.DebugReport()
         for _, l in ipairs(lines) do Add("  %s", l) end
     end
 
+    if ns.Place then
+        local now, key, log = ns.Place.Status()
+        Add("Place probe (for dividing the recent players by activity): now %s", now)
+        Add("  key now: %s | changes seen this session: %d", key, #log)
+        for _, l in ipairs(log) do Add("  %s", l) end
+    end
+
     if ns.Lfg then
         local st, missing, found, sample = ns.Lfg.Status()
         Add("Group Finder: applicants %d, groups %d, hidden names %d, no name %d, errors %d", st.applicants, st.results,
