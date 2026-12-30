@@ -99,4 +99,6 @@ https://discord.gg/7tfKq2wEM8. The developer can help with the addon and its doc
 other players.
 
 ## Changes
-This notice changes when what the addon sends or stores changes, and the date of the change is in `CHANGELOG.md`.
+This notice changes when what the addon sends or stores changes, and the date of the change is in `CHANGELOG.md`. The
+consent window has a version number: when its text changes because of what is sent, everybody is asked again, and nothing is
+shared until they answer.

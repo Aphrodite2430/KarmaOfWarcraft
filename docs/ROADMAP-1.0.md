@@ -7,7 +7,7 @@ something, and what depends on somebody else.
 - [x] The recent players divided by activity (0.32.0). Left: the raid check with lockout ids (see "wait").
 - [x] A version number for the saved data, with migrations; a command that deletes all your own data (0.33.0).
 - [x] A way to ignore a reviewer, locally (0.34.0): on the report, by pseudonym; see `docs/DESIGN-REVIEWERS.md`.
-- [ ] Decide whether people who accepted the consent before 0.38.0 are asked again (the text was incomplete).
+- [x] Everybody asked again for the consent (0.38.1): the text before 0.38.0 was incomplete; the consent now has a version number.
 - [ ] Automatic discount of extreme one-sided reviewers (needs tester data for the thresholds).
 - [x] The protocol compatibility rules (0.36.0): `docs/PROTOCOL.md`. Still to do at 1.0.0: protocol number 4, data format 2 that wipes the 0.x data (clean start), `V` also in the old format.
 - [x] Privacy notice and a page of frequently asked questions (`docs/PRIVACY.md`, `docs/FAQ.md`). Maybe later: a page in the options with the same text. To decide: the consent window says "nothing else from your game is sent", but the requests reveal looked-up names (see `docs/PRIVACY.md`); the text should say so.

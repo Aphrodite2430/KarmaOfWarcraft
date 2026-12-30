@@ -14,6 +14,8 @@ function ns.ConsentAnswer() return Settings().consent end
 local function Answer(yes)
     local s = Settings()
     s.consent = yes and true or false
+    s.consentVersion = ns.CONSENT_VERSION
+    s.consentRenewed = nil
     s.sync = yes and true or false
     if ns.Sync then ns.Sync.SetEnabled(yes) end
     ns.Print(yes
@@ -87,6 +89,9 @@ local function Check(tries)
     if InCombatLockdown and InCombatLockdown() then
         if (tries or 1) <= 6 then C_Timer.After(15, function() Check((tries or 1) + 1) end) end
         return
+    end
+    if ns.db.settings.consentRenewed then
+        ns.Print(L["The text of the sharing window has changed: it now says that requests with the names you look up are sent too. Sharing stays off until you answer again."])
     end
     ns.ShowConsent()
 end

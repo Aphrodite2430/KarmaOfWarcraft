@@ -97,7 +97,7 @@ local menuFns = {}
 Menu = { ModifyMenu = function(tag, fn) menuFns[#menuFns + 1] = fn end }
 Settings = { RegisterCanvasLayoutCategory = function(p, n) registered = { p = p, n = n, GetID = function() return 7 end }; return registered end,
              RegisterAddOnCategory = function() end, OpenToCategory = function(id) registered.opened = id end }
-KarmaOfWarcraftDB = { settings = { consent = true } }
+KarmaOfWarcraftDB = { settings = { consent = true, consentVersion = 2 } }
 coreFrame.scripts.OnEvent(coreFrame, "ADDON_LOADED", "KarmaOfWarcraft")
 coreFrame.scripts.OnEvent(coreFrame, "PLAYER_LOGIN")
 local db = ns.db
@@ -1140,7 +1140,7 @@ do
         check("consent window in " .. l.code, okc, errc)
     end
     ns.SetLanguage("itIT")
-    ns.db.settings.consent = true
+    ns.db.settings.consent = true; ns.db.settings.consentVersion = ns.CONSENT_VERSION
 end
 
 -- window position and size
@@ -2216,5 +2216,22 @@ do  -- character identifiers, renames, debug request window
     StaticPopup_Show, UnitGUID = realShow, oldGUID
     UnitAffectingCombat, IsInGroup, IsInInstance = nil, nil, nil
     ns.db.played, ns.db.lastRated = savedDb.played, savedDb.lastRated
+end
+
+do  -- the consent is asked again when its text changes
+    local st = ns.db.settings
+    local save = { c = st.consent, v = st.consentVersion, r = st.consentRenewed, sync = st.sync }
+    st.consent, st.consentVersion, st.consentRenewed = true, nil, nil
+    check("consent: an answer to the old text is renewed", ns.CheckConsentVersion() == true and st.consent == nil and st.consentRenewed == true)
+    check("consent: nothing is shared until answered", ns.ConsentAnswer() == nil)
+    st.consent, st.consentVersion = false, 1
+    check("consent: a 'no' is asked again too", ns.CheckConsentVersion() == true and st.consent == nil)
+    st.consent, st.consentVersion = true, ns.CONSENT_VERSION
+    check("consent: a current answer is kept", ns.CheckConsentVersion() == false and st.consent == true)
+    st.consent, st.consentRenewed = nil, true
+    local shown = 0; local realShow = ns.ShowConsent; ns.ShowConsent = function() shown = shown + 1 end
+    ns.ShowConsent(); check("consent: window shown", shown == 1)
+    ns.ShowConsent = realShow
+    st.consent, st.consentVersion, st.consentRenewed, st.sync = save.c, save.v, save.r, save.sync
 end
 print(string.format("%d checks passed, %d failed", pass, fail))

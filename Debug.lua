@@ -68,7 +68,7 @@ function ns.DebugReport()
     end
     Add("Window: scale=%s pos=%s", tostring(s.windowScale or 1), s.windowPos and table.concat({ tostring(s.windowPos[1]), tostring(s.windowPos[3]), tostring(s.windowPos[4]) }, ",") or "default")
     Add("Settings: consent=%s sync=%s warn=%s (threshold %s) notes=%s lfg=%s remind=%s",
-        s.consent == nil and "not asked" or tostring(s.consent), OnOff(s.sync ~= false), OnOff(s.warn ~= false), tostring(s.threshold), OnOff(s.showNotes ~= false),
+        (s.consent == nil and "not asked" or tostring(s.consent)) .. " (text v" .. tostring(s.consentVersion or 1) .. "/" .. tostring(ns.CONSENT_VERSION) .. ")", OnOff(s.sync ~= false), OnOff(s.warn ~= false), tostring(s.threshold), OnOff(s.showNotes ~= false),
         OnOff(s.lfg ~= false), OnOff(s.remind ~= false))
 
     local libStub = _G.LibStub

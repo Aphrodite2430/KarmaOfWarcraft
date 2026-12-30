@@ -204,7 +204,12 @@ function ns.BuildOptionsView(f, sk)
         Check(g, "sync", L["Share reports with other users"],
             L["Uses a hidden chat channel. Your reports, including the short note, are visible to other Karma of Warcraft users."],
             function() return ns.db.settings.consent == true and ns.db.settings.sync ~= false end,
-            function(v) ns.db.settings.sync = v; if v then ns.db.settings.consent = true end; ns.Sync.SetEnabled(v) end)
+            function(v)
+                if v and ns.db.settings.consent == nil then ns.ShowConsent(); return end   -- answered in the window
+                ns.db.settings.sync = v
+                if v then ns.db.settings.consent = true; ns.db.settings.consentVersion = ns.CONSENT_VERSION end
+                ns.Sync.SetEnabled(v)
+            end)
         Check(g, "notes", L["Show notes written by other users"], L["Notes are filtered for offensive words. Your own notes are always shown."],
             function() return ns.db.settings.showNotes ~= false end,
             function(v) ns.db.settings.showNotes = v end)

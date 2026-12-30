@@ -842,6 +842,20 @@ function ns.RemoveVote(key)
 end
 
 -- Delete what is too old to matter: expired reports, forgotten played-with entries, profiles nobody needs.
+-- The text of the consent window changes when what is sent changes. An answer given to an older text is not an answer
+-- to the new one: everybody is asked again, and nothing is shared until they answer.
+ns.CONSENT_VERSION = 2          -- 2 (0.38.0): the text now says that requests with the names you look up are sent too
+function ns.CheckConsentVersion()
+    local s = ns.db and ns.db.settings
+    if not s then return false end
+    if s.consent ~= nil and (tonumber(s.consentVersion) or 1) < ns.CONSENT_VERSION then
+        s.consent = nil
+        s.consentRenewed = true
+        return true
+    end
+    return false
+end
+
 function ns.PruneOld()
     local now = time()
     for _, store in ipairs({ ns.db.votes, ns.db.gvotes }) do
@@ -930,6 +944,7 @@ frame:SetScript("OnEvent", function(_, event, arg1)
         if ns.db.settings.remind == nil then ns.db.settings.remind = true end
         if ns.db.settings.showNotes == nil then ns.db.settings.showNotes = true end
         if ns.db.settings.marks == nil then ns.db.settings.marks = true end
+        ns.CheckConsentVersion()
         if ns.db.settings.askDebug == nil then ns.db.settings.askDebug = true end
         -- settings v2: karma now starts at 1000, so the old threshold (-1) is reset
         if not ns.THEME_BY_ID[ns.db.settings.theme or ""] then ns.db.settings.theme = "modern-gold" end

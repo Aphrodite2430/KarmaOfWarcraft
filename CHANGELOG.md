@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.38.1
+
+### Changed
+- **Everybody is asked again for the consent.** The text of the sharing window was incomplete before 0.38.0 (it did
+  not mention the requests with the names you look up), so an answer given to it is not an answer to the new text.
+  At the first login with this version the window comes back, the chat explains why, and **nothing is shared or
+  received until you answer** (also for those who had said no). From now on the consent has a version number: it is
+  asked again only when the text changes because of what is sent.
+- `/karma sync on` and the option *Share reports with other users*, when there is no answer yet, open the window
+  instead of accepting without showing the text.
+
 ## 0.38.0
 
 ### Changed

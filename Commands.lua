@@ -114,9 +114,11 @@ SlashCmdList["KARMAOFWARCRAFT"] = function(msg)
         ns.Print(string.format(L["Notes from other users: %s"], ns.db.settings.showNotes and L["on"] or L["off"]))
     elseif cmd == "sync" then
         arg = arg:lower()
-        if arg == "on" or arg == "off" then
+        if arg == "on" and ns.db.settings.consent == nil then
+            ns.ShowConsent()                                   -- the answer is given in the window, after reading it
+        elseif arg == "on" or arg == "off" then
             ns.db.settings.sync = (arg == "on")
-            if arg == "on" then ns.db.settings.consent = true end
+            if arg == "on" then ns.db.settings.consent = true; ns.db.settings.consentVersion = ns.CONSENT_VERSION end
             ns.Sync.SetEnabled(arg == "on")
         elseif arg == "now" then
             local n = ns.Sync.LoginSync(true)

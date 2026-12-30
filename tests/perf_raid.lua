@@ -97,7 +97,7 @@ local menuFns = {}
 Menu = { ModifyMenu = function(tag, fn) menuFns[#menuFns + 1] = fn end }
 Settings = { RegisterCanvasLayoutCategory = function(p, n) registered = { p = p, n = n, GetID = function() return 7 end }; return registered end,
              RegisterAddOnCategory = function() end, OpenToCategory = function(id) registered.opened = id end }
-KarmaOfWarcraftDB = { settings = { consent = true } }
+KarmaOfWarcraftDB = { settings = { consent = true, consentVersion = 2 } }
 coreFrame.scripts.OnEvent(coreFrame, "ADDON_LOADED", "KarmaOfWarcraft")
 coreFrame.scripts.OnEvent(coreFrame, "PLAYER_LOGIN")
 local db = ns.db
