@@ -18,7 +18,7 @@
   or when the numbers between brackets grow.
 - **Links and reports** is now a category of the options, below the experimental options, instead of a separate
   window (`/karma report` and Shift-click on the minimap button open it). It does not close by itself any more.
-  New button **Reload the interface** (same as `/reload`).
+  New button **Reload the interface** (same as `/reload`); the three buttons are above the text of the debug report.
 - **Raids:** an expired lockout (the game keeps it in the list, with the same number, until you enter again) is no
   longer used to tell raids apart.
 - A first draft of the plan to 1.0.0 is in `docs/ROADMAP-1.0.md`.

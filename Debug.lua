@@ -369,19 +369,20 @@ function ns.BuildReportPage(parent, sk, W)
         debugLabel:ClearAllPoints()
         debugLabel:SetPoint("TOPLEFT", 6, y - 40)
         debugLabel:SetText(L["Debug report (no character names, no notes)."])
-        scroll:ClearAllPoints()
-        scroll:SetPoint("TOPLEFT", 6, y - 62)
-        scroll:SetSize(W - 28, 260)
-        page.text = ns.DebugReport()
-        debugEdit:SetText(page.text)
         copyDebug:SetText(L["Copy debug report"]); Fit(copyDebug, 120)
         refresh:SetText(L["Refresh"]); Fit(refresh, 100)
         reload:SetText(L["Reload the interface"]); Fit(reload, 120)
-        local by = y - 62 - 260 - 12
+        -- the buttons are above the text, so they are in view without scrolling down
+        local by = y - 62
         copyDebug:ClearAllPoints(); copyDebug:SetPoint("TOPLEFT", 6, by)
         refresh:ClearAllPoints(); refresh:SetPoint("LEFT", copyDebug, "RIGHT", 8, 0)
         reload:ClearAllPoints(); reload:SetPoint("LEFT", refresh, "RIGHT", 8, 0)
-        page.height = -by + 26 + 12
+        scroll:ClearAllPoints()
+        scroll:SetPoint("TOPLEFT", 6, by - 34)
+        scroll:SetSize(W - 28, 260)
+        page.text = ns.DebugReport()
+        debugEdit:SetText(page.text)
+        page.height = -(by - 34) + 260 + 12
         Deselect()
     end
     return page
