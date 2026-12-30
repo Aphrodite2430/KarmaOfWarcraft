@@ -2,9 +2,11 @@
 --
 -- Protocol v3, one addon message per line, fields separated by ";":
 --   3;R;<player>;<cat>;<created>;<modified>;<reviewerLevel>;<targetLevel>;<reviewerGuildHash>;<targetGuildHash>;<note>;<token>
+--   3;N;<player>;<created>;<modified>;<note>               the whole note of a long report (see below)
 --   3;D;<player>;<created>;<modified>                      the reviewer removed a player report
 --   3;Q;<player>                                           "who has reported <player>?"
 --   3;GR;<guildKey>;<cat>;<created>;<modified>;<reviewerLevel>;<reviewerGuildHash>;<note>;<token>
+--   3;GN;<guildKey>;<created>;<modified>;<note>            the whole note of a long guild report
 --   3;GD;<guildKey>;<created>;<modified>                   the reviewer removed a guild report
 --   3;GQ;<guildKey>                                        "who has reported this guild?"
 -- <targetLevel> is the level of the player when the reviewer met them; receivers drop reports whose two levels
@@ -18,6 +20,9 @@
 -- name is stamped by the game. So only first-hand reports are accepted and
 -- nobody can speak for somebody else. Notes are short and sanitized by both sides.
 -- Older clients ignore the guild message kinds they don't know.
+-- A note can be up to ns.NOTE_MAX_CHARS characters, but a report message carries only the first ns.NOTE_SHORT. When the
+-- note is longer, a second message (N / GN) follows with the whole text, tied to the report by sender, target, created
+-- and modified. Older clients ignore it and keep the short note; if it is lost, the short note stays.
 
 local _, ns = ...
 local L = ns.L
@@ -187,7 +192,19 @@ local function ReportMsg(target, v)
     end
     local tail = ";" .. (v.a or ns.AccountToken(target))
     -- addon messages are limited to 255 bytes: the note gets what is left
-    return head .. ";" .. ns.CleanNote(ns.FilterNote(v.note), 250 - #head - 1 - #tail) .. tail
+    return head .. ";" .. ns.CleanNote(ns.FilterNote(v.note), 250 - #head - 1 - #tail, ns.NOTE_SHORT) .. tail
+end
+
+local function Chars(s) return (strlenutf8 or function(x) return #x end)(s) end
+
+-- The second message of a long note, or nil when the report already carries all of it
+local function NoteMsg(target, v)
+    local guild = ns.IsGuildKey(target)
+    if not guild and not v.tl then return nil end
+    local prefix = table.concat({ PROTO, guild and "GN" or "N", target, v.c or v.t, v.t }, ";") .. ";"
+    local full = ns.CleanNote(ns.FilterNote(v.note), 250 - #prefix)
+    if Chars(full) <= ns.NOTE_SHORT then return nil end
+    return prefix .. full
 end
 
 ---------------------------------------------------------------- public (called by the rest of the addon)
@@ -196,6 +213,8 @@ function Sync.OnReport(target)
     local v = byTarget and byTarget[ns.me]
     local msg = v and ReportMsg(target, v)
     if msg then Enqueue(msg) end
+    local note = msg and NoteMsg(target, v)
+    if note then Enqueue(note) end
 end
 
 function Sync.OnRemove(target, created, modified)
@@ -314,6 +333,45 @@ local function Changed(target)
     if ns.CheckGroup and IsInGroup() then ns.CheckGroup() end
 end
 
+-- Whole notes that arrived before their report (kept for a short while): key "from;target;created;modified" -> { note, at }
+local pendingNotes, pendingCount = {}, 0
+local function NoteKey(from, target, c, t) return from .. ";" .. target .. ";" .. c .. ";" .. t end
+
+local function KeepPending(key, note)
+    local now = time()
+    for k, p in pairs(pendingNotes) do
+        if now - p.at > 60 then pendingNotes[k] = nil; pendingCount = pendingCount - 1 end
+    end
+    if pendingCount >= 30 then return end
+    if not pendingNotes[key] then pendingCount = pendingCount + 1 end
+    pendingNotes[key] = { note = note, at = now }
+end
+
+-- The whole note of a report (second message). It is attached to the report of the same sender, target and times.
+local function HandleNote(guild, from, target, c, t, note)
+    if guild then
+        if not ValidGuildKey(target) then return end
+    elseif not ValidName(target) then
+        return
+    end
+    if not (c and t) or type(note) ~= "string" or note == "" then return end
+    c, t = math.floor(c), math.floor(t)
+    local clean = ns.CleanNote(note)
+    if clean == "" then return end
+    local byTarget = (guild and ns.db.gvotes or ns.db.votes)[target]
+    local existing = byTarget and byTarget[from]
+    if existing and (existing.c or existing.t) == c and existing.t == t then
+        if existing.note ~= clean then
+            existing.note = clean
+            stats.notesJoined = (stats.notesJoined or 0) + 1
+            Changed(target)
+        end
+    else
+        KeepPending(NoteKey(from, target, c, t), clean)
+        stats.notesWaiting = (stats.notesWaiting or 0) + 1
+    end
+end
+
 -- A report about a player (guild = false) or a guild (guild = true).
 local function HandleReport(guild, from, target, catId, c, t, lvl, tl, g, tg, note, token)
     local cat = ns.CAT_BY_ID[catId]
@@ -365,9 +423,15 @@ local function HandleReport(guild, from, target, catId, c, t, lvl, tl, g, tg, no
 
     store[target] = byTarget or {}
     store[target][from] = {
-        cat = cat.id, note = ns.CleanNote(note), t = t, c = c, lvl = lvl, tl = tl,
+        cat = cat.id, note = ns.CleanNote(note, nil, ns.NOTE_SHORT), t = t, c = c, lvl = lvl, tl = tl,
         g = g, tg = tg, a = (token ~= "") and token or nil, remote = true,
     }
+    local waiting = pendingNotes[NoteKey(from, target, c, t)]       -- the whole note came first
+    if waiting then
+        store[target][from].note = waiting.note
+        pendingNotes[NoteKey(from, target, c, t)] = nil
+        pendingCount = pendingCount - 1
+    end
     Changed(target)
 end
 
@@ -431,6 +495,10 @@ local function OnMessage(text, sender)
         HandleReport(false, from, a, b, tonumber(c), tonumber(d), tonumber(e), tonumber(f), g, h, i, j)
     elseif kind == "GR" then
         HandleReport(true, from, a, b, tonumber(c), tonumber(d), tonumber(e), nil, f, "", g, h)
+    elseif kind == "N" then
+        HandleNote(false, from, a, tonumber(b), tonumber(c), d)
+    elseif kind == "GN" then
+        HandleNote(true, from, a, tonumber(b), tonumber(c), d)
     elseif kind == "D" then
         HandleRemove(false, from, a, tonumber(b), tonumber(c))
     elseif kind == "GD" then

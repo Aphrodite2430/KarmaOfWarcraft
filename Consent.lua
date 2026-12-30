@@ -49,7 +49,7 @@ local function Build()
     body:SetJustifyH("LEFT")
     body:SetJustifyV("TOP")
     body:SetWordWrap(true)
-    body:SetText(L["Karma of Warcraft can share the reports you write with other players who use the addon, and receive theirs. Without sharing you only see your own ratings.\n\nWhat is sent: the name, level and guild of the player you rate, the category, your short note (50 characters at most) and the date. Only ratings you gave yourself are sent, nothing else from your game.\n\nHow: through a hidden chat channel. Other users of the addon can technically see which character sent a message.\n\nYou can change your mind at any time in the options or with /karma sync on|off."])
+    body:SetText(L["Karma of Warcraft can share the reports you write with other players who use the addon, and receive theirs. Without sharing you only see your own ratings.\n\nWhat is sent: the name, level and guild of the player you rate, the category, your short note (190 characters at most) and the date. Only ratings you gave yourself are sent, nothing else from your game.\n\nHow: through a hidden chat channel. Other users of the addon can technically see which character sent a message.\n\nYou can change your mind at any time in the options or with /karma sync on|off."])
 
     local later = sk:Text(f, 11, "muted")
     later:SetPoint("BOTTOMLEFT", 20, 58)

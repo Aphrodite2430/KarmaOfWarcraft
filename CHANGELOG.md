@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.31.1
+
+### Changed
+- **Longer notes: up to 190 characters** (before: 50), to say in a few words what happened. The report message keeps
+  the first 50 characters, as before; when the note is longer, a second message follows with the whole text and the
+  receivers join it to the report (same sender, player and times). Versions before 0.31.1 ignore the second message
+  and show the first 50 characters; if it is lost, the first 50 remain. In the history of a player the note is cut
+  to one line and shown whole when the mouse is over the row. Languages that use more than one byte per letter
+  (Russian, for example) get a shorter note to the others, because a message holds 255 bytes. The consent text
+  was updated for the new length.
+
 ## 0.31.0
 
 ### Added

@@ -9,6 +9,7 @@ local L = ns.L
 
 local MAX_ROWS = 8
 local ROW_H = 40
+local ROW_NOTE_CHARS = 85       -- characters of a note shown in a history row; the whole note is in its tooltip
 
 local windows = {}   -- themeId -> window
 local dialog         -- current window
@@ -309,6 +310,16 @@ local function Build(sk, id)
         row.sub = sk:Text(row, 11, "muted")
         row.sub:SetPoint("TOPLEFT", 0, -22)
         row.sub:SetPoint("RIGHT", row.delta, "LEFT", -10, 0)
+        row:EnableMouse(true)             -- a long note is cut in the row and shown whole when the mouse is over it
+        row:SetScript("OnEnter", function(self)
+            if self.fullNote then
+                GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
+                GameTooltip:SetText(L["Note"])
+                GameTooltip:AddLine(self.fullNote, 1, 1, 1, true)
+                GameTooltip:Show()
+            end
+        end)
+        row:SetScript("OnLeave", function() GameTooltip:Hide() end)
         local sep = sk:Line(row)
         sep:SetPoint("BOTTOMLEFT", 0, 0)
         sep:SetPoint("BOTTOMRIGHT", 0, 0)
@@ -685,8 +696,19 @@ local function Build(sk, id)
                 end
                 row.title:SetText(title)
                 local sub = ns.TimeAgo(e.t)
+                row.fullNote = nil
                 if e.note and e.note ~= "" and (e.mine or ns.db.settings.showNotes ~= false) then
-                    sub = sub .. " - " .. ns.FilterNote(e.note)
+                    local note = ns.FilterNote(e.note)
+                    local shown, count = {}, 0
+                    for ch in note:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+                        count = count + 1
+                        if count <= ROW_NOTE_CHARS then shown[#shown + 1] = ch end
+                    end
+                    if count > ROW_NOTE_CHARS then
+                        note = table.concat(shown) .. "..."
+                        row.fullNote = ns.FilterNote(e.note)
+                    end
+                    sub = sub .. " - " .. note
                 end
                 row.sub:SetText(sub)
                 row.delta:SetText((e.weight == 0 or e.skip) and "0" or ns.FormatNumber(e.share, true))   -- its part of the episode: the rows add up to the score
