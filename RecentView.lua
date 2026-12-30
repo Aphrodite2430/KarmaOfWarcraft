@@ -499,7 +499,8 @@ function ns.BuildRecentView(f, sk)
                 local together
                 if e.tradeEvent then
                     local ev = e.tradeEvent
-                    together = (ev.zone and string.format(L["Trade in %s"], ev.zone) or L["trade completed"]) .. "  -  " .. ns.Runs.When(ev.t or 0)
+                    together = (ev.zone and string.format(L["Trade in %s"], ev.zone) or L["trade completed"])
+                        .. ((ev.n or 1) > 1 and (" (x" .. ev.n .. ")") or "") .. "  -  " .. ns.Runs.When(ev.t or 0)
                 else
                     together = (e.secs < ns.MinSharedSecs() and e.trade) and L["trade completed"]
                         or (e.secs < 60 and L["less than a minute together"])
