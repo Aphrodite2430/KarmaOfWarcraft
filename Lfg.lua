@@ -34,14 +34,18 @@ local function Render(fs, key, resultID)
     local text
     if rowSolo[fs] then
         local score, count = ns.GetScore(key)
-        if count > 0 then
+        if ns.Blacklist and ns.Blacklist.Listed(key) then
+            text = "|cffffd100Karma|r |cffff3333" .. L["Blacklist"] .. "|r"
+        elseif count > 0 then
             text = "|cffffd100Karma|r " .. ns.ColorScore(score, 12, count)
         else
             text = "|cffffd100Karma|r " .. (ns.WordScaleOn() and ns.NoKarma() or "|cffffffff-|r")
         end
     else
         local avg = resultID and groupAvg[resultID]
-        if avg and avg.known > 0 then
+        if avg and avg.blacklist then
+            text = string.format("|cffffd100%s|r |cffff3333%s|r |cffb0b0b0(%d/%d)|r", L["Avg"], L["Blacklist"], avg.known, avg.total)
+        elseif avg and avg.known > 0 then
             text = string.format("|cffffd100%s|r %s |cffb0b0b0(%d/%d)|r", L["Avg"], ns.ColorScore(avg.score, 12, avg.known), avg.known, avg.total)
         else
             text = "|cffffd100" .. L["Avg"] .. "|r " .. (ns.WordScaleOn() and ns.NoKarma() or "|cffffffff-|r")
@@ -286,7 +290,7 @@ local function OnTooltip(...)
                 if #lines == 0 then return end
                 x = ColumnX(lines)
                 EnsureWidth(tip, x + COLUMN)
-                local now, known, sum = time(), 0, 0
+                local now, known, sum, anyListed = time(), 0, 0, false
                 if now - tipBudgetAt >= 60 then tipBudget, tipBudgetAt = 30, now end
                 local top = tip:GetTop() or lines[1].top
                 local names = {}
@@ -302,7 +306,11 @@ local function OnTooltip(...)
                     names[#names + 1] = line.name
                     if key and key ~= ns.me then
                         local score, count = ns.GetScore(key)
-                        if count > 0 then
+                        if ns.Blacklist and ns.Blacklist.Listed(key) then
+                            anyListed = true
+                            known, sum = known + 1, sum + score
+                            fs:SetText("|cffff3333" .. L["Blacklist"] .. "|r")
+                        elseif count > 0 then
                             known, sum = known + 1, sum + score
                             fs:SetText(ns.ColorScore(score, 12, count, false, true))
                         else
@@ -315,7 +323,7 @@ local function OnTooltip(...)
                 end
                 if resultID then
                     local avg = known > 0 and (sum / known) or 0
-                    groupAvg[resultID] = { score = avg, known = known, total = #lines }
+                    groupAvg[resultID] = { score = avg, known = known, total = #lines, blacklist = anyListed }
                     Lfg.Refresh()
                 end
                 sample.tip = string.format("member lines found: %d (%s), result %s", #lines, table.concat(names, ", "):gsub("|", "||"), tostring(resultID))

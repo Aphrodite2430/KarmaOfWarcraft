@@ -125,7 +125,7 @@ function ns.DebugReport()
         Add("Reviewers: pseudonyms %d, ignored %d", na, ni)
     end
     if ns.Blacklist then
-        Add("Community blacklist (pasted by the player, local only): %s | %d names", ns.Blacklist.Enabled() and "on" or "off", ns.Blacklist.Count())
+        Add("Blacklist (written by the player, local only): %d names", ns.Blacklist.Count())
     end
     do
         local G = ns.Guids

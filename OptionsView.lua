@@ -30,7 +30,7 @@ function ns.BuildOptionsView(f, sk)
         { id = "theme", label = L["Theme"] },
         { id = "access", label = L["Accessibility"] },
         { id = "ignored", label = L["Ignored reviewers"] },
-        { id = "blacklist", label = L["Community blacklist"] },
+        { id = "blacklist", label = L["Blacklist"] },
         { id = "experimental", label = L["Experimental"] },
         { id = "report", label = L["Links and reports"] },
     }
@@ -402,21 +402,46 @@ function ns.BuildOptionsView(f, sk)
         ig.rebuild()
     end
 
-    ---------------------------------------------------------------- Community blacklist
-    -- The text pasted here is only stored on this computer (in the saved variables). It is not read, checked or sent.
+    ---------------------------------------------------------------- Blacklist
+    -- The text written here is only stored on this computer (in the saved variables). One name per line.
     do
         local bl = NewPage("blacklist")
         local function Store()
-            ns.db.blacklist = ns.db.blacklist or { enabled = false, text = "" }
+            ns.db.blacklist = ns.db.blacklist or { text = "" }
             return ns.db.blacklist
         end
-        Note(bl, L["A list from a community that you paste here. It stays on this computer only: it is not sent to anyone and it is not part of any karma."])
-        Check(bl, "blacklistOn", L["Use the community blacklist"], L["Turn the function on or off. The text you pasted is kept either way."],
-            function() return Store().enabled == true end,
-            function(v) Store().enabled = v and true or false end)
-        local heading = Heading(bl, L["Paste the text of the list here, then press Save."])
+        local intro = sk:Text(bl.frame, 13, "text")
+        intro:SetPoint("TOPLEFT", 6, bl.y)
+        intro:SetWidth(PAGE_W - 12)
+        intro:SetWordWrap(true)
+        intro:SetJustifyV("TOP")
+        intro:SetText(L["You can write here the people you do not want to play with. You will be warned when you are in a group with them or when they are in the Group Finder."])
+        -- the last words of the sentence end with a link that opens the page of the links
+        local lineY = bl.y - 48
+        local before = sk:Text(bl.frame, 13, "text")
+        before:SetPoint("TOPLEFT", 6, lineY)
+        before:SetText(L["For a list of players known for bad behaviour visit"])
+        local link = CreateFrame("Button", nil, bl.frame)
+        link:SetHeight(18)
+        local linkText = sk:Text(link, 13, "accent")
+        linkText:SetPoint("LEFT", 0, 0)
+        linkText:SetText(L["Discord"])
+        link:SetWidth(math.max(40, (tonumber(linkText:GetStringWidth()) or 50) + 2))
+        link:SetPoint("LEFT", before, "RIGHT", 6, 0)
+        link:SetScript("OnClick", function() p:ShowCategory("report") end)
+        link:SetScript("OnEnter", function(self) linkText:SetText(sk.hex("text") .. L["Discord"] .. "|r") end)
+        link:SetScript("OnLeave", function(self) linkText:SetText(L["Discord"]) end)
+        Tip(link, L["Discord"], L["Opens the page with the links."])
+        bl.link = link
+        bl.y = lineY - 30
+        local hint = sk:Text(bl.frame, 12, "muted")
+        hint:SetPoint("TOPLEFT", 6, bl.y)
+        hint:SetWidth(PAGE_W - 12)
+        hint:SetWordWrap(true)
+        hint:SetText(L["One name per line, as Name Surname. A listed player gets a report of -750 and is shown as Blacklist instead of the karma. It stays until you remove the name. The list stays on this computer."])
+        bl.y = bl.y - 52
         local BOX_H = 300
-        local top = bl.y - 4
+        local top = bl.y
         local box = sk:Panel(bl.frame)
         box:SetPoint("TOPLEFT", 6, top)
         box:SetSize(PAGE_W - 12, BOX_H)
@@ -435,30 +460,28 @@ function ns.BuildOptionsView(f, sk)
         local status = sk:Text(bl.frame, 12, "muted")
         status:SetPoint("TOPLEFT", 6, top - BOX_H - 40)
         status:SetWidth(PAGE_W - 12)
-        local function Lines(text)
-            local n = 0
-            for line in string.gmatch(text or "", "[^\r\n]+") do
-                if line:find("%S") then n = n + 1 end
-            end
-            return n
-        end
         local function Status()
-            status:SetText(string.format(L["Saved on this computer: %d lines."], Lines(Store().text)))
+            local n = ns.Blacklist and ns.Blacklist.Count() or 0
+            status:SetText(string.format(L["Saved on this computer: %d names."], n))
+        end
+        local function After()
+            edit:ClearFocus()
+            Status()
+            if ns.RefreshWindow then pcall(ns.RefreshWindow) end
+            if ns.CheckGroup then ns.CheckGroup() end
         end
         local save = sk:Button(bl.frame, 140, 24, L["Save"])
         save:SetPoint("TOPLEFT", 6, top - BOX_H - 10)
         save:SetScript("OnClick", function()
             Store().text = edit:GetText() or ""
-            edit:ClearFocus()
-            Status()
+            After()
         end)
         local clear = sk:Button(bl.frame, 180, 24, L["Empty the list"])
         clear:SetPoint("LEFT", save, "RIGHT", 8, 0)
         clear:SetScript("OnClick", function()
             Store().text = ""
             edit:SetText("")
-            edit:ClearFocus()
-            Status()
+            After()
         end)
         bl.height = -top + BOX_H + 70
         bl.rebuild = function()

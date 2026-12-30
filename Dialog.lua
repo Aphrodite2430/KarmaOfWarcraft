@@ -761,10 +761,12 @@ local function Build(sk, id)
                 local title = e.cat.label
                 if e.mine then
                     title = title .. "  " .. sk.hex("accent") .. "[" .. L["You"] .. "]|r"
+                elseif e.blacklist then
+                    title = title .. "  " .. sk.hex("muted") .. e.reviewer .. "|r"
                 elseif e.reviewer and ns.ReviewerLabel then
                     title = title .. "  " .. sk.hex("muted") .. ns.ReviewerLabel(e.reviewer) .. "|r"
                 end
-                row.reviewer, row.armed = (not e.mine) and e.reviewer or nil, false
+                row.reviewer, row.armed = (not e.mine and not e.blacklist) and e.reviewer or nil, false
                 row.aliasTip = row.reviewer and L["The pseudonym exists only on this computer. The number after ~ is the reviewer's karma, rounded to the nearest hundred."] or nil
                 row.ignore:SetShown(row.reviewer ~= nil)
                 row.ignore:SetText(L["Ignore"])

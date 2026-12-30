@@ -12,7 +12,16 @@ local function Check()
             local ok, key = pcall(ns.UnitKey, unit)
             if ok and key then
                 if ns.Sync then ns.Sync.Query(key) end
-                if ns.db.settings.warn and not warned[key] then
+                local listed = ns.Blacklist and ns.Blacklist.Listed(key)
+                if listed then
+                    if not warned[key] then
+                        warned[key] = true
+                        local text = string.format(L["Blacklist warning: %s is in your group."], ns.ShortName(key))
+                        ns.Print("|cffff3333" .. text .. "|r")
+                        if UIErrorsFrame then UIErrorsFrame:AddMessage(text, 1, 0.2, 0.2) end
+                        if SOUNDKIT then PlaySound(SOUNDKIT.RAID_WARNING) end
+                    end
+                elseif ns.db.settings.warn and not warned[key] then
                     local score, count, top = ns.GetScore(key)
                     if count > 0 and score <= ns.db.settings.threshold then
                         warned[key] = true

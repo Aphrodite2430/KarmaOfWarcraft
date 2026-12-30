@@ -3,13 +3,15 @@
 ## 0.40.0 (branch `claude/community-blacklist`, not released)
 
 ### Added
-- Options: new category **Community blacklist**, with a switch to turn the function on or off and an area to paste the
-  text of a list. The text is saved only on this computer (in the saved variables), is not checked yet, is not sent to
-  anyone and is removed by *Delete my data*.
-- The text is read: **one name per line** ("Name Surname"; blank and invalid lines are skipped). When the function is on, a
-  listed player shows "On the community blacklist" in red in the tooltip and in the player window. A listed character that was
-  renamed is still recognized through the game's own identifier that the addon already keeps on this computer ("..., as
-  Old Name"). It never counts in a karma and is never sent. `/karma data` and the debug report count the names.
+- **Blacklist** (options, new category). The player writes the people he does not want to play with, one name per line
+  ("Name Surname"). The list stays on this computer: it is never sent, and *Delete my data* removes it.
+- A listed player gets a report of **-750**, reason "Blacklist", from "Blacklist#<line>" (the line of the list), always the
+  first of the history. It is made from the list, not stored: it goes when the name is removed from the list.
+- In the tooltip and in the Group Finder a listed player shows "Blacklist" instead of the karma; a group in the Group
+  Finder with a listed member shows "Avg Blacklist". A warning (chat, screen message, sound) when a listed player is in your
+  group, once, whatever the karma warning setting.
+- A listed character that was renamed is still recognized through the game's own identifier kept on this computer.
+- The options page says where to find lists of players known for bad behaviour: the word Discord opens the links page.
 
 ## 0.39.1
 

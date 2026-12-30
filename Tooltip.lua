@@ -11,12 +11,15 @@ local function Decorate(tooltip)
         local touched = false
         local NONE = ns.NoKarma()                            -- nobody has written a report (yet)
 
+        local listed = ns.Blacklist and ns.Blacklist.Describe(key)
+        if listed then tooltip:AddLine("|cffff3333" .. listed .. "|r"); touched = true end   -- instead of the karma
+
         local score, count, top, same, outside = ns.GetScore(key)
-        if count == 0 then
+        if not listed and count == 0 then
             tooltip:AddLine(string.format(L["Karma: %s"], NONE))
             touched = true
         end
-        if count > 0 then
+        if not listed and count > 0 then
             ns.CacheProfile(key, unit)
             local words, numbers = ns.TooltipKarma(score, count, top, same, outside)
             if words then tooltip:AddLine(words) end
@@ -27,9 +30,6 @@ local function Decorate(tooltip)
             end
             touched = true
         end
-
-        local listed = ns.Blacklist and ns.Blacklist.Describe(key)
-        if listed then tooltip:AddLine(listed, 1, 0.3, 0.3, true); touched = true end
 
         -- the player's guild
         local gname = ns.UnitGuild(unit)

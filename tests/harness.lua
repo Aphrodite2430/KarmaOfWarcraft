@@ -2322,43 +2322,68 @@ do  -- the search results scroll too
     ns.SearchResults = realResults
 end
 
-do  -- community blacklist page: switch and pasted text kept locally, nothing sent
+
+do  -- blacklist
+    local B = ns.Blacklist
+    local saved = ns.db.blacklist
     local win2 = ns.BuildOptionsView(CreateFrame(), ns.NewSkin("modern-gold"))
     local okb, errb = xpcall(function() win2:ShowCategory("blacklist"); win2:Refresh() end, debug.traceback)
     check("blacklist page opens", okb, errb)
-    check("blacklist menu entry exists", win2.menu.blacklist ~= nil)
-    local cb = win2.controls.blacklistOn
-    check("blacklist: off by default", cb ~= nil and not (ns.db.blacklist and ns.db.blacklist.enabled))
-    click(cb, true)
-    check("blacklist: the switch turns it on", ns.db.blacklist and ns.db.blacklist.enabled == true)
-    click(cb, false)
-    check("blacklist: the switch turns it off", ns.db.blacklist.enabled == false)
-    ns.db.blacklist.text = "line one\nline two\n\nline three"
-    local f = io.open(A .. "Sync.lua", "r"); local sync = f and f:read("*a") or ""; if f then f:close() end
-    check("blacklist: the sync does not know it", #sync > 1000 and not sync:lower():find("blacklist"))
-    ns.DeleteMyData()
-    check("blacklist: delete my data removes the text", ns.db.blacklist == nil)
-end
-
-do  -- community blacklist: one name per line, matched by name and by the identifier we keep
-    local B = ns.Blacklist
-    local saved = ns.db.blacklist
-    ns.db.blacklist = { enabled = false, text = "Nestea Forever\n  Grevus Mini  \n\nOnlyOne\nCaïus Mortikus\nbad;line Here\nNestea Forever" }
+    check("blacklist menu entry exists and has no switch", win2.menu.blacklist ~= nil and win2.controls.blacklistOn == nil)
+    local okl = pcall(function() win2:ShowCategory("blacklist"); local pg = win2 end)
+    ns.db.blacklist = { text = "Nestea Forever\n  Grevus Mini  \n\nOnlyOne\nCaïus Mortikus\nbad;line Here\nNestea Forever" }
     check("blacklist: counts the names (blank, one-word, duplicate and ; lines skipped)", B.Count() == 3, B.Count())
-    check("blacklist: off means nobody is listed", B.Listed("Nestea-Forever") == nil and B.Describe("Nestea-Forever") == nil)
-    ns.db.blacklist.enabled = true
-    check("blacklist: a listed name", B.Listed("Nestea-Forever") == true and B.Describe("Nestea-Forever") == "On the community blacklist")
+    check("blacklist: a listed name and its line", select(1, B.Listed("Nestea-Forever")) == true and select(3, B.Listed("Nestea-Forever")) == 1 and select(3, B.Listed("Grevus-Mini")) == 2)
+    check("blacklist: the line is the line of the text", select(3, B.Listed("Caïus-Mortikus")) == 5, tostring(select(3, B.Listed("Caïus-Mortikus"))))
     check("blacklist: spaces and case do not matter", B.Listed("grevus-mini") == true)
     check("blacklist: somebody else is not listed", B.Listed("Nobody-Here") == nil and B.Listed("Onlyone") == nil)
+    check("blacklist: the text for the tooltip", B.Describe("Nestea-Forever") == "Blacklist" and B.Describe("Nobody-Here") == nil)
+    -- the report
+    local sc, cnt = ns.GetScore("Nestea-Forever")
+    check("blacklist: a report of -750 (karma 250, one report)", sc == 250 and cnt == 1, sc .. "/" .. cnt)
+    local votes = ns.GetVotes("Nestea-Forever")
+    check("blacklist: it is the first of the list, from Blacklist#line", #votes == 1 and votes[1].blacklist and votes[1].reviewer == "Blacklist#1" and votes[1].cat.label == "Blacklist" and votes[1].share == -750 and votes[1].mine == false)
+    check("blacklist: Blacklist#line for another line", ns.GetVotes("Grevus-Mini")[1].reviewer == "Blacklist#2")
+    check("blacklist: nothing stored in the database", ns.db.votes["Nestea-Forever"] == nil and (ns.Store("Nestea-Forever")["Nestea-Forever"] == nil))
+    -- added to the real reports, first in the list
+    ns.db.votes["Grevus-Mini"] = { ["Someone-One"] = { cat = "toxic", t = 100, c = 100 } }
+    local v2 = ns.GetVotes("Grevus-Mini")
+    check("blacklist: first of two reports", #v2 == 2 and v2[1].blacklist == true and not v2[2].blacklist)
+    ns.db.votes["Grevus-Mini"] = nil
     -- renamed: the identifier we keep links the new name to the listed one
     ns.db.guids = ns.db.guids or {}; ns.db.guidKeys = ns.db.guidKeys or {}
     ns.db.guids["0ABC0001"] = { k = "Fresh-Name", names = { "Grevus-Mini", "Fresh-Name" }, s = "6941", t = 1 }
     ns.db.guidKeys["Fresh-Name"] = "0ABC0001"
-    local ok, via = B.Listed("Fresh-Name")
-    check("blacklist: a renamed character is still recognized", ok == true and via == "Grevus-Mini" and B.Describe("Fresh-Name"):find("as") ~= nil)
+    local ok, via, line = B.Listed("Fresh-Name")
+    check("blacklist: a renamed character is still recognized", ok == true and via == "Grevus-Mini" and line == 2 and B.Describe("Fresh-Name"):find("as") ~= nil)
     ns.db.guids["0ABC0001"], ns.db.guidKeys["Fresh-Name"] = nil, nil
+    -- removed from the text: the report goes
+    ns.db.blacklist.text = "Grevus Mini"
+    local sc2, cnt2 = ns.GetScore("Nestea-Forever")
+    check("blacklist: removing the name removes the report", cnt2 == 0 and sc2 == ns.BASE_KARMA and B.Listed("Nestea-Forever") == nil and #ns.GetVotes("Nestea-Forever") == 0)
+    -- save and empty buttons
+    local f = io.open(A .. "Sync.lua", "r"); local sync = f and f:read("*a") or ""; if f then f:close() end
+    check("blacklist: the sync does not know it", #sync > 1000 and not sync:lower():find("blacklist"))
+    -- the group warning: once, whatever the warning setting
+    ns.db.blacklist.text = "Bad Guy"
+    local realPrint2, seen = ns.Print, {}
+    ns.Print = function(m) seen[#seen + 1] = m end
+    local oldWarn = ns.db.settings.warn
+    ns.db.settings.warn = false
+    local oldIn, oldRaid, oldNum = IsInGroup, IsInRaid, GetNumGroupMembers
+    IsInGroup, IsInRaid, GetNumGroupMembers = function() return true end, function() return false end, function() return 3 end
+    grp.in_group, grp.members = true, { "Bad Guy", "Good Guy" }
+    ns.CheckGroup(); ns.CheckGroup()
+    IsInGroup, IsInRaid, GetNumGroupMembers = oldIn, oldRaid, oldNum
+    local n = 0; for _, m in ipairs(seen) do if m:find("Blacklist warning") and m:find("Bad") then n = n + 1 end end
+    check("blacklist: a warning, once, when a listed player is in the group", n == 1, n)
+    local other = 0; for _, m in ipairs(seen) do if m:find("Good") then other = other + 1 end end
+    check("blacklist: nobody else is warned about", other == 0)
+    grp.in_group, grp.members = false, {}
+    ns.Print, ns.db.settings.warn = realPrint2, oldWarn
     ns.db.blacklist.text = "Nestea Forever"
-    check("blacklist: the text is read again when it changes", B.Count() == 1 and B.Listed("Grevus-Mini") == nil)
+    ns.DeleteMyData()
+    check("blacklist: delete my data removes the text", ns.db.blacklist == nil and B.Count() == 0)
     ns.db.blacklist = saved
 end
 print(string.format("%d checks passed, %d failed", pass, fail))
