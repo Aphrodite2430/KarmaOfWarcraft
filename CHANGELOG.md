@@ -1,5 +1,168 @@
 # Changelog
 
+## 0.38.2
+
+### Fixed
+- **False "renamed character" notices in raids.** When a player joins a group, the game gives the name "Unknown" for a
+  moment, until the data arrives. The addon took it for a name, and when the real one came it announced "X is the same
+  character as Unknown". Now a unit without a name has no key at all (this also stops the "Unknown" player from being
+  recorded as someone you played with, in the recent activities and in the profiles), and a name without a surname is
+  never used to follow a character. What 0.38.0 and 0.38.1 had stored with that name (identifiers, renames, the fake
+  played-with entry, the fake activity member) is cleaned once, at the first login.
+- The play time that those false renames had carried to real players is not taken back (it was a few minutes each).
+
+### Changed
+- **The players played with are remembered up to 1500** (was 500). A raid of 40 filled the old limit in a few nights and
+  the oldest players, still inside the 14 days in which they can be rated, were dropped.
+
+## 0.38.1
+
+### Changed
+- **Everybody is asked again for the consent.** The text of the sharing window was incomplete before 0.38.0 (it did
+  not mention the requests with the names you look up), so an answer given to it is not an answer to the new text.
+  At the first login with this version the window comes back, the chat explains why, and **nothing is shared or
+  received until you answer** (also for those who had said no). From now on the consent has a version number: it is
+  asked again only when the text changes because of what is sent.
+- `/karma sync on` and the option *Share reports with other users*, when there is no answer yet, open the window
+  instead of accepting without showing the text.
+
+## 0.38.0
+
+### Changed
+- **The consent window now says everything that is sent.** Besides your reports, the addon sends *requests* that ask
+  the other users for the reports about a name (when you look at a player, join a group or open a window), so they can
+  see which names you looked up. The window said "nothing else": it was incomplete. The text is longer, the window
+  taller, and the four translations are rewritten. Whoever accepted before keeps the answer; `/karma debug consent`
+  shows the window again.
+- **The identifiers of the characters are kept for good.** They are what lets the addon follow a character through a
+  rename, so nothing expires (only a safety limit of 20000, so that the saved file cannot grow without end). *Delete my
+  data* still removes them. Every identifier now remembers all the names it was seen with.
+- **The window that asks for the debug report is periodic, not tied to a rename.** At most once every three days (the
+  first one a day after the first start), at a quiet moment, to collect as much data as possible. It can still be turned
+  off with *Don't ask again* or in the options.
+
+### Added
+- **Your own reports follow your character through a rename.** The addon ties the character to its identifier (on
+  your computer only). After a rename, the reports you wrote with the old name are still recognised as yours: they are
+  marked in the history, counted in `/karma data`, shown in the tooltip and in the recent players, and the player
+  page says "You already reported X with your previous name Y". They cannot be edited or withdrawn with the new name
+  (the other users know them under the old one), and they are not sent again.
+- The debug report says how many of your reports are under a former name and how many names are known for your
+  character.
+
+## 0.37.0
+
+### Added
+- **Renamed characters are recognised, on your computer only.** The game has an identifier for each character that does
+  not change with the name. The addon now remembers, locally, which identifier went with which name for the players you
+  meet (groups, trades, tooltips, targets). If the same identifier appears with another name, the chat says so, the
+  player page shows *Formerly X* (and the old name's page shows *Now Y*), and the time you played with the old name is
+  carried over to the new one, so you can still rate the person you played with. The shared reports are not touched:
+  they stay with the name they were written for. Nothing about this is sent. If a name is taken by somebody else, the
+  note is dropped. Identifiers are forgotten after 90 days without seeing the player (at most 1500).
+- **A window that asks you to send the debug report** (beta only). At most once a week, at a quiet moment (not in
+  combat, in a group or in an instance), and sooner when a rename is noticed. It only opens the report page; nothing is
+  sent by the addon. *Don't ask again* in the window, or the new option in General, turns it off.
+- **Debug report**: what the game gave for the identifier of each kind of unit (readable, hidden, missing; self, group,
+  trade, looked at), the shape of the identifier (never its value), the renames and name changes noticed, and the state
+  of the request window.
+- `/karma data` shows how many identifiers and renames are stored; *Delete my data* removes them.
+
+### Changed
+- Docs: `docs/PRIVACY.md` and `docs/FAQ.md` describe the identifiers and the window.
+
+## 0.36.0
+
+### Fixed
+- **A raid of 40 made every incoming report expensive.** Each report that arrived while you were in a group, and each
+  roster event, checked the whole group again (every member and their score). The check is now asked for many times
+  but runs once, a second after the first request: 1600 reports from 40 users cost 23 ms instead of 680 ms in the
+  simulation. The measurements and the method are in `docs/PERFORMANCE.md`; the script is `tests/perf_raid.lua`.
+
+### Added
+- **The protocol is written down** (`docs/PROTOCOL.md`): every message with its fields, the limits, the rules for
+  changing it (additions only, tolerant receivers, stable category ids, fixed channel), the support window (two
+  release versions) and the plan for the freeze at 1.0.0.
+- **Categories this version does not know are stored, not counted.** A report with a category added by a newer version
+  is kept (if the id is well formed) and does not change any score or list; it counts as soon as the addon is updated.
+  Before, it was dropped.
+- **The limit of stored reports per sender is 1000 (was 300) and the oldest is replaced.** Before, at the limit the new
+  reports of that sender were refused, so a very active reviewer disappeared exactly when they were most active. Now
+  the oldest report of that sender is replaced by the new one; the chat says it once per session and asks to report it
+  on Discord with the debug report, so that we can review the limit. The debug report counts the replacements.
+- The tests are in the repository (`tests/harness.lua`, run from `tests` with `texlua harness.lua`; also
+  `RESTORED=1 texlua harness.lua`).
+- Tests with the messages of every version out there ("golden messages") that every new version must read.
+
+## 0.35.1
+
+### Fixed
+- **Trades: one row per player.** Every trade window with the same player made a new row in the *Trades* section. Now
+  a player is listed once, however many trades you make with them; more trades only refresh the row (time and place) and the place shows how many: *Trade in Ironforge (x4)*.
+  A new row is made again only after the same time that has to pass before a rated player is offered again (1 day,
+  7 days for your guild). Rows made by the older version are shown once too, and the "x" hides all of them.
+
+## 0.35.0
+
+### Added
+- **A notice in the chat when a newer version is available.** The addon cannot look at CurseForge, so the users tell
+  each other: with sharing on, each client sends its version number (message `3;V;<version>`, at the login sync and
+  every two hours). When two different users report a newer version, the chat says so once, and again at the next
+  login until you update. A made-up number is limited: it must be well formed, at most one major version ahead and
+  come from two users. Older clients ignore the message. The debug report shows what was seen.
+
+## 0.34.0
+
+### Added
+- **Pseudonyms for reviewers.** In the history of a player, each report written by somebody else shows the reviewer as
+  a classic creature and four digits (`Murloc#0014`, `Gnoll#7302`...) and their karma rounded to the nearest hundred
+  (`~1200`). The pseudonym is made on your computer from your own secret: nobody else sees the same one for the same
+  person, and no name can be recovered from it. The karma is rounded on purpose, so that it does not point to a person.
+- **What a player tends to write.** On the page of a player: *Tends to leave reports: Positive (9/10)* or *Negative*,
+  counting the reports of that kind out of all the reports of that player that you have received; a tie counts as
+  positive. It does not change when you ignore somebody.
+- **Ignore a reviewer.** A button on each report of somebody else (click twice). Their reports are hidden and left out
+  of every score you see; the page says how many are hidden. The options have a new page, *Ignored reviewers*, with
+  the list by pseudonym and *Stop ignoring*. Ignoring works on the pseudonym, never on a name, so it cannot be used to
+  find out who wrote a report. Everything stays on your computer.
+- *Delete my data* also forgets the pseudonyms and the ignored reviewers.
+
+## 0.33.0
+
+### Added
+- **The saved data has a format number** (`Data.lua`), with a list of steps that bring older data to the current one.
+  The old "threshold reset" is now step 1. If the data comes from a newer version of the addon (after going back to an
+  older one), it is left untouched and the chat says so; a step that fails is reported and does not advance the number.
+  The debug report shows the format.
+- **Delete my data.** `/karma data` shows what is stored (reports, players played with, activities, trades).
+  `/karma data delete`, or the button *Delete my data...* in the general options, asks first and then withdraws your
+  reports from the other users (while sharing is on) and clears everything the addon saved: reports, received reports,
+  players played with, activities, trades, profiles, your list of characters and the secret that ties your reports.
+  The settings stay. Others receive the withdrawal only if they are online.
+
+## 0.32.0
+
+### Added
+- **The recent players divided by activity.** In the *Recent* tab the list is now divided into sections, newest first:
+  one for each dungeon, raid, battleground, arena or group of the open world, then the trades, then *Other players*
+  (met before activities were recorded, or in a short group outside instances). Each section has a heading with the
+  place, the day and time and the number of players, and can be collapsed (the button on the left) or closed (the
+  "x" on the right, on every section). A big raid shows the first players and "N more players" (click to show them);
+  a page that starts inside a section repeats its heading.
+- **One rating per player.** A player who was in several activities appears in each one, but once rated, every place
+  shows what you gave (and when) instead of the buttons; a rating old enough to be asked again shows the buttons again,
+  as before. The "x" of a player's row hides him only in that activity; "Clear the list" hides everybody who is listed, the players you already rated included.
+- **A switch, *By run* / *By player***, next to *Clear the list*: *By player* is the flat list that was there before.
+  The choice is remembered.
+- The buttons at the top of the *Recent* tab take the width of their text, so nothing is cut in other languages
+  or when the numbers between brackets grow.
+- **Links and reports** is now a category of the options, below the experimental options, instead of a separate
+  window (`/karma report` and Shift-click on the minimap button open it). It does not close by itself any more.
+  New button **Reload the interface** (same as `/reload`); the three buttons are above the text of the debug report.
+- **Raids:** an expired lockout (the game keeps it in the list, with the same number, until you enter again) is no
+  longer used to tell raids apart.
+- A first draft of the plan to 1.0.0 is in `docs/ROADMAP-1.0.md`.
+
 ## 0.31.1
 
 ### Changed

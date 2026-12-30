@@ -36,16 +36,16 @@ function ns.BuildRecentView(f, sk)
     p.tab = "recent"
 
     ---------------------------------------------------------------- top: tabs, clear
-    p.tabRecent = sk:Button(p, 150, 24, "")
+    p.tabRecent = sk:Button(p, 120, 24, "")
     p.tabRecent:SetPoint("TOPLEFT", 16, -8)
     p.tabRecent:SetScript("OnClick", function() p.tab = "recent"; p.page = 1; p:Refresh() end)
     ns.Tip(p.tabRecent, L["Recent"], L["Players you were in a group with and have not rated yet."])
-    p.tabRated = sk:Button(p, 190, 24, "")
+    p.tabRated = sk:Button(p, 120, 24, "")
     p.tabRated:SetPoint("LEFT", p.tabRecent, "RIGHT", 6, 0)
     p.tabRated:SetScript("OnClick", function() p.tab = "rated"; p.page = 1; p:Refresh() end)
     ns.Tip(p.tabRated, L["Just rated"], L["Players you rated in the last hour. You can still edit or remove those ratings."])
 
-    p.tabGroup = sk:Button(p, 170, 24, "")
+    p.tabGroup = sk:Button(p, 120, 24, "")
     p.tabGroup:SetPoint("LEFT", p.tabRated, "RIGHT", 6, 0)
     p.tabGroup:SetScript("OnClick", function() p.tab = "group"; p.page = 1; p:Refresh() end)
     ns.Tip(p.tabGroup, L["My group"], L["The karma of the other players in your current group or raid, lowest first."])
@@ -56,15 +56,47 @@ function ns.BuildRecentView(f, sk)
         if not p.clearArmed then                                  -- first click asks, second one does it
             p.clearArmed = true
             p.clear:SetText(L["Click again to clear"])
-            C_Timer.After(5, function() if p.clearArmed then p.clearArmed = false; p.clear:SetText(L["Clear the list"]) end end)
+            p:Layout()
+            C_Timer.After(5, function() if p.clearArmed then p.clearArmed = false; p.clear:SetText(L["Clear the list"]); p:Layout() end end)
             return
         end
         p.clearArmed = false
         p.clear:SetText(L["Clear the list"])
-        ns.Played.ClearRecent()
+        p:Layout()
+        ns.Played.ClearRecent(p.byRun and ns.Runs ~= nil)
+        if p.byRun and ns.Runs then ns.Runs.ClearShown() end
         p:Refresh()
     end)
     ns.Tip(p.clear, L["Clear the list"], L["Hides the players in this list. They come back if you play with them again."])
+
+    -- The widths of the top buttons follow their text (other languages, the numbers between brackets); if they do
+    -- not fit, the padding shrinks
+    local function TextWidth(b)
+        local fs = rawget(b, "label") or (b.GetFontString and b:GetFontString())
+        local w = fs and fs.GetStringWidth and fs:GetStringWidth()
+        return type(w) == "number" and w or 60
+    end
+    function p:Layout()
+        local list = { self.tabRecent, self.tabRated, self.tabGroup }
+        if self.view and self.view:IsShown() then list[#list + 1] = self.view end
+        list[#list + 1] = self.clear
+        local total, avail = 0, (self:GetWidth() or 0) - 32 - 6 * (#list - 1)
+        for _, b in ipairs(list) do total = total + TextWidth(b) end
+        local pad = math.max(10, math.min(28, (avail - total) / #list))
+        for _, b in ipairs(list) do b:SetWidth(math.ceil(TextWidth(b) + pad)) end
+    end
+
+    -- the list of the "Recent" tab: divided by activity (run) or flat
+    p.collapsed, p.expanded = {}, {}
+    p.view = sk:Button(p, 100, 24, "")
+    p.view:SetPoint("RIGHT", p.clear, "LEFT", -6, 0)
+    p.view:SetScript("OnClick", function()
+        p.byRun = not p.byRun
+        ns.db.settings.recentByRun = p.byRun
+        p.page = 1
+        p:Refresh()
+    end)
+    ns.Tip(p.view, L["View"], L["Switch between the list divided by activity (dungeon, raid, group...) and the flat list of players."])
 
     local rule = sk:Text(p, 12, "muted")
     rule:SetPoint("TOPLEFT", 16, -36)
@@ -214,10 +246,57 @@ function ns.BuildRecentView(f, sk)
         local rm = sk:Button(row, 26, 24, "x")
         rm:SetPoint("RIGHT", 0, 0)
         rm:SetScript("OnClick", function()
-            if row.e then ns.Played.Hide(row.e.key); p:Refresh() end
+            local e = row.e
+            if not e then return end
+            if e.sec and e.sec.kind == "run" then ns.Runs.HideMember(e.sec.run, e.key)
+            elseif e.sec and e.sec.kind == "trades" then ns.Runs.HideTrade(e.tradeEvent)
+            else ns.Played.Hide(e.key) end
+            p:Refresh()
         end)
-        ns.Tip(rm, L["Remove from the list"], L["Hides only this player. They come back if you play with them again."])
+        ns.Tip(rm, L["Remove from the list"], function()
+            local e = row.e
+            if e and e.sec and e.sec.kind == "run" then return L["Hides only this player in this activity. They stay in the other places."] end
+            if e and e.sec and e.sec.kind == "trades" then return L["Hides only this trade."] end
+            return L["Hides only this player. They come back if you play with them again."]
+        end)
         row.remove = rm
+
+        -- heading of a section (activity, trades, other players) and the "N more players" line
+        local hd = CreateFrame("Frame", nil, row)
+        hd:SetAllPoints(row)
+        hd.bg = hd:CreateTexture(nil, "BACKGROUND")
+        hd.bg:SetAllPoints()
+        hd.bg:SetColorTexture(1, 1, 1, 0.06)
+        hd.toggle = sk:Button(hd, 26, 24, "-")
+        hd.toggle:SetPoint("LEFT", 0, 0)
+        hd.title = sk:Text(hd, 13, "text")
+        hd.title:SetPoint("TOPLEFT", 36, -4)
+        hd.title:SetWidth(QROW_W - 36 - XBTN_W - 12)
+        hd.title:SetJustifyH("LEFT")
+        hd.meta = sk:Text(hd, 11, "muted")
+        hd.meta:SetPoint("TOPLEFT", 36, -21)
+        hd.meta:SetWidth(QROW_W - 36 - XBTN_W - 12)
+        hd.meta:SetJustifyH("LEFT")
+        hd.close = sk:Button(hd, 26, 24, "x")
+        hd.close:SetPoint("RIGHT", 0, 0)
+        hd.more = CreateFrame("Button", nil, hd)
+        hd.more:SetAllPoints(hd)
+        hd.more:SetScript("OnClick", function() if row.item and row.item.sec then p.expanded[row.item.sec.id] = true; p:Refresh() end end)
+        hd.toggle:SetScript("OnClick", function()
+            local it = row.item
+            if it and it.sec then p.collapsed[it.sec.id] = not p.collapsed[it.sec.id]; p:Refresh() end
+        end)
+        hd.close:SetScript("OnClick", function()
+            local it = row.item
+            if it and it.sec then ns.Runs.HideSection(it.sec); p:Refresh() end
+        end)
+        ns.Tip(hd.toggle, function() return (row.item and row.item.sec and p.collapsed[row.item.sec.id]) and L["Expand"] or L["Collapse"] end, "")
+        ns.Tip(hd.close, function() return (row.item and row.item.sec and row.item.sec.kind == "run") and L["Close this run"] or L["Close this section"] end,
+            function() return (row.item and row.item.sec and row.item.sec.kind == "run")
+                and L["Hides this activity and its players from the list. They stay in the other activities and in the flat list."]
+                or L["Hides everybody in this section from the list. They come back if you play with them again."] end)
+        hd:Hide()
+        row.hd = hd
 
         p.qrows[i] = row
     end
@@ -333,7 +412,16 @@ function ns.BuildRecentView(f, sk)
                 .. " " .. string.format(L["Only players you spent at least %d seconds with, or traded with, are listed."], ns.Played.MIN_LISTED))
             self.empty:SetText(L["Nobody yet. Play in a group and they will show up here."])
         end
-        local pages = math.max(1, math.ceil(#list / perPage))
+        if self.byRun == nil then self.byRun = ns.db.settings.recentByRun ~= false end
+        local runPages, nothing
+        if tab == "recent" and self.byRun and ns.Runs then
+            local byKey = {}
+            for _, e in ipairs(ns.Played.List({})) do byKey[e.key] = e end
+            local sections = ns.Runs.Sections(byKey)
+            runPages = ns.Runs.Pages(sections, self, PER_PAGE_RECENT)
+            nothing = #sections == 0
+        end
+        local pages = runPages and #runPages or math.max(1, math.ceil(#list / perPage))
         self.page = math.max(1, math.min(self.page, pages))
 
         -- group summary: average of the known karmas
@@ -350,32 +438,97 @@ function ns.BuildRecentView(f, sk)
             self.summary:SetText("")
         end
 
-        -- "Recent": quick rows
+        -- "Recent": quick rows (by activity: headings and players; flat: players)
+        local KIND = { party = L["Dungeon"], raid = L["Raid"], pvp = L["Battleground"], arena = L["Arena"], world = L["Group, open world"] }
         for i = 1, PER_PAGE_RECENT do
-            local row, e = self.qrows[i], (tab == "recent") and list[(self.page - 1) * perPage + i] or nil
-            row.e = e or false
-            if e then
+            local row, e, item = self.qrows[i], nil, nil
+            if tab == "recent" then
+                if runPages then item = runPages[self.page] and runPages[self.page][i] or nil
+                else e = list[(self.page - 1) * perPage + i] end
+            end
+            row.item = item or false
+            if item and item.kind ~= "player" then
+                row.e = false
+                row:Disarm()
+                row.name:Hide(); row.far:Hide(); row.remove:Hide()
+                for _, ch in ipairs(row.chips) do ch:Hide() end
+                local sec, hd = item.sec, row.hd
+                hd:Show()
+                hd.more:SetShown(item.kind == "more")
+                if item.kind == "more" then
+                    hd.toggle:Hide(); hd.close:Hide(); hd.meta:SetText("")
+                    hd.title:SetText(sk.hex("muted") .. string.format(L["%d more players. Click to show them."], item.n) .. "|r")
+                else
+                    hd.toggle:Show()
+                    hd.toggle:SetText(self.collapsed[sec.id] and "+" or "-")
+                    local title, meta
+                    if sec.kind == "run" then
+                        local r = sec.run
+                        title = (KIND[r.kind] or L["Activity"]) .. ": " .. tostring(r.name or "?")
+                        if r.diff and r.diff ~= "" and r.kind ~= "world" then title = title .. " (" .. r.diff .. ")" end
+                        meta = ns.Runs.When(r.t0 or 0, r.t1) .. "  -  " .. string.format(L["Players: %d"], #sec.players)
+                    elseif sec.kind == "trades" then
+                        title = L["Trades"]
+                        meta = string.format(L["Players: %d"], #sec.players)
+                    else
+                        title = L["Other players"]
+                        meta = L["Not in a recorded activity: met earlier, or in a short group outside instances."]
+                    end
+                    if item.cont then title = title .. "  " .. sk.hex("muted") .. "(" .. L["continued"] .. ")|r" end
+                    hd.title:SetText(title)
+                    hd.meta:SetText(meta)
+                    hd.close:Show()
+                end
+                row:SetAlpha(1)
+                row:Show()
+            elseif item or e then
+                if row.hd then row.hd:Hide() end
+                row.name:Show(); row.remove:Show()
+                if item then                                         -- a player of a section: seconds of THIS activity
+                    local pe, v = item.p.e, {}
+                    for k, val in pairs(pe) do v[k] = val end
+                    v.sec = item.sec
+                    if item.sec.kind == "run" then v.secs, v.trade = item.p.secs, nil
+                    elseif item.sec.kind == "trades" then v.tradeEvent = item.p.trade end
+                    e = v
+                end
+                row.e = e
                 row:Disarm()
                 local prof = ns.db.profiles[e.key]
                 row.name.l1:SetText(ClassHex(prof and prof.class) .. ns.ShortName(e.key) .. "|r")
-                local together = (e.secs < ns.MinSharedSecs() and e.trade) and L["trade completed"]
-                    or (e.secs < 60 and L["less than a minute together"])
-                    or string.format(L["%d min together"], math.floor(e.secs / 60))
+                local together
+                if e.tradeEvent then
+                    local ev = e.tradeEvent
+                    together = (ev.zone and string.format(L["Trade in %s"], ev.zone) or L["trade completed"])
+                        .. ((ev.n or 1) > 1 and (" (x" .. ev.n .. ")") or "") .. "  -  " .. ns.Runs.When(ev.t or 0)
+                else
+                    together = (e.secs < ns.MinSharedSecs() and e.trade) and L["trade completed"]
+                        or (e.secs < 60 and L["less than a minute together"])
+                        or string.format(L["%d min together"], math.floor(e.secs / 60))
+                end
                 local guild = e.guild and ("<" .. e.guild .. ">  ") or ""
                 local again = e.ratedAgo and ("  -  " .. string.format(L["rated %s ago"], ns.FormatDays(e.ratedAgo))) or ""
                 row.name.l2:SetText(guild .. together .. again)
-                -- too far in level (or unknown): listed, but no rating buttons
+                -- already rated (one rating per player, the same in every activity): no buttons, only what was given
+                local done = e.rated and not e.ratedAgo
                 local why = e.levelProblem
-                for _, ch in ipairs(row.chips) do ch:SetShown(not why) end
-                if why then
+                for _, ch in ipairs(row.chips) do ch:SetShown(not why and not done) end
+                if done then
+                    local mine = ns.MyVote(ns.db.votes[e.key])
+                    local cat = mine and ns.CAT_BY_ID[mine.cat]
+                    row.far:SetText(string.format(L["Rated: %s"], cat and cat.label or "?") .. (mine and ("  -  " .. ns.TimeAgo(mine.t)) or ""))
+                    row.far:Show()
+                elseif why then
                     row.far:SetText(why == "unknown" and L["Level unknown: can't be rated."]
                         or string.format(L["More than %d levels away: can't be rated."], ns.LevelRange()))
                     row.far:Show()
                 else
                     row.far:Hide()
                 end
+                row:SetAlpha(done and 0.75 or 1)
                 row:Show()
             else
+                row.e = false
                 row:Hide()
             end
         end
@@ -421,7 +574,11 @@ function ns.BuildRecentView(f, sk)
         self.hdrQuick:SetShown(tab == "recent")
         self.clear:SetShown(tab == "recent")
         self.clear:SetEnabled(#recent > 0)
-        if #list == 0 then self.empty:Show() else self.empty:Hide() end
+        self.view:SetShown(tab == "recent")
+        self.view:SetText(self.byRun and L["By run"] or L["By player"])
+        self:Layout()
+        local isEmpty = (runPages and nothing) or (not runPages and #list == 0)
+        if isEmpty then self.empty:Show() else self.empty:Hide() end
         self.prev:SetEnabled(self.page > 1)
         self.next:SetEnabled(self.page < pages)
         self.pageText:SetText(pages > 1 and string.format(L["Page %d of %d"], self.page, pages) or "")

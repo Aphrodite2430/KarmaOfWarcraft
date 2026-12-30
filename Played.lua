@@ -72,6 +72,13 @@ function Played.Tick()
     end
 end
 
+-- Seconds that must pass before the same player is offered again (the same for ratings and for trades)
+function Played.ReaskGap(key)
+    local e = ns.db.played and ns.db.played[key]
+    local mine = GetGuildInfo and GetGuildInfo("player")
+    return (e and type(mine) == "string" and mine ~= "" and e.guild == mine) and REASK_GUILD or REASK_OTHER
+end
+
 -- Is a past rating old enough to be asked again? Needs new play (or a trade) after the rating.
 -- Returns stale, seconds together since the rating, traded since the rating.
 local function Restale(e, rated, now)
@@ -95,7 +102,7 @@ function Played.List(opts)
     local minSecs = math.max(opts.minSecs or 0, MIN_LISTED)
     for key, e in pairs(ns.db.played) do
         if ns.PlayedEntry(key) and not (e.hid and (e.t or 0) <= e.hid) then
-            local rated = ns.db.votes[key] and ns.db.votes[key][ns.me]
+            local rated = ns.MyVote(ns.db.votes[key])
             local now = time()
             local stale, secs, traded = false, e.secs or 0, ns.HasRecentTrade(e)
             if rated then
@@ -141,9 +148,10 @@ end
 
 -- "Clear the list": hide everybody who is in the recent players now. They are still counted as played with
 -- (you can still rate them from the search); they come back if you are grouped with them again.
-function Played.ClearRecent()
+function Played.ClearRecent(all)
     local now, n = time(), 0
-    for _, item in ipairs(Played.List({ unrated = true })) do
+    -- all: also the players you rated (the list by activity shows them too)
+    for _, item in ipairs(Played.List(all and {} or { unrated = true })) do
         ns.db.played[item.key].hid = now
         n = n + 1
     end

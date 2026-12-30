@@ -297,6 +297,126 @@ function Runs.Tick()
     end
 end
 
+---------------------------------------------------------------- the recent players divided by activity (used by RecentView)
+local MEMBER_CAP = 8          -- players shown in a section before "N more players"
+
+function Runs.HideRun(run) if run then run.hid = time() end end
+function Runs.HideMember(run, key) if run and key then run.hidden = run.hidden or {}; run.hidden[key] = true end end
+-- hides the trades with that player (there is one row per player)
+function Runs.HideTrade(t)
+    if not t then return end
+    t.hid = true
+    for _, o in ipairs(ns.db.trades or {}) do if o.key == t.key then o.hid = true end end
+end
+
+-- "Clear the list" in the view by activity: hide every activity and trade that is listed now
+function Runs.ClearShown()
+    for _, r in ipairs(Store().list) do
+        if r ~= cur and r ~= world and not r.hid then r.hid = time() end
+    end
+    for _, t in ipairs(ns.db.trades or {}) do t.hid = true end
+end
+
+-- The "x" of a section heading: hides the activity, the trades or the other players that it lists
+function Runs.HideSection(sec)
+    if not sec then return end
+    if sec.kind == "run" then Runs.HideRun(sec.run)
+    elseif sec.kind == "trades" then
+        for _, p in ipairs(sec.players) do if p.trade then Runs.HideTrade(p.trade) end end
+    else
+        for _, p in ipairs(sec.players) do if ns.Played and ns.Played.Hide then ns.Played.Hide(p.key) end end
+    end
+end
+
+-- The sections of the list: byKey is { player key = entry of Played.List }. Players appear in every activity they
+-- were in (at least MinSharedSecs there); the rating is one per player, so an entry says whether it is rated.
+-- Returns { { id, kind = "run" | "trades" | "other", run, players = { { key, e, secs, trade } } } }
+function Runs.Sections(byKey)
+    local out, seen = {}, {}
+    local minSecs = ns.MinSharedSecs and ns.MinSharedSecs() or 30
+    local runs = {}
+    for _, r in ipairs(Store().list) do if not r.hid then runs[#runs + 1] = r end end
+    table.sort(runs, function(a, b) return (a.t1 or 0) > (b.t1 or 0) end)
+    for _, r in ipairs(runs) do
+        local players = {}
+        for key, secs in pairs(r.members or {}) do
+            local e = byKey[key]
+            if e and secs >= minSecs and not (r.hidden and r.hidden[key]) then
+                players[#players + 1] = { key = key, e = e, secs = secs }
+            end
+        end
+        if #players > 0 then
+            table.sort(players, function(a, b) if a.secs ~= b.secs then return a.secs > b.secs end return a.key < b.key end)
+            for _, pl in ipairs(players) do seen[pl.key] = true end
+            out[#out + 1] = { id = "r" .. tostring(r.id), kind = "run", run = r, players = players }
+        end
+    end
+    local trades = {}
+    -- one row per player, whatever the number of trade windows: the newest trade decides
+    local newest = {}
+    for _, t in ipairs(ns.db.trades or {}) do
+        if not newest[t.key] or (t.t or 0) > (newest[t.key].t or 0) then newest[t.key] = t end
+    end
+    for key, t in pairs(newest) do
+        local e = byKey[key]
+        if e and not t.hid then trades[#trades + 1] = { key = key, e = e, secs = 0, trade = t } end
+    end
+    if #trades > 0 then
+        table.sort(trades, function(a, b) return (a.trade.t or 0) > (b.trade.t or 0) end)
+        for _, pl in ipairs(trades) do seen[pl.key] = true end
+        out[#out + 1] = { id = "trades", kind = "trades", players = trades }
+    end
+    local other = {}
+    for key, e in pairs(byKey) do
+        if not seen[key] then other[#other + 1] = { key = key, e = e, secs = e.secs or 0 } end
+    end
+    if #other > 0 then
+        table.sort(other, function(a, b) local ta, tb = a.e.t or 0, b.e.t or 0 if ta ~= tb then return ta > tb end return a.key < b.key end)
+        out[#out + 1] = { id = "other", kind = "other", players = other }
+    end
+    return out
+end
+
+-- Rows of the pages: { kind = "head", sec, cont } | { kind = "player", sec, p } | { kind = "more", sec, n }.
+-- state.collapsed[id] hides the players of a section, state.expanded[id] shows all of them. A heading is never the last
+-- row of a page, and a page that begins in the middle of a section repeats the heading (cont = true).
+function Runs.Pages(sections, state, per)
+    local pages = { {} }
+    local function Put(item)
+        local pg = pages[#pages]
+        if #pg >= per or (item.kind == "head" and not item.cont and #pg >= per - 1) then
+            pg = {}
+            pages[#pages + 1] = pg
+            if item.kind ~= "head" then pg[1] = { kind = "head", sec = item.sec, cont = true } end
+        end
+        pg[#pg + 1] = item
+    end
+    for _, sec in ipairs(sections) do
+        Put({ kind = "head", sec = sec })
+        if not (state.collapsed and state.collapsed[sec.id]) then
+            local shown = #sec.players
+            if sec.kind ~= "other" and not (state.expanded and state.expanded[sec.id]) and shown > MEMBER_CAP then shown = MEMBER_CAP end
+            for i = 1, shown do Put({ kind = "player", sec = sec, p = sec.players[i] }) end
+            if shown < #sec.players then Put({ kind = "more", sec = sec, n = #sec.players - shown }) end
+        end
+    end
+    if #pages > 1 and #pages[#pages] == 0 then pages[#pages] = nil end
+    return pages
+end
+
+-- "Today 21:10-22:05", "Yesterday 20:00-23:10", "28/12 19:30-20:10"
+function Runs.When(t0, t1)
+    local day = function(t) return date("%Y%m%d", t) end
+    local now = time()
+    local label
+    if day(t0) == day(now) then label = L["Today"]
+    elseif day(t0) == day(now - 86400) then label = L["Yesterday"]
+    else label = date("%d/%m", t0) end
+    local out = label .. " " .. date("%H:%M", t0)
+    if t1 and t1 - t0 >= 60 then out = out .. "-" .. date("%H:%M", t1) end
+    return out
+end
+
 ---------------------------------------------------------------- events from other modules
 function Runs.OnReset(name)
     if name then resetAt[name] = time() end
@@ -305,7 +425,19 @@ end
 function Runs.OnTrade(key)
     if not key then return end
     ns.db.trades = ns.db.trades or {}
-    table.insert(ns.db.trades, { t = time(), key = key, zone = Zone() })
+    local now = time()
+    -- one row per player: more trades with the same player only refresh it, until enough time has passed (the same
+    -- time as for offering a rated player again)
+    local last
+    for _, t in ipairs(ns.db.trades) do
+        if t.key == key and (not last or (t.t or 0) > (last.t or 0)) then last = t end
+    end
+    local gap = (ns.Played and ns.Played.ReaskGap and ns.Played.ReaskGap(key)) or 86400
+    if last and now - (last.t or 0) < gap then
+        last.t, last.zone, last.n, last.hid = now, Zone(), (last.n or 1) + 1, nil
+    else
+        table.insert(ns.db.trades, { t = now, key = key, zone = Zone(), n = 1 })
+    end
     stats.trades = stats.trades + 1
     Prune()
 end

@@ -68,7 +68,7 @@ function ns.DebugReport()
     end
     Add("Window: scale=%s pos=%s", tostring(s.windowScale or 1), s.windowPos and table.concat({ tostring(s.windowPos[1]), tostring(s.windowPos[3]), tostring(s.windowPos[4]) }, ",") or "default")
     Add("Settings: consent=%s sync=%s warn=%s (threshold %s) notes=%s lfg=%s remind=%s",
-        s.consent == nil and "not asked" or tostring(s.consent), OnOff(s.sync ~= false), OnOff(s.warn ~= false), tostring(s.threshold), OnOff(s.showNotes ~= false),
+        (s.consent == nil and "not asked" or tostring(s.consent)) .. " (text v" .. tostring(s.consentVersion or 1) .. "/" .. tostring(ns.CONSENT_VERSION) .. ")", OnOff(s.sync ~= false), OnOff(s.warn ~= false), tostring(s.threshold), OnOff(s.showNotes ~= false),
         OnOff(s.lfg ~= false), OnOff(s.remind ~= false))
 
     local libStub = _G.LibStub
@@ -82,6 +82,7 @@ function ns.DebugReport()
             st.channelId and (" (#" .. st.channelId .. ")") or "", st.queued)
         Add("  sent %d, received %d, accepted %d, rate-limited %d, queries in/out %d/%d, errors %d",
             st.sent, st.received, st.accepted, st.dropped, st.queriesIn, st.queriesOut, st.errors)
+        if (st.evicted or 0) > 0 then Add("  reports replaced because a sender reached the limit: %d", st.evicted) end
         Add("  own messages echoed back and ignored: %d | sender name shape seen: %s", st.selfEcho or 0, st.senderShape or "none")
         if st.joinFailed then Add("  PROBLEM: could not join the channel after several tries") end
         if st.locked then Add("  addon messages locked by the game (e.g. in an instance), kept and retried: %d times", st.locked) end
@@ -114,6 +115,49 @@ function ns.DebugReport()
     for _ in pairs(ns.db.played) do played = played + 1 end
     for _ in pairs(ns.db.myChars) do myChars = myChars + 1 end
     for _ in pairs(ns.db.profiles) do profiles = profiles + 1 end
+    Add("Newer version seen: %s | saved: %s", tostring(ns.newerVersion), tostring(ns.db.newerSeen))
+    Add("Data format: %d (this addon %d)%s%s", tonumber(ns.db.dataVersion) or 0, ns.DATA_VERSION or 0,
+        ns.dataFromNewer and " | FROM A NEWER VERSION" or "", ns.dataError and (" | MIGRATION ERROR step " .. ns.dataError.step) or "")
+    do
+        local na, ni = 0, 0
+        for _ in pairs(ns.db.aliases or {}) do na = na + 1 end
+        for _ in pairs(ns.db.ignored or {}) do ni = ni + 1 end
+        Add("Reviewers: pseudonyms %d, ignored %d", na, ni)
+    end
+    do
+        local G = ns.Guids
+        if G then
+            local ids, renames = G.Counts()
+            local parts = {}
+            for _, src in ipairs({ "self", "group", "trade", "look" }) do
+                local s = G.stats[src]
+                parts[#parts + 1] = s and string.format("%s %d ok/%d secret/%d none/%d other", src, s.read, s.secret, s.none, s.other) or (src .. " -")
+            end
+            Add("Character ids (local only): stored %d | renames noted %d | this session: %s", ids, renames, table.concat(parts, " | "))
+            for _, src in ipairs({ "self", "group", "trade", "look" }) do
+                if G.shapes[src] then Add("  id shape from %s: %s", src, G.shapes[src]) end
+            end
+            local former, names = 0, 0
+            local myId = ns.me and ns.db.guidKeys and ns.db.guidKeys[ns.me]
+            local myE = myId and ns.db.guids[myId]
+            if myE then names = #(myE.names or {}) end
+            for _, store in ipairs({ ns.db.votes, ns.db.gvotes }) do
+                for _, byR in pairs(store) do
+                    for reviewer in pairs(byR) do if reviewer ~= ns.me and ns.IsMyName(reviewer) then former = former + 1 end end
+                end
+            end
+            Add("  this character: identifier %s, %d name(s) known | reports of mine under a former name: %d", myE and "known" or "NOT KNOWN", names, former)
+            for _, ev in ipairs(ns.db.guidLog or {}) do
+                Add("  event %s: %s%s via %s (id ends ...%s)", date("%Y-%m-%d %H:%M", ev.t or 0), tostring(ev.kind), ev.mine and " (my character)" or "", tostring(ev.source), tostring(ev.tail))
+            end
+        end
+        local A = ns.DebugAsk
+        if A then
+            local on, n, at = A.Status()
+            Add("Debug request window: %s | shown %d times | last %s | every %d days", on and "on" or "off", n or 0,
+                at and date("%Y-%m-%d %H:%M", at) or "never", A.EVERY / 86400)
+        end
+    end
     Add("Data: players %d (reports %d, from others %d) | guilds %d (reports %d, from others %d)", pt, pr, prr, gt, gr, grr)
     Add("  played-with %d | profiles %d | own characters %d", played, profiles, myChars)
 
@@ -248,73 +292,62 @@ local LINK_LABELS = {                                    -- read at use time, so
     curseforge = function() return L["CurseForge: addon page and comments"] end,
 }
 
-local reportWindow
-
 local function CtrlC(key)
     return key == "C" and ((IsControlKeyDown and IsControlKeyDown()) or (IsMetaKeyDown and IsMetaKeyDown()))
 end
 
--- Only one box is selected at a time: the others lose focus and their highlight.
-local function Deselect(f)
-    for _, row in ipairs(f.rows) do row.edit:ClearFocus(); row.edit:HighlightText(0, 0) end
-    f.debugEdit:ClearFocus(); f.debugEdit:HighlightText(0, 0)
-end
-local function SelectBox(f, edit)
-    Deselect(f)
-    edit:SetFocus()
-    edit:HighlightText()
-    f.status:SetText(L["Selected: now press Ctrl+C."])
-end
-
-local function BuildReport()
-    local sk = ns.NewSkin(ns.ActiveTheme())
-    local f = sk:Window("KarmaOfWarcraftReport")
-    f:SetSize(680, 540)
-    f:SetPoint("CENTER")
-    f:SetFrameStrata("FULLSCREEN_DIALOG")
-    f:SetMovable(true)
-    f:EnableMouse(true)
-    f:RegisterForDrag("LeftButton")
-    f:SetScript("OnDragStart", f.StartMoving)
-    f:SetScript("OnDragStop", f.StopMovingOrSizing)
-    f:Hide()
-    tinsert(UISpecialFrames, f:GetName())
-
-    local function Para(size, kind, w)
+-- The page "Links and reports" of the options: parent is the frame of the page, W its width. Returns { Refresh, height }.
+function ns.BuildReportPage(parent, sk, W)
+    local page = { frame = parent, height = 0 }
+    local f = parent                                   -- (named f below like the old window)
+    f.rows = {}
+    local function Para(size, kind)
         local t = sk:Text(f, size, kind)
-        t:SetWidth(w or 648)
+        t:SetWidth(W - 12)
         t:SetJustifyH("LEFT")
         t:SetJustifyV("TOP")
         t:SetWordWrap(true)
         return t
     end
-    f.intro = Para(13, "text")
-    f.intro:SetPoint("TOPLEFT", 16, -44)
-    f.intro:SetHeight(34)
-    f.status = Para(13, "text")
-    f.status:SetHeight(34)
-    f.debugLabel = Para(12, "muted")
-    f.debugLabel:SetHeight(32)
+    local intro = Para(12, "muted")
+    intro:SetPoint("TOPLEFT", 6, -8)
+    intro:SetHeight(34)
+    local status = Para(12, "text")
+    status:SetHeight(34)
+    local debugLabel = Para(12, "muted")
+    debugLabel:SetHeight(20)
+
+    -- only one box is selected at a time: the others lose focus and their highlight
+    local debugEdit
+    local function Deselect()
+        for _, row in ipairs(f.rows) do row.edit:ClearFocus(); row.edit:HighlightText(0, 0) end
+        if debugEdit then debugEdit:ClearFocus(); debugEdit:HighlightText(0, 0) end
+    end
+    local function SelectBox(edit)
+        Deselect()
+        edit:SetFocus()
+        edit:HighlightText()
+        status:SetText(L["Selected: now press Ctrl+C."])
+    end
 
     -- links: label, read-only box, Copy button
-    f.rows = {}
     for i, link in ipairs(ns.LINKS) do
         local row = { link = link }
         row.label = sk:Text(f, 12, "muted")
         row.label:SetJustifyH("LEFT")
-        row.edit = sk:EditBox(f, 540, 28)
+        row.edit = sk:EditBox(f, W - 112, 28)
         row.edit:SetAutoFocus(false)
         row.edit:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
         row.edit:SetScript("OnEditFocusGained", function(self) self:HighlightText() end)
         row.edit:SetScript("OnEditFocusLost", function(self) self:HighlightText(0, 0) end)
         row.edit:SetScript("OnKeyDown", function(_, key)
-            if CtrlC(key) then f.status:SetText(L["Address copied. Paste it in your browser. This window stays open."]) end
+            if CtrlC(key) then status:SetText(L["Address copied. Paste it in your browser."]) end
         end)
         row.edit:SetScript("OnTextChanged", function(self, user)
             if user then self:SetText(link.url); self:HighlightText() end     -- read-only
         end)
         row.copy = sk:Button(f, 96, 28, "")
-        row.copy:SetScript("OnClick", function() SelectBox(f, row.edit) end)
+        row.copy:SetScript("OnClick", function() SelectBox(row.edit) end)
         f.rows[i] = row
     end
 
@@ -323,83 +356,86 @@ local function BuildReport()
     local edit = CreateFrame("EditBox", nil, scroll)
     edit:SetMultiLine(true)
     edit:SetFontObject(ChatFontNormal)
-    edit:SetWidth(610)
+    edit:SetWidth(W - 40)
     edit:SetAutoFocus(false)
     edit:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
     edit:SetScript("OnEditFocusLost", function(self) self:HighlightText(0, 0) end)
     edit:SetScript("OnKeyDown", function(_, key)
-        if CtrlC(key) then
-            f.status:SetText(L["Debug report copied. This window closes now: this is normal. Paste the report in your message."])
-            C_Timer.After(1.5, function() if f:IsShown() then f:Hide() end end)
-        end
+        if CtrlC(key) then status:SetText(L["Debug report copied. Paste it in your message."]) end
     end)
     edit:SetScript("OnTextChanged", function(self, user)
-        if user and f.text then self:SetText(f.text); self:HighlightText() end   -- read-only
+        if user and page.text then self:SetText(page.text); self:HighlightText() end   -- read-only
     end)
     scroll:SetScrollChild(edit)
-    f.scroll, f.debugEdit = scroll, edit
+    debugEdit = edit
 
-    f.copyDebug = sk:Button(f, 200, 26, "", { primary = true })
-    f.copyDebug:SetPoint("BOTTOMLEFT", 16, 14)
-    f.copyDebug:SetScript("OnClick", function() SelectBox(f, edit) end)
-    f.refresh = sk:Button(f, 120, 26, "")
-    f.refresh:SetPoint("LEFT", f.copyDebug, "RIGHT", 8, 0)
-    f.refresh:SetScript("OnClick", function() ns.ShowReport() end)
-    f.close = sk:Button(f, 120, 26, "")
-    f.close:SetPoint("LEFT", f.refresh, "RIGHT", 8, 0)
-    f.close:SetScript("OnClick", function() f:Hide() end)
-    return f
-end
+    local copyDebug = sk:Button(f, 120, 26, "", { primary = true })
+    local refresh = sk:Button(f, 120, 26, "")
+    refresh:SetScript("OnClick", function() page:Refresh() end)
+    local reload = sk:Button(f, 120, 26, "")
+    reload:SetScript("OnClick", function() if ReloadUI then ReloadUI() end end)
+    ns.Tip(reload, L["Reload the interface"], L["Does the same as typing /reload."])
+    copyDebug:SetScript("OnClick", function() SelectBox(edit) end)
+    page.copyDebug, page.refreshBtn, page.reloadBtn = copyDebug, refresh, reload
 
--- Texts, rows and report: redone at every opening.
-local function RefreshReport(f)
-    f:SetKarmaTitle(L["Links and reports"])
-    f.intro:SetText(L["Click Copy, press Ctrl+C, then paste the address in your browser. Discord is the best place for reports and suggestions."])
-    local y = -84
-    for _, row in ipairs(f.rows) do
-        if row.link.url ~= "" then
-            row.label:ClearAllPoints()
-            row.label:SetPoint("TOPLEFT", 16, y)
-            row.label:SetText(LINK_LABELS[row.link.id]())
-            row.label:Show()
-            row.edit:ClearAllPoints()
-            row.edit:SetPoint("TOPLEFT", 16, y - 18)
-            row.edit:SetText(row.link.url)
-            row.edit:Show()
-            row.copy:ClearAllPoints()
-            row.copy:SetPoint("LEFT", row.edit, "RIGHT", 8, 0)
-            row.copy:SetText(L["Copy"])
-            row.copy:Show()
-        else
-            row.label:Hide(); row.edit:Hide(); row.copy:Hide()
-        end
-        if row.link.url ~= "" then y = y - 56 end
+    local function Fit(b, minW)
+        local fs = rawget(b, "label") or (b.GetFontString and b:GetFontString())
+        local w = fs and fs.GetStringWidth and fs:GetStringWidth()
+        b:SetWidth(math.max(minW, math.ceil((type(w) == "number" and w or 60) + 24)))
     end
-    f.status:ClearAllPoints()
-    f.status:SetPoint("TOPLEFT", 16, y - 2)
-    f.status:SetText(L["Please add the debug report to your message: it helps a lot to find the problem."])
-    f.debugLabel:ClearAllPoints()
-    f.debugLabel:SetPoint("TOPLEFT", 16, y - 42)
-    f.debugLabel:SetText(L["Debug report (no character names, no notes). When you copy it, this window closes by itself: this is normal, not an error."])
-    f.scroll:ClearAllPoints()
-    f.scroll:SetPoint("TOPLEFT", 16, y - 78)
-    f.scroll:SetPoint("BOTTOMRIGHT", -36, 52)
-    f.text = ns.DebugReport()
-    f.debugEdit:SetText(f.text)
-    f.copyDebug:SetText(L["Copy debug report"])
-    f.refresh:SetText(L["Refresh"])
-    f.close:SetText(L["Close"])
-    f:SetHeight(-y + 78 + 190 + 52)
+
+    -- texts, rows and report: redone every time the page is shown
+    function page:Refresh()
+        intro:SetText(L["Click Copy, press Ctrl+C, then paste the address in your browser. Discord is the best place for reports and suggestions."])
+        local y = -48
+        for _, row in ipairs(f.rows) do
+            if row.link.url ~= "" then
+                row.label:ClearAllPoints()
+                row.label:SetPoint("TOPLEFT", 6, y)
+                row.label:SetText(LINK_LABELS[row.link.id]())
+                row.label:Show()
+                row.edit:ClearAllPoints()
+                row.edit:SetPoint("TOPLEFT", 6, y - 18)
+                row.edit:SetText(row.link.url)
+                row.edit:Show()
+                row.copy:ClearAllPoints()
+                row.copy:SetPoint("LEFT", row.edit, "RIGHT", 8, 0)
+                row.copy:SetText(L["Copy"])
+                row.copy:Show()
+                y = y - 56
+            else
+                row.label:Hide(); row.edit:Hide(); row.copy:Hide()
+            end
+        end
+        status:ClearAllPoints()
+        status:SetPoint("TOPLEFT", 6, y - 2)
+        status:SetText(L["Please add the debug report to your message: it helps a lot to find the problem."])
+        debugLabel:ClearAllPoints()
+        debugLabel:SetPoint("TOPLEFT", 6, y - 40)
+        debugLabel:SetText(L["Debug report (no character names, no notes)."])
+        copyDebug:SetText(L["Copy debug report"]); Fit(copyDebug, 120)
+        refresh:SetText(L["Refresh"]); Fit(refresh, 100)
+        reload:SetText(L["Reload the interface"]); Fit(reload, 120)
+        -- the buttons are above the text, so they are in view without scrolling down
+        local by = y - 62
+        copyDebug:ClearAllPoints(); copyDebug:SetPoint("TOPLEFT", 6, by)
+        refresh:ClearAllPoints(); refresh:SetPoint("LEFT", copyDebug, "RIGHT", 8, 0)
+        reload:ClearAllPoints(); reload:SetPoint("LEFT", refresh, "RIGHT", 8, 0)
+        scroll:ClearAllPoints()
+        scroll:SetPoint("TOPLEFT", 6, by - 34)
+        scroll:SetSize(W - 28, 260)
+        page.text = ns.DebugReport()
+        debugEdit:SetText(page.text)
+        page.height = -(by - 34) + 260 + 12
+        Deselect()
+    end
+    return page
 end
 
--- Opens the window with nothing selected (the player chooses with a Copy button)
-local function OpenReport()
+-- /karma report and Shift-click on the minimap button: the options, on the page "Links and reports"
+function ns.ShowReport()
     local ok = pcall(function()
-        reportWindow = reportWindow or BuildReport()
-        RefreshReport(reportWindow)
-        reportWindow:Show()
-        if reportWindow.Raise then reportWindow:Raise() end
-        Deselect(reportWindow)
+        ns.OpenOptions("report")
     end)
     if not ok then                                       -- no window: print the addresses and the report instead
         for _, link in ipairs(ns.LINKS) do
@@ -408,9 +444,7 @@ local function OpenReport()
         for line in ns.DebugReport():gmatch("[^\n]+") do print(line) end
     end
 end
-
-function ns.ShowReport() OpenReport() end
-ns.ShowDebug = ns.ShowReport                              -- the minimap button (Shift-click) opens the same window
+ns.ShowDebug = ns.ShowReport                              -- the minimap button (Shift-click) opens the same page
 
 ---------------------------------------------------------------- calendar probe (temporary, English only)
 -- Tells whether the game calendar can be read on this client, to decide on an automatic seasonal theme.

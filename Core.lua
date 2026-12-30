@@ -156,10 +156,22 @@ function ns.GuildKey(name, ruleset)
     return name .. "#" .. (ruleset or ns.Ruleset())
 end
 
+-- The game gives the name "Unknown" (in the client's language) for a unit whose data has not arrived yet: it is not a name.
+function ns.IsPlaceholderName(n)
+    if type(n) ~= "string" then return false end
+    local l = n:lower()
+    if l == "unknown" then return true end
+    for _, g in ipairs({ UNKNOWNOBJECT, UNKNOWNBEING }) do
+        if type(g) == "string" and g ~= "" and l == g:lower() then return true end
+    end
+    return false
+end
+
 function ns.UnitKey(unit)
     if not unit or not UnitIsPlayer(unit) then return nil end
     local n, r = UnitFullName(unit)
     if ns.issecret(n) or ns.issecret(r) then return nil end
+    if ns.IsPlaceholderName(n) then return nil end
     if (not r or r == "") and GetUnitName then            -- the surname may only be in the full unit name
         local full = GetUnitName(unit, true)
         if type(full) == "string" and not ns.issecret(full) and full:find("[%s%-]") then return ns.FullName(full) end
@@ -310,7 +322,8 @@ local function Entries(key, now, keepExpired, th, isGuild)
     local out = {}
     for reviewer, vote in pairs(ns.Store(key)[key] or {}) do
         local c = ns.CAT_BY_ID[vote.cat]
-        if c then
+        -- the reviewers you ignore do not count and are not listed (yours always do)
+        if c and not (reviewer ~= ns.me and ns.IsIgnored and ns.IsIgnored(reviewer)) then
             local w = ns.AgeWeight(vote.t or vote.c, now)
             if w > 0 or keepExpired then
                 out[#out + 1] = { reviewer = reviewer, vote = vote, c = c, w = w, t = vote.c or vote.t or 0,
@@ -552,7 +565,8 @@ function ns.GetVotes(key)
     for _, e in ipairs(Entries(key, time(), true, th, ns.IsGuildKey(key))) do
         out[#out + 1] = {
             cat = e.c, t = e.vote.t or 0, note = e.vote.note, weight = e.w, share = e.share, skip = e.skip,
-            mine = (e.reviewer == ns.me), same = SameGuild(th, e.vote),
+            mine = ns.IsMyName(e.reviewer), same = SameGuild(th, e.vote),
+            reviewer = e.reviewer,
         }
     end
     table.sort(out, function(a, b) return a.t > b.t end)
@@ -573,6 +587,7 @@ function ns.CacheProfile(key, unit)
     if not key or not unit then return end
     pcall(function()
         if ns.UnitKey(unit) ~= key then return end
+        if ns.Guids then pcall(ns.Guids.Seen, key, unit) end           -- same character under another name?
         local className, classFile = UnitClass(unit)
         local level = UnitLevel(unit)
         local guild = GetGuildInfo(unit)
@@ -839,6 +854,21 @@ function ns.RemoveVote(key)
 end
 
 -- Delete what is too old to matter: expired reports, forgotten played-with entries, profiles nobody needs.
+-- The text of the consent window changes when what is sent changes. An answer given to an older text is not an answer
+-- to the new one: everybody is asked again, and nothing is shared until they answer.
+ns.CONSENT_VERSION = 2          -- 2 (0.38.0): the text now says that requests with the names you look up are sent too
+function ns.CheckConsentVersion()
+    local s = ns.db and ns.db.settings
+    if not s then return false end
+    if s.consent ~= nil and (tonumber(s.consentVersion) or 1) < ns.CONSENT_VERSION then
+        s.consent = nil
+        s.consentRenewed = true
+        return true
+    end
+    return false
+end
+
+ns.MAX_PLAYED = 1500            -- players played with that are remembered (a raid of 40 fills the old limit of 500 in a few nights)
 function ns.PruneOld()
     local now = time()
     for _, store in ipairs({ ns.db.votes, ns.db.gvotes }) do
@@ -853,13 +883,26 @@ function ns.PruneOld()
     for k, e in pairs(ns.db.played) do
         if now - (e.t or 0) > PLAY_WINDOW * 2 then ns.db.played[k] = nil else list[#list + 1] = k end
     end
-    if #list > 500 then                                   -- hard cap: forget the oldest
+    if #list > ns.MAX_PLAYED then                         -- hard cap: forget the oldest
         table.sort(list, function(a, b) return ns.db.played[a].t > ns.db.played[b].t end)
-        for i = 501, #list do ns.db.played[list[i]] = nil end
+        for i = ns.MAX_PLAYED + 1, #list do ns.db.played[list[i]] = nil end
     end
     for k in pairs(ns.db.profiles) do
         if not (ns.db.votes[k] or ns.db.played[k] or ns.db.myChars[k]) then ns.db.profiles[k] = nil end
     end
+    -- entries made under the name "Unknown" by versions before 0.38.2 (units whose data had not arrived)
+    for _, tbl in ipairs({ ns.db.played, ns.db.profiles }) do
+        for k in pairs(tbl) do if ns.IsPlaceholderName(k) then tbl[k] = nil end end
+    end
+    if ns.db.runs and ns.db.runs.list then
+        for _, r in ipairs(ns.db.runs.list) do
+            for k in pairs(r.members or {}) do
+                if ns.IsPlaceholderName(k) then r.members[k] = nil; r.nmem = math.max((r.nmem or 1) - 1, 0) end
+            end
+        end
+    end
+    if ns.PruneAliases then ns.PruneAliases() end
+    if ns.Guids then ns.Guids.Prune() end
 end
 
 ---------------------------------------------------------------- modules and events
@@ -925,15 +968,14 @@ frame:SetScript("OnEvent", function(_, event, arg1)
         if ns.db.settings.remind == nil then ns.db.settings.remind = true end
         if ns.db.settings.showNotes == nil then ns.db.settings.showNotes = true end
         if ns.db.settings.marks == nil then ns.db.settings.marks = true end
+        ns.CheckConsentVersion()
+        if ns.db.settings.askDebug == nil then ns.db.settings.askDebug = true end
         -- settings v2: karma now starts at 1000, so the old threshold (-1) is reset
         if not ns.THEME_BY_ID[ns.db.settings.theme or ""] then ns.db.settings.theme = "modern-gold" end
         if type(ns.db.settings.language) ~= "string" then ns.db.settings.language = "auto" end
         ns.ApplyLanguage(ns.db.settings.language)
         ns.PruneOld()
-        if (ns.db.settings.version or 0) < 2 then
-            ns.db.settings.threshold = ns.DEFAULT_THRESHOLD
-            ns.db.settings.version = 2
-        end
+        ns.RunMigrations()
     elseif event == "PLAYER_LOGIN" then
         if ns.db and ns.db.settings then ns.db.settings.senderSuffix = nil end   -- left by 0.19.9
         ns.me = ns.UnitKey("player")

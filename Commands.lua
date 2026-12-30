@@ -27,6 +27,7 @@ local function Help()
     print(L["  guild [name] - open a guild (your target's, or yours if no name)"])
     print(L["  remove [name] - remove your rating"])
     print(L["  list - list your ratings"])
+    print(L["  data [delete] - show the saved data, or delete all of it"])
     print(L["  group - show the karma of the players in your group"])
     print(L["  words [on|off] - show karma as words (experimental)"])
     print(L["  window - reset the window position and size, or set its scale"])
@@ -113,9 +114,11 @@ SlashCmdList["KARMAOFWARCRAFT"] = function(msg)
         ns.Print(string.format(L["Notes from other users: %s"], ns.db.settings.showNotes and L["on"] or L["off"]))
     elseif cmd == "sync" then
         arg = arg:lower()
-        if arg == "on" or arg == "off" then
+        if arg == "on" and ns.db.settings.consent == nil then
+            ns.ShowConsent()                                   -- the answer is given in the window, after reading it
+        elseif arg == "on" or arg == "off" then
             ns.db.settings.sync = (arg == "on")
-            if arg == "on" then ns.db.settings.consent = true end
+            if arg == "on" then ns.db.settings.consent = true; ns.db.settings.consentVersion = ns.CONSENT_VERSION end
             ns.Sync.SetEnabled(arg == "on")
         elseif arg == "now" then
             local n = ns.Sync.LoginSync(true)
@@ -170,11 +173,23 @@ SlashCmdList["KARMAOFWARCRAFT"] = function(msg)
         else
             ns.Print(L["You have no rating to remove."])
         end
+    elseif cmd == "data" then
+        local a = arg:lower()
+        if a == "delete" then
+            if ns.deleteArmed then
+                ns.deleteArmed = false
+                ns.Print(string.format(L["Data deleted. Reports withdrawn: %d. Wait a minute before you log out, so that the withdrawals are sent."], ns.DeleteMyData()))
+            else
+                ns.AskDeleteData()
+            end
+        else
+            ns.PrintData()
+        end
     elseif cmd == "list" then
         local n = 0
         for _, store in ipairs({ ns.db.votes, ns.db.gvotes }) do
             for key, t in pairs(store) do
-                local mine = t[ns.me]
+                local mine = ns.MyVote(t)
                 if mine then
                     n = n + 1
                     local c = ns.CAT_BY_ID[mine.cat]

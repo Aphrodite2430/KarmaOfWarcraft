@@ -29,7 +29,9 @@ function ns.BuildOptionsView(f, sk)
         { id = "general", label = L["General"] },
         { id = "theme", label = L["Theme"] },
         { id = "access", label = L["Accessibility"] },
+        { id = "ignored", label = L["Ignored reviewers"] },
         { id = "experimental", label = L["Experimental"] },
+        { id = "report", label = L["Links and reports"] },
     }
 
     local p = sk:Panel(f)
@@ -191,13 +193,6 @@ function ns.BuildOptionsView(f, sk)
         end
         g.y = g.y - 34
 
-        local report = sk:Button(g.frame, 270, 24, L["Links and reports"])
-        report:SetPoint("TOPLEFT", 250, g.y)
-        report:SetScript("OnClick", function() ns.ShowReport() end)
-        Tip(report, L["Links and reports"], L["Opens the window with the links to report a problem, and the debug report to copy."])
-        p.controls.report = report
-        g.y = g.y - 40
-
         local line = sk:Line(g.frame)
         line:SetPoint("TOPLEFT", 6, g.y + 12)
         line:SetPoint("TOPRIGHT", -6, g.y + 12)
@@ -209,7 +204,12 @@ function ns.BuildOptionsView(f, sk)
         Check(g, "sync", L["Share reports with other users"],
             L["Uses a hidden chat channel. Your reports, including the short note, are visible to other Karma of Warcraft users."],
             function() return ns.db.settings.consent == true and ns.db.settings.sync ~= false end,
-            function(v) ns.db.settings.sync = v; if v then ns.db.settings.consent = true end; ns.Sync.SetEnabled(v) end)
+            function(v)
+                if v and ns.db.settings.consent == nil then ns.ShowConsent(); return end   -- answered in the window
+                ns.db.settings.sync = v
+                if v then ns.db.settings.consent = true; ns.db.settings.consentVersion = ns.CONSENT_VERSION end
+                ns.Sync.SetEnabled(v)
+            end)
         Check(g, "notes", L["Show notes written by other users"], L["Notes are filtered for offensive words. Your own notes are always shown."],
             function() return ns.db.settings.showNotes ~= false end,
             function(v) ns.db.settings.showNotes = v end)
@@ -261,6 +261,20 @@ function ns.BuildOptionsView(f, sk)
             L["When you leave a group, a small message offers to rate the players you played with for at least 5 minutes. A number on the minimap button shows how many are waiting."],
             function() return ns.db.settings.remind ~= false end,
             function(v) ns.db.settings.remind = v end)
+        Check(g, "askDebug", L["Ask me to send the debug report (beta)"],
+            L["From time to time a window asks you to copy the debug report and send it, so that we can see how the addon behaves. Turn this off if you do not want to see it."],
+            function() return ns.db.settings.askDebug ~= false end,
+            function(v) ns.db.settings.askDebug = v end)
+        local line2 = sk:Line(g.frame)
+        line2:SetPoint("TOPLEFT", 6, g.y + 4)
+        line2:SetPoint("TOPRIGHT", -6, g.y + 4)
+        g.y = g.y - 12
+        local del = sk:Button(g.frame, 200, 24, L["Delete my data..."])
+        del:SetPoint("TOPLEFT", 6, g.y)
+        del:SetScript("OnClick", function() ns.AskDeleteData() end)
+        Tip(del, L["Delete my data..."], L["Shows what is stored and asks before deleting it: your reports, the reports you received, the players you played with. Your settings stay."])
+        p.controls.deleteData = del
+        g.y = g.y - 34
         g.height = -g.y + 12
     end
 
@@ -389,6 +403,71 @@ function ns.BuildOptionsView(f, sk)
         e.height = -e.y + 12
     end
 
+    ---------------------------------------------------------------- Ignored reviewers
+    do
+        local ig = NewPage("ignored")
+        Note(ig, L["Reviewers you ignore: their reports are hidden and do not count in the scores you see. They are shown by their pseudonym, never by name."])
+        local ROWS, top = 12, ig.y - 6
+        local rows = {}
+        for i = 1, ROWS do
+            local r = {}
+            r.text = sk:Text(ig.frame, 13)
+            r.text:SetPoint("TOPLEFT", 6, top - (i - 1) * 30 - 5)
+            r.btn = sk:Button(ig.frame, 150, 24, "")
+            r.btn:SetPoint("TOPLEFT", 280, top - (i - 1) * 30)
+            r.btn:SetScript("OnClick", function()
+                if r.key then ns.UnignoreReviewer(r.key) end
+                if ns.RefreshWindow then ns.RefreshWindow() end
+                ig.rebuild()
+            end)
+            rows[i] = r
+        end
+        ig.empty = sk:Text(ig.frame, 13, "muted")
+        ig.empty:SetPoint("TOPLEFT", 6, top - 5)
+        ig.empty:SetWidth(PAGE_W - 12)
+        ig.empty:SetWordWrap(true)
+        ig.more = sk:Text(ig.frame, 12, "muted")
+        ig.more:SetPoint("TOPLEFT", 6, top - ROWS * 30 - 4)
+        ig.all = sk:Button(ig.frame, 180, 24, "")
+        ig.all:SetPoint("TOPLEFT", 6, top - ROWS * 30 - 30)
+        ig.all:SetScript("OnClick", function()
+            ns.UnignoreAll()
+            if ns.RefreshWindow then ns.RefreshWindow() end
+            ig.rebuild()
+        end)
+        ig.height = -top + ROWS * 30 + 70
+        ig.rebuild = function()
+            local list = ns.IgnoredList and ns.IgnoredList() or {}
+            for i = 1, ROWS do
+                local r, e = rows[i], list[i]
+                if e then
+                    r.key = e.key
+                    r.text:SetText(e.alias)
+                    r.btn:SetText(L["Stop ignoring"])
+                    r.text:Show(); r.btn:Show()
+                else
+                    r.key = nil
+                    r.text:Hide(); r.btn:Hide()
+                end
+            end
+            ig.empty:SetText(#list == 0 and L["Nobody is ignored. Use the Ignore button on a report to ignore its reviewer."] or "")
+            ig.more:SetText(#list > ROWS and string.format(L["… and %d more"], #list - ROWS) or "")
+            ig.all:SetText(L["Stop ignoring all"])
+            ig.all:SetShown(#list > 0)
+        end
+        ig.rebuild()
+    end
+
+    ---------------------------------------------------------------- Links and reports
+    do
+        local r = NewPage("report")
+        local rp = ns.BuildReportPage(r.frame, sk, PAGE_W)
+        p.controls.report = p.menu.report
+        p.reportPage = rp
+        r.height = 760
+        r.rebuild = function() rp:Refresh(); r.height = rp.height + 8 end
+    end
+
     ---------------------------------------------------------------- category switching
     function p:ShowCategory(id)
         if not pages[id] then id = "general" end
@@ -399,6 +478,7 @@ function ns.BuildOptionsView(f, sk)
             local on = (cat.id == id)
             p.menu[cat.id]:SetText((on and (sk.hex("accent") .. "> |r") or "") .. cat.label)
         end
+        if pages[id].rebuild then pages[id].rebuild() end        -- the report is made when its page opens
         child.contentH = pages[id].height or 0
         child:SetHeight(math.max(child.contentH, ViewH()))
         SetScroll(0)

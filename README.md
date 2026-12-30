@@ -23,6 +23,9 @@ A player reputation addon for **World of Warcraft: Forever**. Leave a positive o
 - **Two karma values.** Every player and guild shows a total karma and a second one without the reports written by members of the same guild (for a guild, its own members), so large guilds can't silently inflate a score.
 - **Same-guild transparency.** Reports written by a member of the reported player's guild are flagged, so large guilds can't silently inflate someone's karma. The flag does not change the score. A guild cannot raise its own karma: the positive reports of its members are listed (marked *Member, not counted*) but do not count. Their negative reports do, because a member is often the best witness of a bad guild.
 - **Word scale (experimental, off by default).** Option *Words instead of numbers for karma* (or `/karma words on`): the number gets a word next to it - Exemplary (1100+), Trusted (1040+), Good (1020+), Average (980-1019), Doubtful (950+), Risky (880+), Avoid (below), or Unknown when nobody reported the player. The score itself does not change. The bands are a first proposal.
+- **Recent players by activity.** The *Recent* tab can show the players divided by activity (dungeon, raid, battleground, group in the open world), newest first, with the trades in a section of their own and the rest under *Other players*. Each section can be collapsed or closed; a player who was in several activities appears in each, but is rated once (the other places show what you gave). A switch (*By run* / *By player*) goes back to the flat list. The activities are kept locally for 14 days and never shared; see `docs/DESIGN-RUNS.md`.
+- **New version notice.** The addon cannot look at CurseForge, so the users tell each other: every client announces its version on the sync channel (a message with only the version number), and when two different users report a newer one the chat says so once. It is shown again at the next login until you update. Nothing is downloaded.
+- **Reviewers are pseudonyms.** Reports show who wrote them only as a pseudonym, a creature and four digits (`Murloc#0014`), followed by the reviewer's karma rounded to the hundred (`~1200`). The pseudonym exists only on your computer and cannot be turned into a name. On the page of any player a line says what they tend to write in the reports they leave (*Positive* or *Negative*, with the numbers, a tie counts as positive). The **Ignore** button on a report hides that reviewer and leaves their reports out of the scores you see; the *Ignored reviewers* options page lists them (by pseudonym) and undoes it. See `docs/DESIGN-REVIEWERS.md`.
 - **My group.** A tab in *Recent players* (or `/karma group`) lists the other members of your group or raid with their karma, lowest first, and the group average.
 - **Window.** Drag it to move it; drag the corner grip (or use the options, or `/karma window scale`) to make the whole window bigger or smaller (70%-140%). Position and size are remembered.
 - **Quick rating.** After an activity (or from *Recent players*, or with `/karma quick`) you can go through the players you have not rated yet, one at a time: pick a category, write an optional note, *Submit and next*.
@@ -67,6 +70,7 @@ If the client reports the addon as out of date, enable "Load out of date AddOns"
 | `rate [name]` | Open the window for a player (your target if no name) |
 | `search <name>` | Look up a player (`Name Surname`) or a guild |
 | `info [name]` | Print a player's karma in chat |
+| `data [delete]` | Show what is stored; `data delete` asks, then deletes all your data (reports are withdrawn from the other users) |
 | `guild [name]` | Open a guild (your target's guild, or yours if no name) |
 | `remove [name]` | Remove your report |
 | `list` | List your reports |
@@ -90,6 +94,10 @@ If the client reports the addon as out of date, enable "Load out of date AddOns"
 | `theme [name]` | Show or change the window theme |
 | `help` | Show the command list |
 
+## Tests
+
+`tests/harness.lua` runs the addon against stand-ins for the game (about 700 checks; `cd tests && texlua harness.lua`, and `RESTORED=1 texlua harness.lua` for the other login case), `tests/syntax.lua` checks that every file parses, `tests/perf_raid.lua` measures a raid of 40 (see `docs/PERFORMANCE.md`). The package for the game leaves the `tests` folder out.
+
 ## Project layout
 
 | File | Purpose |
@@ -98,7 +106,12 @@ If the client reports the addon as out of date, enable "Load out of date AddOns"
 | `Theme.lua` | Themes and widget "skins" |
 | `Dialog.lua` | The karma window |
 | `Tooltip.lua` | Tooltip line and right-click menu entry |
-| `Debug.lua` | `/karma report` window and the debug report |
+| `Update.lua` | the "newer version available" notice |
+| `Alias.lua` | pseudonyms of reviewers, their tendency, the ignored reviewers |
+| `Guids.lua` | recognises a renamed character from the game's own identifier (local only) |
+| `DebugAsk.lua` | the beta window that asks to send the debug report |
+| `Data.lua` | format number of the saved data, the steps that update it, `/karma data` and the deletion |
+| `Debug.lua` | the *Links and reports* page of the options and the debug report |
 | `Notice.lua` | Early development notice |
 | `Played.lua` | Tracks who you played with and shows the reminder |
 | `RecentView.lua` | Recent players view |
@@ -169,6 +182,8 @@ and other people's alts can't be discovered.
 
 ## Privacy and what is shared
 
+The full notice is in [`docs/PRIVACY.md`](docs/PRIVACY.md) and the common questions are in [`docs/FAQ.md`](docs/FAQ.md). In short:
+
 Sharing starts only after you accept the consent window shown at the first start (closing it without choosing means no). It can be turned off in the options or with `/karma sync off`. When it is on, each report you write is sent to other
 users of the addon through the hidden channel `KoWSync`. A message contains:
 
@@ -177,15 +192,19 @@ users of the addon through the hidden channel `KoWSync`. A message contains:
 - the category, the time of the report, your level at the time;
 - short hashes of your guild and of the rated player's guild, not the names;
 - your note (at most 190 characters, filtered);
+- once at the login and every two hours, a short message with the version of the addon (`0.35.0`);
 - a short per-target code: the first 8 characters of `SHA-256(your account secret | target)`. Receivers keep one report per
   code and target. The secret never leaves your computer and codes of different targets cannot be linked.
 
-Not sent: real name, e-mail, Battle.net information, anything about your other characters. Reports are kept in
+The addon also sends short *requests* ("who has reports about this name?") when you hover a player, join a group or open a window, so other users can see which names you looked at. Not sent: real name, e-mail, Battle.net information, anything about your other characters. Reports are kept in
 `SavedVariables` on your computer (and on the computers of the users who received them) until they are older than the
 decay period (a year plus a month).
 
-You can remove a report during the hour after you wrote it: the removal is sent as well. Older reports cannot be recalled
-from computers that already have them. Questions or removal requests: open an issue.
+You can remove a report during the hour after you wrote it: the removal is sent as well. **Delete my data** (options, General, or
+`/karma data delete`, after a confirmation) withdraws all your reports the same way and clears everything the addon stored on your
+computer (reports, players played with, activities, trades, the secret above); your settings stay. `/karma data` shows what is
+stored. A withdrawal is received only by the users who are online when it is sent: the others keep their copy until it expires.
+Questions or removal requests: open an issue.
 
 ## Blizzard's add-on policy
 
@@ -195,7 +214,7 @@ can disable any add-on functionality at its discretion.
 
 ## Reporting problems
 
-Use the **Links and reports** button in the options (or `/karma report`): it opens one window with the addresses (each has a **Copy** button: press it, then Ctrl+C) and the debug report. The window closes by itself after you copy the debug report, and says so. **[Discord](https://discord.gg/7tfKq2wEM8)** is the best place for reports, suggestions and translations; **GitHub issues** (a form asks for what is needed) is for bugs; the **CurseForge** page has the comments. Add the debug report to your message (Shift-click on the minimap button opens the same window). It contains no character names (the *Identity* line has only the shape of the names: length, space, hyphen) and no notes, so there is nothing to hide before you paste it. If you use an error-catching addon, add the errors that mention KarmaOfWarcraft.
+Open the options, category **Links and reports** (or `/karma report`): the page has the addresses (each has a **Copy** button: press it, then Ctrl+C), the debug report, and a button to reload the interface. **[Discord](https://discord.gg/7tfKq2wEM8)** is the best place for reports, suggestions and translations; **GitHub issues** (a form asks for what is needed) is for bugs; the **CurseForge** page has the comments. Add the debug report to your message (Shift-click on the minimap button opens the same page). It contains no character names (the *Identity* line has only the shape of the names: length, space, hyphen) and no notes, so there is nothing to hide before you paste it. If you use an error-catching addon, add the errors that mention KarmaOfWarcraft.
 
 ## Translating
 
