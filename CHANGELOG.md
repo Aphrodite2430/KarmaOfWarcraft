@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.37.0
+
+### Added
+- **Renamed characters are recognised, on your computer only.** The game has an identifier for each character that does
+  not change with the name. The addon now remembers, locally, which identifier went with which name for the players you
+  meet (groups, trades, tooltips, targets). If the same identifier appears with another name, the chat says so, the
+  player page shows *Formerly X* (and the old name's page shows *Now Y*), and the time you played with the old name is
+  carried over to the new one, so you can still rate the person you played with. The shared reports are not touched:
+  they stay with the name they were written for. Nothing about this is sent. If a name is taken by somebody else, the
+  note is dropped. Identifiers are forgotten after 90 days without seeing the player (at most 1500).
+- **A window that asks you to send the debug report** (beta only). At most once a week, at a quiet moment (not in
+  combat, in a group or in an instance), and sooner when a rename is noticed. It only opens the report page; nothing is
+  sent by the addon. *Don't ask again* in the window, or the new option in General, turns it off.
+- **Debug report**: what the game gave for the identifier of each kind of unit (readable, hidden, missing; self, group,
+  trade, looked at), the shape of the identifier (never its value), the renames and name changes noticed, and the state
+  of the request window.
+- `/karma data` shows how many identifiers and renames are stored; *Delete my data* removes them.
+
+### Changed
+- Docs: `docs/PRIVACY.md` and `docs/FAQ.md` describe the identifiers and the window.
+
 ## 0.36.0
 
 ### Fixed

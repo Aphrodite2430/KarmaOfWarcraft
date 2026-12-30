@@ -62,6 +62,8 @@ function ns.DataSummary()
     s.runs = ns.db.runs and #(ns.db.runs.list or {}) or 0
     s.trades = #(ns.db.trades or {})
     s.chars = Count(ns.db.myChars)
+    s.ids, s.renames = 0, 0
+    if ns.Guids then s.ids, s.renames = ns.Guids.Counts() end
     return s
 end
 
@@ -89,6 +91,7 @@ function ns.DeleteMyData()
     if ns.me then ns.db.myChars[ns.me] = true end
     ns.db.account = ns.RandomSecret()
     if ns.ResetAliases then ns.ResetAliases() end
+    if ns.Guids then ns.Guids.Wipe() end
     if ns.UpdateMinimapBadge then ns.UpdateMinimapBadge() end
     if ns.RefreshWindow then pcall(ns.RefreshWindow) end
     return withdrawn
@@ -99,6 +102,7 @@ function ns.PrintData()
     ns.Print(string.format(L["Saved data (format %d):"], s.version))
     print(string.format(L["  Reports: %d about players and %d about guilds, %d of them written by you."], s.players, s.guilds, s.mine + s.myGuild))
     print(string.format(L["  Players played with: %d. Recent activities: %d. Trades: %d."], s.played, s.runs, s.trades))
+    print(string.format(L["  Character identifiers kept on this computer: %d. Renames noted: %d."], s.ids, s.renames))
     print(L["  Delete all of it with /karma data delete. Your settings stay."])
 end
 

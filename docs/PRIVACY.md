@@ -23,6 +23,7 @@ In the `SavedVariables` file of the addon (`KarmaOfWarcraft.lua`), for the whole
 | Played with | Players you shared a group with: name, seconds together, date | 14 days after the last contact (the window of the rule that lets you rate). |
 | Activities and trades | Where and when you played with them: instance name, difficulty, times, members; one row per trading partner | 14 days; at most 60 activities and 100 trades. |
 | Players seen | Class, level and guild of players you looked at or grouped with, so the tooltip can show them | Until nobody in your lists needs them. |
+| Character identifiers | The game's own identifier of the players you met, with the name seen, so that a renamed player is recognised; the renames noted | 90 days without seeing the player (renames: a year). Never sent. |
 | Pseudonyms | The name shown instead of a reviewer's character name, and who you ignore | While the reviewer has reports; the ignore list until you remove it. |
 | Your own secret | A random number of your account that is never sent; it makes the short code of your reports | Until you delete your data (a new one is made). |
 | Settings | Theme, language, options | Until you remove the file. |
@@ -53,7 +54,7 @@ Also sent:
 - A withdrawal, when you remove a report.
 - At login and every two hours, a message with the version of the addon (for the "new version" notice).
 
-**Not sent**: your real name, e-mail, Battle.net account, other characters of yours, your activities, your trades, your
+**Not sent**: the identifiers of the characters you met, your real name, e-mail, Battle.net account, other characters of yours, your activities, your trades, your
 settings, your karma, the times or places you played, the report you have not written.
 
 ## What other users can see
@@ -81,9 +82,16 @@ settings, your karma, the times or places you played, the report you have not wr
   That is why withdrawals and the expiry exist. A player who modifies the addon can keep reports for longer.
 - Nothing in the addon is protected against a user who changes the code or the saved file on his own computer.
 - A report about a character stays about that name: if the game renames or transfers a character, the old reports follow
-  the name, not the person.
+  the name, not the person. Your own addon notes a rename (see "Character identifiers"),
+  but only for you.
 - If you are the **subject** of a report you think is false or abusive, you cannot delete it; you can ask the writer to
   withdraw it, and report abuse (below). Reports expire.
+
+## The debug report
+In the beta, a window asks from time to time to send the debug report. The addon never sends it: it opens a page with the
+text, which you can read, and you copy it and post it yourself, or not. It holds settings, counts, versions and the
+state of the addon's own functions, and for the identifiers only their shape. Read it before posting, and remove
+anything you do not want to share. *Don't ask again* turns the window off.
 
 ## Questions, corrections, removal requests
 Open an issue on https://github.com/Aphrodite2430/KarmaOfWarcraft/issues or write on Discord:

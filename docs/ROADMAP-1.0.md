@@ -11,7 +11,7 @@ something, and what depends on somebody else.
 - [x] The protocol compatibility rules (0.36.0): `docs/PROTOCOL.md`. Still to do at 1.0.0: protocol number 4, data format 2 that wipes the 0.x data (clean start), `V` also in the old format.
 - [x] Privacy notice and a page of frequently asked questions (`docs/PRIVACY.md`, `docs/FAQ.md`). Maybe later: a page in the options with the same text. To decide: the consent window says "nothing else from your game is sent", but the requests reveal looked-up names (see `docs/PRIVACY.md`); the text should say so.
 - [x] Performance with a simulated raid of 40 players, and the growth of the saved data (0.36.0): `docs/PERFORMANCE.md`. Still open: a cap on the total number of stored reports; the real raid measurement.
-- [ ] Decide what to do with renamed or transferred characters: accept and document, or protect.
+- [x] Renamed or transferred characters (0.37.0): recognised locally by the game's identifier (`Guids.lua`), "Formerly X" on the page, play time carried over; shared reports stay with the name. Collecting evidence (debug report, request window). Still to decide with that evidence: whether to put the identifier into the shared reports after 1.0 (additive).
 
 ## 2. We can do it, but we must wait for something
 - [ ] Raids: compare the lockout ids before and after the weekly reset (needs the reset; then close the raid part).

@@ -36,6 +36,11 @@ Measured on 30 December 2026, version 0.36.0 (after the fix below).
   the same raid log in during one minute. It appears at most once every 30 minutes, and it asks for a report: it is
   what we want to know. Real traffic of the testers so far: a peak of 117 messages per minute.
 
+## Version 0.37.0
+Each periodic tick now also reads the identifier of each group member (one more call per member, 39 in a raid) to
+recognise renamed characters. In the simulation the tick went from 0.2 to 0.3 ms; there the identifier function is
+missing, so the number includes the cost of the failed call and is an upper bound for the Lua side.
+
 ## Not measured
 - The game's own cost of the calls (about 600 per roster event). Test in a real raid with the addon: look at the
   addon CPU usage with the game's tools, and compare with and without.

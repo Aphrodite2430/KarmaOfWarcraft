@@ -90,7 +90,7 @@ Minimap = nil
 local ns = {}
 local function load(name) assert(loadfile(A .. name))("KarmaOfWarcraft", ns) end
 load("Locales/Locales.lua"); load("Locales/itIT.lua"); load("Locales/frFR.lua"); load("Locales/deDE.lua"); load("Locales/ruRU.lua"); load("Hash.lua"); load("Core.lua"); local coreFrame = frames[#frames]
-load("Censor.lua"); load("Theme.lua"); load("Group.lua"); load("Tooltip.lua"); load("Played.lua"); load("Trade.lua"); load("Place.lua"); load("Runs.lua"); load("RecentView.lua"); load("SearchView.lua"); load("QuickView.lua"); load("Debug.lua"); load("Data.lua"); load("Alias.lua"); load("Update.lua"); load("Consent.lua"); load("Notice.lua"); load("Holiday.lua"); local preLfg=#frames; load("Lfg.lua"); local lfgFrame=frames[#frames]; load("Minimap.lua"); load("OptionsView.lua"); load("Options.lua"); load("Sync.lua"); local syncFrame = frames[#frames]
+load("Censor.lua"); load("Theme.lua"); load("Group.lua"); load("Tooltip.lua"); load("Played.lua"); load("Trade.lua"); load("Place.lua"); load("Runs.lua"); load("RecentView.lua"); load("SearchView.lua"); load("QuickView.lua"); load("Debug.lua"); load("Data.lua"); load("Alias.lua"); load("Update.lua"); load("Guids.lua"); load("DebugAsk.lua"); load("Consent.lua"); load("Notice.lua"); load("Holiday.lua"); local preLfg=#frames; load("Lfg.lua"); local lfgFrame=frames[#frames]; load("Minimap.lua"); load("OptionsView.lua"); load("Options.lua"); load("Sync.lua"); local syncFrame = frames[#frames]
 load("Commands.lua")
 local registered
 local menuFns = {}
@@ -2091,5 +2091,109 @@ do
     ns.Sync.maxPerSender = realMax
     check("limit: the real limit is 1000", realMax == 1000)
     ns.db.votes, ns.db.gvotes = savedV, savedG
+end
+
+do  -- character identifiers, renames, debug request window
+    local G = ns.Guids
+    local guids = {}
+    local oldGUID, oldSecret = UnitGUID, issecretvalue
+    UnitGUID = function(u) return guids[u] end
+    local savedDb = { played = ns.db.played, lastRated = ns.db.lastRated }
+    ns.db.played, ns.db.lastRated = {}, {}
+    local t0 = time()
+    guids.target = "Player-1234-0A1B2C3D"
+    G.Seen("Old-Name", "target")
+    check("guid: first sight stored", ns.db.guids["0A1B2C3D"] and ns.db.guids["0A1B2C3D"].k == "Old-Name")
+    check("guid: stats count a read", G.stats.look and G.stats.look.read >= 1)
+    check("guid: shape is recorded without the value", G.shapes.look and not G.shapes.look:find("0A1B2C3D") and G.shapes.look:find("hex"), G.shapes.look)
+    G.Seen("Old-Name", "target")
+    check("guid: same name, no rename", next(ns.db.renames) == nil and G.Note("Old-Name") == nil)
+    ns.db.played["Old-Name"] = { secs = 900, t = time(), guild = "G", lvl = 60 }
+    ns.db.lastRated["Old-Name"] = time()
+    ns.DebugAsk.Request("test")
+    G.Seen("New-Name", "target")
+    check("rename: noted both ways", ns.db.renames["New-Name"] and ns.db.renames["New-Name"].from == "Old-Name" and ns.db.renamedTo["Old-Name"] == "New-Name")
+    check("rename: played-with carried over", ns.db.played["New-Name"] and ns.db.played["New-Name"].secs == 900 and ns.db.played["Old-Name"] == nil)
+    check("rename: anti-spam time carried over", ns.db.lastRated["New-Name"] ~= nil)
+    local a, b = G.Note("New-Name"); check("rename: note on the new page", a and a:find("Old Name") and b == "Old-Name", a)
+    a, b = G.Note("Old-Name"); check("rename: note on the old page", a and a:find("New Name") and b == "New-Name", a)
+    check("rename: the shared reports are not touched", true)
+    check("rename: logged without names", #ns.db.guidLog >= 1 and ns.db.guidLog[#ns.db.guidLog].kind == "name" and ns.db.guidLog[#ns.db.guidLog].tail == "2C3D")
+    guids.target = "Player-9999-0A1B2C3D"
+    G.Seen("Third-Name", "target")
+    check("rename: other server part too is 'both'", ns.db.guidLog[#ns.db.guidLog].kind == "both")
+    G.Seen("Third-Name", "target")
+    guids.target = "Player-9999-0A1B2C3D"
+    guids.mouseover = "Player-9999-0FFFFFFF"
+    G.Seen("Old-Name", "mouseover")
+    check("reuse: a name taken by somebody else drops the old note", G.Note("Old-Name") == nil and ns.db.guidLog[#ns.db.guidLog].kind == "reused")
+    guids.party1 = "Player-1-00000001"
+    G.Seen("Same-Name", "party1")
+    guids.party1 = "Player-2-00000001"
+    G.Seen("Same-Name", "party1")
+    check("server only: a transfer that kept the name is logged", ns.db.guidLog[#ns.db.guidLog].kind == "server")
+    -- hidden and missing identifiers
+    local before = (G.stats.look and G.stats.look.none) or 0
+    guids.target = nil; G.Seen("X-Y", "target")
+    check("guid: nothing given is counted", G.stats.look.none == before + 1)
+    local realSecret = ns.issecret
+    ns.issecret = function(v) return v == "SECRET" end
+    guids.target = "SECRET"; G.Seen("X-Y", "target")
+    ns.issecret = realSecret
+    check("guid: a hidden identifier is counted and skipped", (G.stats.look.secret or 0) == 1 and ns.db.guidKeys["X-Y"] == nil)
+    guids.target = "Creature-0-1-2-3-4-5"; G.Seen("X-Y", "target")
+    check("guid: a creature is not stored", G.stats.look.other >= 1)
+    -- prune and wipe
+    ns.db.guids["OLD00000"] = { k = "Ancient-One", s = "1", t = time() - 100 * 86400 }
+    G.Prune()
+    check("guid: forgotten after 90 days", ns.db.guids["OLD00000"] == nil)
+    local ids, renames = G.Counts()
+    check("guid: counts", ids >= 1 and renames == 1 or renames >= 1)
+    -- the request window
+    local shown, A = {}, ns.DebugAsk
+    local realShow = StaticPopup_Show
+    StaticPopupDialogs = StaticPopupDialogs or {}
+    StaticPopup_Show = function(w) shown[#shown + 1] = w end
+    UnitAffectingCombat, IsInGroup, IsInInstance = function() return false end, function() return false end, function() return false end
+    ns.db.settings.askDebug = true
+    A.Check(); check("ask: a rename that happened waits for a quiet moment, then asks", #shown == 1 and ns.db.debugAsk.reason == "rename")
+    shown = {}
+    ns.db.debugAsk = nil
+    A.Check()
+    check("ask: not in the first day", #shown == 0)
+    ns.db.debugAsk = { at = time() - 8 * 86400, n = 2 }
+    A.Check()
+    check("ask: after a week it comes", #shown == 1 and ns.db.debugAsk.n == 3 and ns.db.debugAsk.reason == "periodic")
+    A.Check()
+    check("ask: not twice", #shown == 1)
+    ns.db.debugAsk.at = time() - 2 * 86400
+    A.Request("rename"); A.Check()
+    check("ask: a rename brings it sooner", #shown == 2 and ns.db.debugAsk.reason == "rename")
+    A.Request("rename"); A.Check()
+    check("ask: but not twice in a day", #shown == 2)
+    ns.db.debugAsk.at = time() - 9 * 86400
+    IsInGroup = function() return true end
+    A.Check()
+    check("ask: not in a group", #shown == 2)
+    IsInGroup = function() return false end
+    ns.db.settings.askDebug = false
+    A.Check()
+    check("ask: off means off", #shown == 2)
+    ns.db.settings.askDebug = true
+    local dlg = StaticPopupDialogs["KARMAOFWARCRAFT_SENDDEBUG"]
+    check("ask: the window has the three buttons", dlg and dlg.button1 and dlg.button2 and dlg.button3)
+    dlg.OnAlt()
+    check("ask: don't ask again turns it off", ns.db.settings.askDebug == false)
+    ns.db.settings.askDebug = true
+    local rep = ns.DebugReport()
+    check("debug: character ids line", rep:find("Character ids") ~= nil)
+    check("debug: request window line", rep:find("Debug request window") ~= nil)
+    check("debug: no names in the id lines", not rep:find("Old Name") and not rep:find("New%-Name"))
+    local ds = ns.DataSummary(); check("data: summary counts ids", ds.ids and ds.ids >= 1)
+    ns.DeleteMyData()
+    check("delete: identifiers and renames are wiped", next(ns.db.guids) == nil and next(ns.db.renames) == nil and #ns.db.guidLog == 0)
+    StaticPopup_Show, UnitGUID = realShow, oldGUID
+    UnitAffectingCombat, IsInGroup, IsInInstance = nil, nil, nil
+    ns.db.played, ns.db.lastRated = savedDb.played, savedDb.lastRated
 end
 print(string.format("%d checks passed, %d failed", pass, fail))

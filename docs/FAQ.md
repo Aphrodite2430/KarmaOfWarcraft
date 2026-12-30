@@ -67,8 +67,13 @@ work with the new one for two releases.
 **Lua error.** Copy the report from options, "Links and reports" (button *Copy debug report*) and send it on Discord.
 A beta may have errors; the more details the better.
 
-**Renamed or transferred characters.** Reports follow the name of the character. If a character is renamed, its old reports
-stay with the old name. This will be decided before 1.0.0.
+**Renamed or transferred characters.** Reports follow the name of the character, so a renamed character starts again at 1000
+and the old name keeps its reports. On your computer the addon recognises a renamed player by the game's own identifier:
+the chat says so, the page shows *Formerly X*, and your play time is carried over so you can rate the person. This is only
+a note for you: nothing is sent and the shared reports are not moved.
+
+**A window asks me to send the debug report.** It is a beta request, at most once a week and never in a fight, a group or an
+instance. It only opens the report; you decide whether to send it. *Don't ask again*, or the option in General, turns it off.
 
 ## Other
 **Does it break Blizzard's rules?** It uses only the functions the game offers to addons, sends only chat messages between

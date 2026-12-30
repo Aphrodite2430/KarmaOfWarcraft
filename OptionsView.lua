@@ -256,6 +256,10 @@ function ns.BuildOptionsView(f, sk)
             L["When you leave a group, a small message offers to rate the players you played with for at least 5 minutes. A number on the minimap button shows how many are waiting."],
             function() return ns.db.settings.remind ~= false end,
             function(v) ns.db.settings.remind = v end)
+        Check(g, "askDebug", L["Ask me to send the debug report (beta)"],
+            L["From time to time a window asks you to copy the debug report and send it, so that we can see how the addon behaves. Turn this off if you do not want to see it."],
+            function() return ns.db.settings.askDebug ~= false end,
+            function(v) ns.db.settings.askDebug = v end)
         local line2 = sk:Line(g.frame)
         line2:SetPoint("TOPLEFT", 6, g.y + 4)
         line2:SetPoint("TOPRIGHT", -6, g.y + 4)

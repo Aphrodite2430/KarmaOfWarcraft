@@ -124,6 +124,30 @@ function ns.DebugReport()
         for _ in pairs(ns.db.ignored or {}) do ni = ni + 1 end
         Add("Reviewers: pseudonyms %d, ignored %d", na, ni)
     end
+    do
+        local G = ns.Guids
+        if G then
+            local ids, renames = G.Counts()
+            local parts = {}
+            for _, src in ipairs({ "self", "group", "trade", "look" }) do
+                local s = G.stats[src]
+                parts[#parts + 1] = s and string.format("%s %d ok/%d secret/%d none/%d other", src, s.read, s.secret, s.none, s.other) or (src .. " -")
+            end
+            Add("Character ids (local only): stored %d | renames noted %d | this session: %s", ids, renames, table.concat(parts, " | "))
+            for _, src in ipairs({ "self", "group", "trade", "look" }) do
+                if G.shapes[src] then Add("  id shape from %s: %s", src, G.shapes[src]) end
+            end
+            for _, ev in ipairs(ns.db.guidLog or {}) do
+                Add("  event %s: %s%s via %s (id ends ...%s)", date("%Y-%m-%d %H:%M", ev.t or 0), tostring(ev.kind), ev.mine and " (my character)" or "", tostring(ev.source), tostring(ev.tail))
+            end
+        end
+        local A = ns.DebugAsk
+        if A then
+            local on, n, at, reason, pend = A.Status()
+            Add("Debug request window: %s | shown %d times | last %s (%s) | waiting: %s", on and "on" or "off", n or 0,
+                at and date("%Y-%m-%d %H:%M", at) or "never", tostring(reason), tostring(pend))
+        end
+    end
     Add("Data: players %d (reports %d, from others %d) | guilds %d (reports %d, from others %d)", pt, pr, prr, gt, gr, grr)
     Add("  played-with %d | profiles %d | own characters %d", played, profiles, myChars)
 

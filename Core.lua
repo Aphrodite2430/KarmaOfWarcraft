@@ -575,6 +575,7 @@ function ns.CacheProfile(key, unit)
     if not key or not unit then return end
     pcall(function()
         if ns.UnitKey(unit) ~= key then return end
+        if ns.Guids then pcall(ns.Guids.Seen, key, unit) end           -- same character under another name?
         local className, classFile = UnitClass(unit)
         local level = UnitLevel(unit)
         local guild = GetGuildInfo(unit)
@@ -863,6 +864,7 @@ function ns.PruneOld()
         if not (ns.db.votes[k] or ns.db.played[k] or ns.db.myChars[k]) then ns.db.profiles[k] = nil end
     end
     if ns.PruneAliases then ns.PruneAliases() end
+    if ns.Guids then ns.Guids.Prune() end
 end
 
 ---------------------------------------------------------------- modules and events
@@ -928,6 +930,7 @@ frame:SetScript("OnEvent", function(_, event, arg1)
         if ns.db.settings.remind == nil then ns.db.settings.remind = true end
         if ns.db.settings.showNotes == nil then ns.db.settings.showNotes = true end
         if ns.db.settings.marks == nil then ns.db.settings.marks = true end
+        if ns.db.settings.askDebug == nil then ns.db.settings.askDebug = true end
         -- settings v2: karma now starts at 1000, so the old threshold (-1) is reset
         if not ns.THEME_BY_ID[ns.db.settings.theme or ""] then ns.db.settings.theme = "modern-gold" end
         if type(ns.db.settings.language) ~= "string" then ns.db.settings.language = "auto" end

@@ -275,6 +275,21 @@ local function Build(sk, id)
     f.tendency:SetHeight(34)
     f.tendency:SetJustifyV("TOP")
     f.tendency:SetWordWrap(true)
+    f.renamed = sk:Text(left, 12, "accent")
+    f.renamed:SetPoint("TOPLEFT", 16, -382)
+    f.renamed:SetWidth(168)
+    f.renamed:SetHeight(34)
+    f.renamed:SetJustifyV("TOP")
+    f.renamed:SetWordWrap(true)
+    f.renameHit = CreateFrame("Frame", nil, left)
+    f.renameHit:SetPoint("TOPLEFT", 12, -380)
+    f.renameHit:SetSize(176, 38)
+    f.renameHit:EnableMouse(true)
+    Tip(f.renameHit, L["Renamed character"], function()
+        local other = f.renameOther
+        if not other then return nil end
+        return string.format(L["The game's own identifier of this character, seen on this computer, is the same as that of %s. The reports of each name stay with that name; this is only a note for you."], ns.ShortName(other))
+    end)
     local tendHit = CreateFrame("Frame", nil, left)
     f.tendHit = tendHit
     tendHit:SetPoint("TOPLEFT", 12, -340)
@@ -723,6 +738,11 @@ local function Build(sk, id)
             self.tendency:SetText("")
         end
         self.tendHit:SetShown(tend ~= nil)
+        local rn, rother
+        if not isGuild and ns.Guids then rn, rother = ns.Guids.Note(key) end
+        self.renameOther = rother
+        self.renamed:SetText(rn or "")
+        self.renameHit:SetShown(rn ~= nil)
         self.sameGuild:SetText(same > 0
             and string.format(isGuild and L["%d from members"] or L["%d from same guild"], same) or "")
 
