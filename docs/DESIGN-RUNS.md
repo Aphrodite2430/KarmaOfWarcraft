@@ -1,4 +1,6 @@
-# Recent players by activity (design notes, not built yet)
+# Recent players by activity (design notes)
+
+Status: **0.31.0 records the runs** (`Runs.lua`, shown only in `/karma report`). The new list is the next step.
 
 Goal: divide the recent players by activity ("run") so that they are easier to remember when rating later.
 

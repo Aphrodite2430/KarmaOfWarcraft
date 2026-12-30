@@ -1,23 +1,27 @@
 # Changelog
 
-## 0.30.2
+## 0.31.0
 
 ### Added
-- **Place probe in the report (`/karma report`).** A test for a coming feature: the recent players divided by activity
-  (dungeon, raid, group in a city, trades). The report now lists the places you went through in the session (type,
-  name, id and difficulty of the instance, zone, group size) and how the game answers, to see what can be read on
-  this client before building the list. It contains no player names and stores nothing.
-  It also reads what could identify one run of an instance (the game's saved instances with their reset time and
-  bosses killed, and the numbers inside the GUID of a creature met in the instance), so that a run can be told
-  apart from the next one by its reset and not only by entering and leaving.
-  The report also lists, with the time, what happens to the sharing channel (refused sends, notices, zone changes),
-  what the group looks like inside instances, and the message of a manual reset of the instances.
+- **The addon now keeps the activities you played** (dungeons, raids, battlegrounds and arenas, groups of the open
+  world) and the trades, locally, for 14 days. Nothing is shown yet: it is the base of the coming list of recent
+  players divided by activity. Nothing about it is shared with anybody. Rules, from tests on this client:
+  - A visit to an instance is the same run as the last one if you come back within 10 minutes, no reset of the
+    instance was announced by the game, and no fewer bosses are dead than before. For raids the game's own saved
+    instance (lockout id) decides, whatever the time.
+  - If you were inside for more than 15 minutes and come back within 10, a small window asks whether it is the same
+    run (an instance can be reset in a few seconds by leaving it). No answer counts as the same run.
+  - A battleground or arena is always a separate run.
+  - A group of the open world is a run only if it lasts 10 minutes and never entered an instance: the part outside of
+    a group that then goes inside is not kept.
+- **More in `/karma report`** (for the tests, no player names): the stored runs, the places you went through, the saved
+  instances, the message of a manual reset of the instances, the members whose name can be read inside instances, and
+  a timeline of what happens to the sharing channel.
 
 ### Fixed
-- **Group Finder: wrong or missing karma lines.** In some lists the game hides the size of a group; the comparison
-  failed with an error and the row kept the text of the group shown there before ("Karma Unknown" on a group, no line
-  on others). Now the row is cleared first, and when the size is hidden it stays empty instead of showing a wrong line.
-  (This is the fix that was announced with 0.30.1.)
+- **Sharing during loading screens.** The game refuses addon messages while it loads (seen as a general error when
+  entering an instance), and the message was lost. Now sending waits for the loading screen to end, and a message
+  refused with that error is tried once more.
 
 ## 0.30.1
 

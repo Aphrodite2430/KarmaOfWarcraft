@@ -91,6 +91,17 @@ local function SavedFor(name, diffId)
 end
 Place.SavedFor = SavedFor
 
+-- Lockout id of the saved instance with this name and difficulty, or nil
+function Place.FindLockout(name, diffId)
+    local okN, n = pcall(function() return GetNumSavedInstances() end)
+    if not okN or type(n) ~= "number" then return nil end
+    for i = 1, n do
+        local ok, sname, id, _, sdiff = pcall(GetSavedInstanceInfo, i)
+        if ok and sname == name and sdiff == diffId and type(id) == "number" then return id end
+    end
+    return nil
+end
+
 -- A few seconds after a place change the values have settled (right at the change the difficulty and zone lag behind)
 function Place.Settled(tag)
     local ok, err = pcall(function()
@@ -208,6 +219,7 @@ local function OnSystem(text)
             if ok and inst then
                 resetSeen[g] = (resetSeen[g] or 0) + 1
                 Log(string.format("%s reset message %s (%s)", date("%H:%M:%S"), g, V(inst)))
+                if g == "INSTANCE_RESET_SUCCESS" and ns.Runs and ns.Runs.OnReset then pcall(ns.Runs.OnReset, inst) end
                 return
             end
         end

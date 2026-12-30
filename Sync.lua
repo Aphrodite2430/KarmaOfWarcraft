@@ -152,8 +152,8 @@ local function Pump()
         stats.failStreak = (stats.failStreak or 0) + 1
         stats.lastSendResult = ok and tostring(result) or "error"
         Trace("send refused", "result " .. stats.lastSendResult .. ", kind " .. tostring(type(msg) == "string" and msg:match("^[^;]*;([^;]*)") or "?"))
-        -- invalid channel (7: it was just renumbered) or throttled (3, 8): try again once, at the front of the queue
-        if type(result) == "number" and (result == 7 or result == 3 or result == 8) and not retried[msg] then
+        -- invalid channel (7: it was just renumbered), throttled (3, 8) or a general error (9: seen during a loading screen): try again once, at the front of the queue
+        if type(result) == "number" and (result == 7 or result == 3 or result == 8 or result == 9) and not retried[msg] then
             retried[msg] = true
             table.insert(queue, 1, msg)
             queued[msg] = true
@@ -449,12 +449,16 @@ frame:RegisterEvent("CHAT_MSG_ADDON")
 frame:RegisterEvent("CHAT_MSG_CHANNEL_NOTICE")
 frame:RegisterEvent("ZONE_CHANGED_NEW_AREA")
 frame:RegisterEvent("PLAYER_LOGOUT")
+pcall(frame.RegisterEvent, frame, "LOADING_SCREEN_ENABLED")
+pcall(frame.RegisterEvent, frame, "LOADING_SCREEN_DISABLED")
 frame:SetScript("OnEvent", function(_, event, prefix, text, dist, sender, _, _, _, _, baseName)
     if event == "PLAYER_LOGOUT" then
         -- leave on the way out so the server has nothing to restore (ahead of General and Trade) at the next login
         if enabled and ChannelId() and LeaveChannelByName then pcall(LeaveChannelByName, CHANNEL) end
         return
     end
+    if event == "LOADING_SCREEN_ENABLED" then lockedUntil = math.max(lockedUntil, time() + 30); return end   -- the game refuses messages while it loads
+    if event == "LOADING_SCREEN_DISABLED" then lockedUntil = time() + 3; if enabled then Trace("loading screen over") end; return end
     if not enabled then return end
     if event == "ZONE_CHANGED_NEW_AREA" then
         Trace("zone change")

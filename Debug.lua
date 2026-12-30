@@ -128,6 +128,10 @@ function ns.DebugReport()
         for _, l in ipairs(lines) do Add("  %s", l) end
     end
 
+    if ns.Runs then
+        for _, l in ipairs(ns.Runs.Status()) do Add("%s", l) end
+    end
+
     if ns.Place then
         local now, key, log = ns.Place.Status()
         Add("Place probe (for dividing the recent players by activity): now %s", now)

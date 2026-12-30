@@ -380,3 +380,8 @@ L["When a festival from the game calendar is on (Winter Veil, Darkmoon Faire and
 L["Now using the %s theme (%s)."] = "Tema in uso: %s (%s)."
 L["No festival is on today: your chosen theme is used."] = "Oggi non c'è nessuna festa: si usa il tema che hai scelto."
 L["Waiting for the game calendar..."] = "In attesa del calendario del gioco..."
+
+-- Runs (0.31.0)
+L["%s: you were inside for %d minutes and came back after %d minutes. Is it the same run, or did you reset the instance?"] = "%s: sei rimasto dentro per %d minuti e sei rientrato dopo %d minuti. È la stessa run o hai resettato l'istanza?"
+L["Same run"] = "Stessa run"
+L["New run"] = "Run nuova"
