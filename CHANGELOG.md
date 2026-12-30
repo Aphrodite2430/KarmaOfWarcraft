@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.35.0
+
+### Added
+- **A notice in the chat when a newer version is available.** The addon cannot look at CurseForge, so the users tell
+  each other: with sharing on, each client sends its version number (message `3;V;<version>`, at the login sync and
+  every two hours). When two different users report a newer version, the chat says so once, and again at the next
+  login until you update. A made-up number is limited: it must be well formed, at most one major version ahead and
+  come from two users. Older clients ignore the message. The debug report shows what was seen.
+
 ## 0.34.0
 
 ### Added

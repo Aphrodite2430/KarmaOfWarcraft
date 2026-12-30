@@ -24,6 +24,7 @@ A player reputation addon for **World of Warcraft: Forever**. Leave a positive o
 - **Same-guild transparency.** Reports written by a member of the reported player's guild are flagged, so large guilds can't silently inflate someone's karma. The flag does not change the score. A guild cannot raise its own karma: the positive reports of its members are listed (marked *Member, not counted*) but do not count. Their negative reports do, because a member is often the best witness of a bad guild.
 - **Word scale (experimental, off by default).** Option *Words instead of numbers for karma* (or `/karma words on`): the number gets a word next to it - Exemplary (1100+), Trusted (1040+), Good (1020+), Average (980-1019), Doubtful (950+), Risky (880+), Avoid (below), or Unknown when nobody reported the player. The score itself does not change. The bands are a first proposal.
 - **Recent players by activity.** The *Recent* tab can show the players divided by activity (dungeon, raid, battleground, group in the open world), newest first, with the trades in a section of their own and the rest under *Other players*. Each section can be collapsed or closed; a player who was in several activities appears in each, but is rated once (the other places show what you gave). A switch (*By run* / *By player*) goes back to the flat list. The activities are kept locally for 14 days and never shared; see `docs/DESIGN-RUNS.md`.
+- **New version notice.** The addon cannot look at CurseForge, so the users tell each other: every client announces its version on the sync channel (a message with only the version number), and when two different users report a newer one the chat says so once. It is shown again at the next login until you update. Nothing is downloaded.
 - **Reviewers are pseudonyms.** Reports show who wrote them only as a pseudonym, a creature and four digits (`Murloc#0014`), followed by the reviewer's karma rounded to the hundred (`~1200`). The pseudonym exists only on your computer and cannot be turned into a name. On the page of any player a line says what they tend to write in the reports they leave (*Positive* or *Negative*, with the numbers, a tie counts as positive). The **Ignore** button on a report hides that reviewer and leaves their reports out of the scores you see; the *Ignored reviewers* options page lists them (by pseudonym) and undoes it. See `docs/DESIGN-REVIEWERS.md`.
 - **My group.** A tab in *Recent players* (or `/karma group`) lists the other members of your group or raid with their karma, lowest first, and the group average.
 - **Window.** Drag it to move it; drag the corner grip (or use the options, or `/karma window scale`) to make the whole window bigger or smaller (70%-140%). Position and size are remembered.
@@ -101,6 +102,7 @@ If the client reports the addon as out of date, enable "Load out of date AddOns"
 | `Theme.lua` | Themes and widget "skins" |
 | `Dialog.lua` | The karma window |
 | `Tooltip.lua` | Tooltip line and right-click menu entry |
+| `Update.lua` | the "newer version available" notice |
 | `Alias.lua` | pseudonyms of reviewers, their tendency, the ignored reviewers |
 | `Data.lua` | format number of the saved data, the steps that update it, `/karma data` and the deletion |
 | `Debug.lua` | the *Links and reports* page of the options and the debug report |
@@ -182,6 +184,7 @@ users of the addon through the hidden channel `KoWSync`. A message contains:
 - the category, the time of the report, your level at the time;
 - short hashes of your guild and of the rated player's guild, not the names;
 - your note (at most 190 characters, filtered);
+- once at the login and every two hours, a short message with the version of the addon (`0.35.0`);
 - a short per-target code: the first 8 characters of `SHA-256(your account secret | target)`. Receivers keep one report per
   code and target. The secret never leaves your computer and codes of different targets cannot be linked.
 

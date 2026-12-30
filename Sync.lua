@@ -5,6 +5,7 @@
 --   3;N;<player>;<created>;<modified>;<note>               the whole note of a long report (see below)
 --   3;D;<player>;<created>;<modified>                      the reviewer removed a player report
 --   3;Q;<player>                                           "who has reported <player>?"
+--   3;V;<version>                                          the addon version of the sender ("0.34.0"), see Update.lua
 --   3;GR;<guildKey>;<cat>;<created>;<modified>;<reviewerLevel>;<reviewerGuildHash>;<note>;<token>
 --   3;GN;<guildKey>;<created>;<modified>;<note>            the whole note of a long guild report
 --   3;GD;<guildKey>;<created>;<modified>                   the reviewer removed a guild report
@@ -244,6 +245,19 @@ function Sync.Stats()
     return out
 end
 
+-- Tell the others which version this is (once at the login sync, then every two hours while connected)
+local VERSION_EVERY = 7200
+local versionTicker
+local function SendVersion()
+    if enabled and ns.version and ns.ParseVersion(ns.version) then
+        Enqueue(table.concat({ PROTO, "V", ns.version }, ";"), true)
+    end
+end
+function Sync.AnnounceVersion()
+    SendVersion()
+    if not versionTicker then versionTicker = C_Timer.NewTicker(VERSION_EVERY, SendVersion) end
+end
+
 -- Ask the other users what they know about the people and guild that matter to you right now:
 -- yourself, your guild, your group and the players you played with lately. Spread over time (the
 -- send queue handles one message per second). force = ignore the "asked recently" memory.
@@ -272,6 +286,7 @@ function Sync.LoginSync(force)
         if force then queriedAt[key] = nil end
         C_Timer.After((i - 1) * 1.5, function() Sync.Query(key) end)
     end
+    Sync.AnnounceVersion()
     stats.loginSyncAt, stats.loginQueries = time(), #keys
     Trace("login sync started", #keys .. " queries")
     return #keys
@@ -503,6 +518,8 @@ local function OnMessage(text, sender)
         HandleRemove(false, from, a, tonumber(b), tonumber(c))
     elseif kind == "GD" then
         HandleRemove(true, from, a, tonumber(b), tonumber(c))
+    elseif kind == "V" then
+        if ns.OnPeerVersion then ns.OnPeerVersion(from, a) end
     elseif kind == "Q" then
         stats.queriesIn = stats.queriesIn + 1
         HandleQuery(false, a)
