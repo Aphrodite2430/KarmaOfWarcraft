@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.34.0
+
+### Added
+- **Pseudonyms for reviewers.** In the history of a player, each report written by somebody else shows the reviewer as
+  a classic creature and four digits (`Murloc#0014`, `Gnoll#7302`...) and their karma rounded to the nearest hundred
+  (`~1200`). The pseudonym is made on your computer from your own secret: nobody else sees the same one for the same
+  person, and no name can be recovered from it. The karma is rounded on purpose, so that it does not point to a person.
+- **What a player tends to write.** On the page of a player: *Tends to leave reports: Positive (9/10)* or *Negative*,
+  counting the reports of that kind out of all the reports of that player that you have received; a tie counts as
+  positive. It does not change when you ignore somebody.
+- **Ignore a reviewer.** A button on each report of somebody else (click twice). Their reports are hidden and left out
+  of every score you see; the page says how many are hidden. The options have a new page, *Ignored reviewers*, with
+  the list by pseudonym and *Stop ignoring*. Ignoring works on the pseudonym, never on a name, so it cannot be used to
+  find out who wrote a report. Everything stays on your computer.
+- *Delete my data* also forgets the pseudonyms and the ignored reviewers.
+
 ## 0.33.0
 
 ### Added

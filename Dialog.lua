@@ -269,6 +269,21 @@ local function Build(sk, id)
     f.confidence:SetJustifyV("TOP")
     f.confidence:SetWordWrap(true)
 
+    f.tendency = sk:Text(left, 12, "muted")
+    f.tendency:SetPoint("TOPLEFT", 16, -342)
+    f.tendency:SetWidth(168)
+    f.tendency:SetHeight(34)
+    f.tendency:SetJustifyV("TOP")
+    f.tendency:SetWordWrap(true)
+    local tendHit = CreateFrame("Frame", nil, left)
+    f.tendHit = tendHit
+    tendHit:SetPoint("TOPLEFT", 12, -340)
+    tendHit:SetSize(176, 38)
+    tendHit:EnableMouse(true)
+    Tip(tendHit, L["Tends to leave reports"], function()
+        return f.tendency:GetText() ~= "" and L["What this player tends to write in the reports they leave about others: how many of those you have received are of that kind, out of all of them. With the same number of each, it counts as positive."] or nil
+    end)
+
     local scoreHit = CreateFrame("Frame", nil, left)
     scoreHit:SetPoint("TOPLEFT", 12, -104)
     scoreHit:SetSize(176, 78)
@@ -304,18 +319,39 @@ local function Build(sk, id)
         row.delta = sk:Text(row, 15)
         row.delta:SetPoint("RIGHT", 0, 0)
         row.delta:SetJustifyH("RIGHT")
+        row.ignore = sk:Button(row, 70, 20, "")
+        row.ignore:SetPoint("RIGHT", row.delta, "LEFT", -10, 0)
+        row.ignore:SetScript("OnClick", function(self)
+            if not row.reviewer then return end
+            if not row.armed then                                  -- the first click asks, the second one does it
+                row.armed = true
+                self:SetText(L["Sure?"])
+                C_Timer.After(5, function() if row.armed then row.armed = false; self:SetText(L["Ignore"]) end end)
+                return
+            end
+            row.armed = false
+            ns.IgnoreReviewer(row.reviewer)
+            if ns.RefreshWindow then ns.RefreshWindow() end
+        end)
+        ns.Tip(row.ignore, L["Ignore this reviewer"], L["Hides their reports and leaves them out of the scores you see. Their name is never shown. You can undo it in the options."])
         row.title = sk:Text(row, 14)
         row.title:SetPoint("TOPLEFT", 0, -4)
-        row.title:SetPoint("RIGHT", row.delta, "LEFT", -10, 0)
+        row.title:SetPoint("RIGHT", row.ignore, "LEFT", -10, 0)
         row.sub = sk:Text(row, 11, "muted")
         row.sub:SetPoint("TOPLEFT", 0, -22)
         row.sub:SetPoint("RIGHT", row.delta, "LEFT", -10, 0)
         row:EnableMouse(true)             -- a long note is cut in the row and shown whole when the mouse is over it
         row:SetScript("OnEnter", function(self)
-            if self.fullNote then
+            if self.fullNote or self.aliasTip then
                 GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-                GameTooltip:SetText(L["Note"])
-                GameTooltip:AddLine(self.fullNote, 1, 1, 1, true)
+                if self.fullNote then
+                    GameTooltip:SetText(L["Note"])
+                    GameTooltip:AddLine(self.fullNote, 1, 1, 1, true)
+                end
+                if self.aliasTip then
+                    if self.fullNote then GameTooltip:AddLine(" ") else GameTooltip:SetText(L["Reviewer"]) end
+                    GameTooltip:AddLine(self.aliasTip, 0.8, 0.8, 0.8, true)
+                end
                 GameTooltip:Show()
             end
         end)
@@ -678,6 +714,15 @@ local function Build(sk, id)
         self.reports:SetText(ns.Votes(count))
         self.confidence:SetText(ns.LowConfidence(count)
             and string.format(L["Low confidence: only %s so far. Take this score with care."], ns.Votes(count)) or "")
+        local tend, tn, tt = nil, 0, 0
+        if not isGuild and ns.Tendency then tend, tn, tt = ns.Tendency(key) end
+        if tend then
+            self.tendency:SetText(string.format(L["Tends to leave reports: %s (%d/%d)"], tend == "positive" and L["Positive"] or L["Negative"], tn, tt))
+            sk:Paint(self.tendency, tend == "positive" and "green" or "red")
+        else
+            self.tendency:SetText("")
+        end
+        self.tendHit:SetShown(tend ~= nil)
         self.sameGuild:SetText(same > 0
             and string.format(isGuild and L["%d from members"] or L["%d from same guild"], same) or "")
 
@@ -687,7 +732,15 @@ local function Build(sk, id)
             local row, e = self.rows[i], entries[i]
             if e then
                 local title = e.cat.label
-                if e.mine then title = title .. "  " .. sk.hex("accent") .. "[" .. L["You"] .. "]|r" end
+                if e.mine then
+                    title = title .. "  " .. sk.hex("accent") .. "[" .. L["You"] .. "]|r"
+                elseif e.reviewer and ns.ReviewerLabel then
+                    title = title .. "  " .. sk.hex("muted") .. ns.ReviewerLabel(e.reviewer) .. "|r"
+                end
+                row.reviewer, row.armed = (not e.mine) and e.reviewer or nil, false
+                row.aliasTip = row.reviewer and L["The pseudonym exists only on this computer. The number after ~ is the reviewer's karma, rounded to the nearest hundred."] or nil
+                row.ignore:SetShown(row.reviewer ~= nil)
+                row.ignore:SetText(L["Ignore"])
                 if e.same then
                     title = title .. "  " .. sk.hex("muted") .. "[" .. (e.skip and L["Member, not counted"] or isGuild and L["Member"] or L["Same guild"]) .. "]|r"
                 end
@@ -718,7 +771,12 @@ local function Build(sk, id)
                 row:Hide()
             end
         end
-        self.more:SetText(#entries > MAX_ROWS and string.format(L["… and %d more"], #entries - MAX_ROWS) or "")
+        local moreText = #entries > MAX_ROWS and string.format(L["… and %d more"], #entries - MAX_ROWS) or ""
+        local hiddenN = ns.IgnoredCount and ns.IgnoredCount(key) or 0
+        if hiddenN > 0 then
+            moreText = moreText .. ((moreText ~= "") and "   " or "") .. string.format(L["%d hidden (ignored reviewers)"], hiddenN)
+        end
+        self.more:SetText(moreText)
         if #entries == 0 then self.empty:Show() else self.empty:Hide() end
 
         ---- new report / edit

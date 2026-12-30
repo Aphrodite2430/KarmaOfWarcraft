@@ -29,6 +29,7 @@ function ns.BuildOptionsView(f, sk)
         { id = "general", label = L["General"] },
         { id = "theme", label = L["Theme"] },
         { id = "access", label = L["Accessibility"] },
+        { id = "ignored", label = L["Ignored reviewers"] },
         { id = "experimental", label = L["Experimental"] },
         { id = "report", label = L["Links and reports"] },
     }
@@ -391,6 +392,61 @@ function ns.BuildOptionsView(f, sk)
             function() return ns.db.settings.wordScale == true end,
             function(v) ns.db.settings.wordScale = v; if ns.RefreshWindow then ns.RefreshWindow() end end)
         e.height = -e.y + 12
+    end
+
+    ---------------------------------------------------------------- Ignored reviewers
+    do
+        local ig = NewPage("ignored")
+        Note(ig, L["Reviewers you ignore: their reports are hidden and do not count in the scores you see. They are shown by their pseudonym, never by name."])
+        local ROWS, top = 12, ig.y - 6
+        local rows = {}
+        for i = 1, ROWS do
+            local r = {}
+            r.text = sk:Text(ig.frame, 13)
+            r.text:SetPoint("TOPLEFT", 6, top - (i - 1) * 30 - 5)
+            r.btn = sk:Button(ig.frame, 150, 24, "")
+            r.btn:SetPoint("TOPLEFT", 280, top - (i - 1) * 30)
+            r.btn:SetScript("OnClick", function()
+                if r.key then ns.UnignoreReviewer(r.key) end
+                if ns.RefreshWindow then ns.RefreshWindow() end
+                ig.rebuild()
+            end)
+            rows[i] = r
+        end
+        ig.empty = sk:Text(ig.frame, 13, "muted")
+        ig.empty:SetPoint("TOPLEFT", 6, top - 5)
+        ig.empty:SetWidth(PAGE_W - 12)
+        ig.empty:SetWordWrap(true)
+        ig.more = sk:Text(ig.frame, 12, "muted")
+        ig.more:SetPoint("TOPLEFT", 6, top - ROWS * 30 - 4)
+        ig.all = sk:Button(ig.frame, 180, 24, "")
+        ig.all:SetPoint("TOPLEFT", 6, top - ROWS * 30 - 30)
+        ig.all:SetScript("OnClick", function()
+            ns.UnignoreAll()
+            if ns.RefreshWindow then ns.RefreshWindow() end
+            ig.rebuild()
+        end)
+        ig.height = -top + ROWS * 30 + 70
+        ig.rebuild = function()
+            local list = ns.IgnoredList and ns.IgnoredList() or {}
+            for i = 1, ROWS do
+                local r, e = rows[i], list[i]
+                if e then
+                    r.key = e.key
+                    r.text:SetText(e.alias)
+                    r.btn:SetText(L["Stop ignoring"])
+                    r.text:Show(); r.btn:Show()
+                else
+                    r.key = nil
+                    r.text:Hide(); r.btn:Hide()
+                end
+            end
+            ig.empty:SetText(#list == 0 and L["Nobody is ignored. Use the Ignore button on a report to ignore its reviewer."] or "")
+            ig.more:SetText(#list > ROWS and string.format(L["… and %d more"], #list - ROWS) or "")
+            ig.all:SetText(L["Stop ignoring all"])
+            ig.all:SetShown(#list > 0)
+        end
+        ig.rebuild()
     end
 
     ---------------------------------------------------------------- Links and reports

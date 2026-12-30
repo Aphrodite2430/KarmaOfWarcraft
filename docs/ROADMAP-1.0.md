@@ -6,7 +6,8 @@ something, and what depends on somebody else.
 ## 1. We can do it now
 - [x] The recent players divided by activity (0.32.0). Left: the raid check with lockout ids (see "wait").
 - [x] A version number for the saved data, with migrations; a command that deletes all your own data (0.33.0).
-- [ ] A way to ignore a reviewer (and their notes), locally. To decide first: where it is switched on and off.
+- [x] A way to ignore a reviewer, locally (0.34.0): on the report, by pseudonym; see `docs/DESIGN-REVIEWERS.md`.
+- [ ] Automatic discount of extreme one-sided reviewers (needs tester data for the thresholds).
 - [ ] Write the protocol compatibility rule (what stays fixed after 1.0).
 - [ ] Privacy notice and a page of frequently asked questions.
 - [ ] Measure the performance with a simulated raid of 40 players, and estimate how the saved data grows.

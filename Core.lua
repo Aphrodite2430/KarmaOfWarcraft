@@ -310,7 +310,8 @@ local function Entries(key, now, keepExpired, th, isGuild)
     local out = {}
     for reviewer, vote in pairs(ns.Store(key)[key] or {}) do
         local c = ns.CAT_BY_ID[vote.cat]
-        if c then
+        -- the reviewers you ignore do not count and are not listed (yours always do)
+        if c and not (reviewer ~= ns.me and ns.IsIgnored and ns.IsIgnored(reviewer)) then
             local w = ns.AgeWeight(vote.t or vote.c, now)
             if w > 0 or keepExpired then
                 out[#out + 1] = { reviewer = reviewer, vote = vote, c = c, w = w, t = vote.c or vote.t or 0,
@@ -553,6 +554,7 @@ function ns.GetVotes(key)
         out[#out + 1] = {
             cat = e.c, t = e.vote.t or 0, note = e.vote.note, weight = e.w, share = e.share, skip = e.skip,
             mine = (e.reviewer == ns.me), same = SameGuild(th, e.vote),
+            reviewer = e.reviewer,
         }
     end
     table.sort(out, function(a, b) return a.t > b.t end)
@@ -860,6 +862,7 @@ function ns.PruneOld()
     for k in pairs(ns.db.profiles) do
         if not (ns.db.votes[k] or ns.db.played[k] or ns.db.myChars[k]) then ns.db.profiles[k] = nil end
     end
+    if ns.PruneAliases then ns.PruneAliases() end
 end
 
 ---------------------------------------------------------------- modules and events

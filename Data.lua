@@ -88,6 +88,7 @@ function ns.DeleteMyData()
     ns.db.myChars = {}
     if ns.me then ns.db.myChars[ns.me] = true end
     ns.db.account = ns.RandomSecret()
+    if ns.ResetAliases then ns.ResetAliases() end
     if ns.UpdateMinimapBadge then ns.UpdateMinimapBadge() end
     if ns.RefreshWindow then pcall(ns.RefreshWindow) end
     return withdrawn
