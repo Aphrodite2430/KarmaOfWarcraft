@@ -102,7 +102,7 @@ function Played.List(opts)
     local minSecs = math.max(opts.minSecs or 0, MIN_LISTED)
     for key, e in pairs(ns.db.played) do
         if ns.PlayedEntry(key) and not (e.hid and (e.t or 0) <= e.hid) then
-            local rated = ns.db.votes[key] and ns.db.votes[key][ns.me]
+            local rated = ns.MyVote(ns.db.votes[key])
             local now = time()
             local stale, secs, traded = false, e.secs or 0, ns.HasRecentTrade(e)
             if rated then

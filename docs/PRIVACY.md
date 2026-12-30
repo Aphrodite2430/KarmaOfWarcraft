@@ -23,7 +23,7 @@ In the `SavedVariables` file of the addon (`KarmaOfWarcraft.lua`), for the whole
 | Played with | Players you shared a group with: name, seconds together, date | 14 days after the last contact (the window of the rule that lets you rate). |
 | Activities and trades | Where and when you played with them: instance name, difficulty, times, members; one row per trading partner | 14 days; at most 60 activities and 100 trades. |
 | Players seen | Class, level and guild of players you looked at or grouped with, so the tooltip can show them | Until nobody in your lists needs them. |
-| Character identifiers | The game's own identifier of the players you met, with the name seen, so that a renamed player is recognised; the renames noted | 90 days without seeing the player (renames: a year). Never sent. |
+| Character identifiers | The game's own identifier of the players you met, with the name seen, so that a renamed player is recognised; the renames noted | Kept for good (the point is to follow a character through a rename), until you delete your data. Never sent. |
 | Pseudonyms | The name shown instead of a reviewer's character name, and who you ignore | While the reviewer has reports; the ignore list until you remove it. |
 | Your own secret | A random number of your account that is never sent; it makes the short code of your reports | Until you delete your data (a new one is made). |
 | Settings | Theme, language, options | Until you remove the file. |

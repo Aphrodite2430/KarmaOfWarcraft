@@ -137,15 +137,25 @@ function ns.DebugReport()
             for _, src in ipairs({ "self", "group", "trade", "look" }) do
                 if G.shapes[src] then Add("  id shape from %s: %s", src, G.shapes[src]) end
             end
+            local former, names = 0, 0
+            local myId = ns.me and ns.db.guidKeys and ns.db.guidKeys[ns.me]
+            local myE = myId and ns.db.guids[myId]
+            if myE then names = #(myE.names or {}) end
+            for _, store in ipairs({ ns.db.votes, ns.db.gvotes }) do
+                for _, byR in pairs(store) do
+                    for reviewer in pairs(byR) do if reviewer ~= ns.me and ns.IsMyName(reviewer) then former = former + 1 end end
+                end
+            end
+            Add("  this character: identifier %s, %d name(s) known | reports of mine under a former name: %d", myE and "known" or "NOT KNOWN", names, former)
             for _, ev in ipairs(ns.db.guidLog or {}) do
                 Add("  event %s: %s%s via %s (id ends ...%s)", date("%Y-%m-%d %H:%M", ev.t or 0), tostring(ev.kind), ev.mine and " (my character)" or "", tostring(ev.source), tostring(ev.tail))
             end
         end
         local A = ns.DebugAsk
         if A then
-            local on, n, at, reason, pend = A.Status()
-            Add("Debug request window: %s | shown %d times | last %s (%s) | waiting: %s", on and "on" or "off", n or 0,
-                at and date("%Y-%m-%d %H:%M", at) or "never", tostring(reason), tostring(pend))
+            local on, n, at = A.Status()
+            Add("Debug request window: %s | shown %d times | last %s | every %d days", on and "on" or "off", n or 0,
+                at and date("%Y-%m-%d %H:%M", at) or "never", A.EVERY / 86400)
         end
     end
     Add("Data: players %d (reports %d, from others %d) | guilds %d (reports %d, from others %d)", pt, pr, prr, gt, gr, grr)

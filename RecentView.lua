@@ -514,7 +514,7 @@ function ns.BuildRecentView(f, sk)
                 local why = e.levelProblem
                 for _, ch in ipairs(row.chips) do ch:SetShown(not why and not done) end
                 if done then
-                    local mine = ns.db.votes[e.key] and ns.db.votes[e.key][ns.me]
+                    local mine = ns.MyVote(ns.db.votes[e.key])
                     local cat = mine and ns.CAT_BY_ID[mine.cat]
                     row.far:SetText(string.format(L["Rated: %s"], cat and cat.label or "?") .. (mine and ("  -  " .. ns.TimeAgo(mine.t)) or ""))
                     row.far:Show()

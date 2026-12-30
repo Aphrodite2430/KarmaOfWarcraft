@@ -820,6 +820,8 @@ local function Build(sk, id)
             SetFooter(self, false, L["That is one of your characters."])
         elseif not ns.CanReview() then
             SetFooter(self, false, string.format(L["Only level %d characters can leave reports."], ns.MinReviewerLevel()))
+        elseif alt and ns.IsMyName(alt) then
+            SetFooter(self, false, string.format(L["You already reported %s with your previous name %s."], name, ns.ShortName(alt)))
         elseif alt then
             SetFooter(self, false, string.format(L["Your character %s already reported %s."], ns.ShortName(alt), name))
         elseif remaining == 0 and not ns.HavePlayedWith(key) then

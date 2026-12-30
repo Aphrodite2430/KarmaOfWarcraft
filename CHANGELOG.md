@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.38.0
+
+### Changed
+- **The consent window now says everything that is sent.** Besides your reports, the addon sends *requests* that ask
+  the other users for the reports about a name (when you look at a player, join a group or open a window), so they can
+  see which names you looked up. The window said "nothing else": it was incomplete. The text is longer, the window
+  taller, and the four translations are rewritten. Whoever accepted before keeps the answer; `/karma debug consent`
+  shows the window again.
+- **The identifiers of the characters are kept for good.** They are what lets the addon follow a character through a
+  rename, so nothing expires (only a safety limit of 20000, so that the saved file cannot grow without end). *Delete my
+  data* still removes them. Every identifier now remembers all the names it was seen with.
+- **The window that asks for the debug report is periodic, not tied to a rename.** At most once every three days (the
+  first one a day after the first start), at a quiet moment, to collect as much data as possible. It can still be turned
+  off with *Don't ask again* or in the options.
+
+### Added
+- **Your own reports follow your character through a rename.** The addon ties the character to its identifier (on
+  your computer only). After a rename, the reports you wrote with the old name are still recognised as yours: they are
+  marked in the history, counted in `/karma data`, shown in the tooltip and in the recent players, and the player
+  page says "You already reported X with your previous name Y". They cannot be edited or withdrawn with the new name
+  (the other users know them under the old one), and they are not sent again.
+- The debug report says how many of your reports are under a former name and how many names are known for your
+  character.
+
 ## 0.37.0
 
 ### Added

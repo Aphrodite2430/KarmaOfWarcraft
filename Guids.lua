@@ -11,10 +11,11 @@ local L = ns.L
 local Guids = {}
 ns.Guids = Guids
 
-local MAX_IDS = 1500
-local KEEP = 90 * 86400            -- an identifier is forgotten after 90 days without seeing the player
-local KEEP_RENAMES = 365 * 86400
-local MAX_RENAMES = 200
+-- The identifiers are kept for good (they are what lets us follow a character through a rename). Only a very large
+-- safety limit exists, so the saved file cannot grow without end: the ones seen longest ago would go first.
+local MAX_IDS = 20000
+local MAX_RENAMES = 2000
+local MAX_NAMES = 10               -- names remembered for one identifier
 local MAX_LOG = 20
 
 local stats = {}                   -- this session: what the game gave us, by where the unit came from
@@ -27,7 +28,8 @@ Guids.shapes = {}                  -- source -> "Player, server id 4 digits, id 
 
 local function Db()
     local d = ns.db
-    d.guids = d.guids or {}        -- id -> { k = key, s = server part, t = last seen }
+    d.guids = d.guids or {}        -- id -> { k = current key, names = { every key seen }, s = server part, t = last seen }
+    d.myUids = d.myUids or {}      -- the identifiers of the characters of this account that logged in with the addon
     d.guidKeys = d.guidKeys or {}  -- key -> id (the reverse, to see a name taken by somebody else)
     d.renames = d.renames or {}    -- new key -> { from = old key, t = time }
     d.renamedTo = d.renamedTo or {}-- old key -> new key
@@ -68,6 +70,13 @@ local function Carry(old, new)
     if lr and (not d.lastRated[new] or d.lastRated[new] < lr) then d.lastRated[new] = lr end
 end
 
+local function AddName(e, key)
+    e.names = e.names or { e.k }
+    for _, n in ipairs(e.names) do if n == key then return end end
+    e.names[#e.names + 1] = key
+    while #e.names > MAX_NAMES do table.remove(e.names, 1) end
+end
+
 local function Renamed(old, new, kind, mine, source, uid)
     local d = Db()
     d.renames[old], d.renamedTo[new] = nil, nil                  -- a name that goes back, or that is left again
@@ -88,7 +97,6 @@ local function Renamed(old, new, kind, mine, source, uid)
     if ns.db.myChars and ns.db.myChars[old] and new == ns.me then ns.db.myChars[new] = true end
     ns.Print(string.format(L["%s is the same character as %s: the name changed. Your play time together was carried over."],
         ns.ShortName(new), ns.ShortName(old)))
-    if ns.DebugAsk then ns.DebugAsk.Request("rename") end
     if ns.RefreshWindow then pcall(ns.RefreshWindow) end
 end
 
@@ -117,8 +125,9 @@ function Guids.Seen(key, unit)
         Log("reused", false, source, uid)
     end
     d.guidKeys[key] = uid
+    if source == "self" then d.myUids[uid] = true end
     if not e then
-        d.guids[uid] = { k = key, s = server, t = now }
+        d.guids[uid] = { k = key, names = { key }, s = server, t = now }
         return
     end
     e.t = now
@@ -126,10 +135,11 @@ function Guids.Seen(key, unit)
         local old = e.k
         local kindName = (e.s ~= server) and "both" or "name"
         e.k, e.s = key, server
-        Renamed(old, key, kindName, old == ns.me or key == ns.me, source, uid)
+        AddName(e, key)
+        Renamed(old, key, kindName, d.myUids[uid] and true or false, source, uid)
     elseif e.s ~= server then
         e.s = server
-        Log("server", key == ns.me, source, uid)     -- same name, other server part: a transfer that kept the name
+        Log("server", d.myUids[uid] and true or false, source, uid)     -- same name, other server part: a transfer that kept the name
     end
 end
 
@@ -154,27 +164,54 @@ end
 function Guids.Prune()
     local d = ns.db
     if not d.guids then return end
-    local now = time()
     local list = {}
-    for id, e in pairs(d.guids) do
-        if now - (e.t or 0) > KEEP then d.guids[id] = nil else list[#list + 1] = { id, e.t or 0 } end
-    end
-    if #list > MAX_IDS then
+    for id, e in pairs(d.guids) do list[#list + 1] = { id, e.t or 0 } end
+    if #list > MAX_IDS then                       -- the safety limit, not an expiry
         table.sort(list, function(x, y) return x[2] > y[2] end)
-        for i = MAX_IDS + 1, #list do d.guids[list[i][1]] = nil end
+        for i = MAX_IDS + 1, #list do d.guids[list[i][1]] = nil; if d.myUids then d.myUids[list[i][1]] = nil end end
     end
     d.guidKeys = {}
-    for id, e in pairs(d.guids) do d.guidKeys[e.k] = id end
-    for new, r in pairs(d.renames or {}) do        -- the old name still belongs to the same identifier
-        if d.guidKeys[new] and not d.guidKeys[r.from] then d.guidKeys[r.from] = d.guidKeys[new] end
-    end
-    for k, r in pairs(d.renames or {}) do
-        if now - (r.t or 0) > KEEP_RENAMES then d.renames[k] = nil; if d.renamedTo then d.renamedTo[r.from] = nil end end
+    for id, e in pairs(d.guids) do
+        for _, n in ipairs(e.names or { e.k }) do d.guidKeys[n] = d.guidKeys[n] or id end
+        d.guidKeys[e.k] = id
     end
 end
 
+-- Every name that belongs to the characters of this account (current and former), for a report's reviewer.
+function Guids.IsMine(reviewer)
+    local d = ns.db
+    if not reviewer then return false end
+    if reviewer == ns.me then return true end
+    for uid in pairs(d.myUids or {}) do
+        local e = d.guids and d.guids[uid]
+        if e then for _, n in ipairs(e.names or { e.k }) do if n == reviewer then return true end end end
+    end
+    return false
+end
+ns.IsMyName = Guids.IsMine
+
+-- My report in a table reviewer -> report (the one under the current name, else under a former name of this character).
+function Guids.MyVote(t)
+    if not t then return nil end
+    local d = ns.db
+    if ns.me and t[ns.me] then return t[ns.me], ns.me end
+    local uid = d.myUids and ns.me and d.guidKeys and d.guidKeys[ns.me]
+    local e = uid and d.guids and d.guids[uid]
+    if e then
+        for _, n in ipairs(e.names or {}) do if t[n] then return t[n], n end end
+    end
+    return nil
+end
+ns.MyVote = Guids.MyVote
+
 function Guids.Wipe()
     local d = ns.db
-    d.guids, d.guidKeys, d.renames, d.renamedTo, d.guidLog = {}, {}, {}, {}, {}
+    d.guids, d.guidKeys, d.renames, d.renamedTo, d.guidLog, d.myUids = {}, {}, {}, {}, {}, {}
     d.debugAsk = nil
 end
+
+ns.RegisterModule({
+    OnLogin = function()
+        if ns.me then pcall(Guids.Seen, ns.me, "player") end       -- ties this character's name to its identifier
+    end,
+})

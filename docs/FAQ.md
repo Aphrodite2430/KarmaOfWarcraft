@@ -69,10 +69,11 @@ A beta may have errors; the more details the better.
 
 **Renamed or transferred characters.** Reports follow the name of the character, so a renamed character starts again at 1000
 and the old name keeps its reports. On your computer the addon recognises a renamed player by the game's own identifier:
-the chat says so, the page shows *Formerly X*, and your play time is carried over so you can rate the person. This is only
+the chat says so, the page shows *Formerly X*, and your play time is carried over so you can rate the person. If it is *your* character, the reports you wrote with
+the old name stay yours (history, tooltip, counts), but cannot be edited or withdrawn with the new name. This is only
 a note for you: nothing is sent and the shared reports are not moved.
 
-**A window asks me to send the debug report.** It is a beta request, at most once a week and never in a fight, a group or an
+**A window asks me to send the debug report.** It is a beta request, at most once every three days and never in a fight, a group or an
 instance. It only opens the report; you decide whether to send it. *Don't ask again*, or the option in General, turns it off.
 
 ## Other

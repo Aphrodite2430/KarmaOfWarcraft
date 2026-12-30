@@ -553,7 +553,7 @@ function ns.GetVotes(key)
     for _, e in ipairs(Entries(key, time(), true, th, ns.IsGuildKey(key))) do
         out[#out + 1] = {
             cat = e.c, t = e.vote.t or 0, note = e.vote.note, weight = e.w, share = e.share, skip = e.skip,
-            mine = (e.reviewer == ns.me), same = SameGuild(th, e.vote),
+            mine = ns.IsMyName(e.reviewer), same = SameGuild(th, e.vote),
             reviewer = e.reviewer,
         }
     end

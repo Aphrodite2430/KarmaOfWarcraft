@@ -2110,7 +2110,6 @@ do  -- character identifiers, renames, debug request window
     check("guid: same name, no rename", next(ns.db.renames) == nil and G.Note("Old-Name") == nil)
     ns.db.played["Old-Name"] = { secs = 900, t = time(), guild = "G", lvl = 60 }
     ns.db.lastRated["Old-Name"] = time()
-    ns.DebugAsk.Request("test")
     G.Seen("New-Name", "target")
     check("rename: noted both ways", ns.db.renames["New-Name"] and ns.db.renames["New-Name"].from == "Old-Name" and ns.db.renamedTo["Old-Name"] == "New-Name")
     check("rename: played-with carried over", ns.db.played["New-Name"] and ns.db.played["New-Name"].secs == 900 and ns.db.played["Old-Name"] == nil)
@@ -2118,6 +2117,7 @@ do  -- character identifiers, renames, debug request window
     local a, b = G.Note("New-Name"); check("rename: note on the new page", a and a:find("Old Name") and b == "Old-Name", a)
     a, b = G.Note("Old-Name"); check("rename: note on the old page", a and a:find("New Name") and b == "New-Name", a)
     check("rename: the shared reports are not touched", true)
+    check("names: all names of the identifier are kept", #ns.db.guids["0A1B2C3D"].names == 2)
     check("rename: logged without names", #ns.db.guidLog >= 1 and ns.db.guidLog[#ns.db.guidLog].kind == "name" and ns.db.guidLog[#ns.db.guidLog].tail == "2C3D")
     guids.target = "Player-9999-0A1B2C3D"
     G.Seen("Third-Name", "target")
@@ -2144,11 +2144,36 @@ do  -- character identifiers, renames, debug request window
     guids.target = "Creature-0-1-2-3-4-5"; G.Seen("X-Y", "target")
     check("guid: a creature is not stored", G.stats.look.other >= 1)
     -- prune and wipe
-    ns.db.guids["OLD00000"] = { k = "Ancient-One", s = "1", t = time() - 100 * 86400 }
+    ns.db.guids["OLD00000"] = { k = "Ancient-One", s = "1", t = time() - 400 * 86400 }
     G.Prune()
-    check("guid: forgotten after 90 days", ns.db.guids["OLD00000"] == nil)
+    check("guid: kept for good, however old", ns.db.guids["OLD00000"] ~= nil and ns.db.guidKeys["Ancient-One"] == "OLD00000")
     local ids, renames = G.Counts()
     check("guid: counts", ids >= 1 and renames == 1 or renames >= 1)
+    -- my own character renamed: my reports stay mine
+    UnitAffectingCombat, IsInGroup, IsInInstance = UnitAffectingCombat or function() return false end, IsInGroup or function() return false end, IsInInstance or function() return false end
+    local realMe = ns.me
+    local mv = ns.db.votes
+    ns.me = "Mine-Before"
+    guids.player = "Player-1234-0AAA0001"
+    G.Seen("Mine-Before", "player")
+    check("own: the identifier is marked as mine", ns.db.myUids["0AAA0001"] == true)
+    mv["Target-Zed"] = mv["Target-Zed"] or {}
+    mv["Target-Zed"]["Mine-Before"] = { cat = "helpful", t = time(), c = time(), a = "aaaaaaaa" }
+    check("own: before the rename it is mine", ns.MyVote(mv["Target-Zed"]) ~= nil and ns.IsMyName("Mine-Before"))
+    ns.me = "Mine-After"
+    ns.db.myChars["Mine-After"] = true
+    G.Seen("Mine-After", "player")
+    local v, who = ns.MyVote(mv["Target-Zed"])
+    check("own: after the rename the old report is still mine", v and who == "Mine-Before")
+    check("own: both names are mine, others are not", ns.IsMyName("Mine-Before") and ns.IsMyName("Mine-After") and not ns.IsMyName("Someone-Else"))
+    local gv = ns.GetVotes("Target-Zed"); local flagged = false
+    for _, e in ipairs(gv) do if e.reviewer == "Mine-Before" and e.mine then flagged = true end end
+    check("own: the history flags it as mine", flagged)
+    check("own: counted in the summary", ns.DataSummary().mine >= 1)
+    check("own: the debug report counts it", ns.DebugReport():find("under a former name: 1") ~= nil)
+    mv["Target-Zed"] = nil
+    ns.me = realMe
+    ns.db.myChars["Mine-After"] = nil; ns.db.myChars["Mine-Before"] = nil
     -- the request window
     local shown, A = {}, ns.DebugAsk
     local realShow = StaticPopup_Show
@@ -2156,29 +2181,25 @@ do  -- character identifiers, renames, debug request window
     StaticPopup_Show = function(w) shown[#shown + 1] = w end
     UnitAffectingCombat, IsInGroup, IsInInstance = function() return false end, function() return false end, function() return false end
     ns.db.settings.askDebug = true
-    A.Check(); check("ask: a rename that happened waits for a quiet moment, then asks", #shown == 1 and ns.db.debugAsk.reason == "rename")
-    shown = {}
-    ns.db.debugAsk = nil
     A.Check()
     check("ask: not in the first day", #shown == 0)
-    ns.db.debugAsk = { at = time() - 8 * 86400, n = 2 }
+    ns.db.debugAsk = { at = time() - 2 * 86400, n = 2 }
     A.Check()
-    check("ask: after a week it comes", #shown == 1 and ns.db.debugAsk.n == 3 and ns.db.debugAsk.reason == "periodic")
+    check("ask: not before three days", #shown == 0)
+    ns.db.debugAsk.at = time() - 4 * 86400
+    A.Check()
+    check("ask: after three days it comes", #shown == 1 and ns.db.debugAsk.n == 3)
     A.Check()
     check("ask: not twice", #shown == 1)
-    ns.db.debugAsk.at = time() - 2 * 86400
-    A.Request("rename"); A.Check()
-    check("ask: a rename brings it sooner", #shown == 2 and ns.db.debugAsk.reason == "rename")
-    A.Request("rename"); A.Check()
-    check("ask: but not twice in a day", #shown == 2)
-    ns.db.debugAsk.at = time() - 9 * 86400
+    check("ask: a rename does not trigger it", not rawget(A, "Request"))
+    ns.db.debugAsk.at = time() - 4 * 86400
     IsInGroup = function() return true end
     A.Check()
-    check("ask: not in a group", #shown == 2)
+    check("ask: not in a group", #shown == 1)
     IsInGroup = function() return false end
     ns.db.settings.askDebug = false
     A.Check()
-    check("ask: off means off", #shown == 2)
+    check("ask: off means off", #shown == 1)
     ns.db.settings.askDebug = true
     local dlg = StaticPopupDialogs["KARMAOFWARCRAFT_SENDDEBUG"]
     check("ask: the window has the three buttons", dlg and dlg.button1 and dlg.button2 and dlg.button3)

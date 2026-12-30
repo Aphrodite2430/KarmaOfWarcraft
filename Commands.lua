@@ -187,7 +187,7 @@ SlashCmdList["KARMAOFWARCRAFT"] = function(msg)
         local n = 0
         for _, store in ipairs({ ns.db.votes, ns.db.gvotes }) do
             for key, t in pairs(store) do
-                local mine = t[ns.me]
+                local mine = ns.MyVote(t)
                 if mine then
                     n = n + 1
                     local c = ns.CAT_BY_ID[mine.cat]

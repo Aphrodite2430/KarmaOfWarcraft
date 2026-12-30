@@ -7,10 +7,8 @@ local L = ns.L
 local Ask = {}
 ns.DebugAsk = Ask
 
-local EVERY = 7 * 86400            -- at most once a week
+local EVERY = 3 * 86400            -- at most once every three days, to collect as much data as we can
 local FIRST_DELAY = 86400          -- the first request comes a day after the first start
-local AFTER_RENAME = 86400         -- after a rename it may come sooner than the week, but not twice in a day
-local pending                      -- reason waiting for a quiet moment
 
 local function Rec()
     ns.db.debugAsk = ns.db.debugAsk or { at = time() - EVERY + FIRST_DELAY, n = 0 }
@@ -45,35 +43,25 @@ local function Setup()
     }
 end
 
-local function Show(reason)
+local function Show()
     Setup()
     local r = Rec()
-    r.at, r.n, r.reason = time(), (r.n or 0) + 1, reason
-    pending = nil
+    r.at, r.n = time(), (r.n or 0) + 1
     pcall(StaticPopup_Show, "KARMAOFWARCRAFT_SENDDEBUG")
-end
-
--- Called when something worth looking at happened (reason is only written in the debug report).
-function Ask.Request(reason)
-    if not Ask.Enabled() then return end
-    local r = Rec()
-    if time() - (r.at or 0) < AFTER_RENAME then return end
-    pending = reason
 end
 
 local function Check()
     if not (ns.db and Ask.Enabled()) then return end
     if not Quiet() then return end
     local r = Rec()
-    local reason = pending
-    if not reason and time() - (r.at or 0) >= EVERY then reason = "periodic" end
-    if reason then Show(reason) end
+    if time() - (r.at or 0) >= EVERY then Show() end
 end
 Ask.Check = Check
+Ask.EVERY = EVERY
 
 function Ask.Status()
     local r = ns.db and ns.db.debugAsk
-    return Ask.Enabled(), r and r.n or 0, r and r.at, r and r.reason, pending
+    return Ask.Enabled(), r and r.n or 0, r and r.at
 end
 
 ns.RegisterModule({

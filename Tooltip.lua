@@ -21,7 +21,7 @@ local function Decorate(tooltip)
             local words, numbers = ns.TooltipKarma(score, count, top, same, outside)
             if words then tooltip:AddLine(words) end
             tooltip:AddLine(string.format(L["Karma: %s"], numbers))
-            local mine = ns.db.votes[key][ns.me]
+            local mine = ns.MyVote(ns.db.votes[key])
             if mine and mine.note and mine.note ~= "" then
                 tooltip:AddLine(string.format(L["Note: %s"], ns.FilterNote(mine.note)), 0.7, 0.7, 0.7, true)
             end

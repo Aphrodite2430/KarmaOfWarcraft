@@ -52,11 +52,11 @@ function ns.DataSummary()
     local s = { version = tonumber(ns.db.dataVersion) or 0, mine = 0, myGuild = 0, players = 0, guilds = 0 }
     for _, v in pairs(ns.db.votes or {}) do
         s.players = s.players + 1
-        if ns.me and v[ns.me] then s.mine = s.mine + 1 end
+        if ns.MyVote(v) then s.mine = s.mine + 1 end
     end
     for _, v in pairs(ns.db.gvotes or {}) do
         s.guilds = s.guilds + 1
-        if ns.me and v[ns.me] then s.myGuild = s.myGuild + 1 end
+        if ns.MyVote(v) then s.myGuild = s.myGuild + 1 end
     end
     s.played = Count(ns.db.played)
     s.runs = ns.db.runs and #(ns.db.runs.list or {}) or 0
