@@ -36,16 +36,16 @@ function ns.BuildRecentView(f, sk)
     p.tab = "recent"
 
     ---------------------------------------------------------------- top: tabs, clear
-    p.tabRecent = sk:Button(p, 150, 24, "")
+    p.tabRecent = sk:Button(p, 120, 24, "")
     p.tabRecent:SetPoint("TOPLEFT", 16, -8)
     p.tabRecent:SetScript("OnClick", function() p.tab = "recent"; p.page = 1; p:Refresh() end)
     ns.Tip(p.tabRecent, L["Recent"], L["Players you were in a group with and have not rated yet."])
-    p.tabRated = sk:Button(p, 190, 24, "")
+    p.tabRated = sk:Button(p, 120, 24, "")
     p.tabRated:SetPoint("LEFT", p.tabRecent, "RIGHT", 6, 0)
     p.tabRated:SetScript("OnClick", function() p.tab = "rated"; p.page = 1; p:Refresh() end)
     ns.Tip(p.tabRated, L["Just rated"], L["Players you rated in the last hour. You can still edit or remove those ratings."])
 
-    p.tabGroup = sk:Button(p, 170, 24, "")
+    p.tabGroup = sk:Button(p, 120, 24, "")
     p.tabGroup:SetPoint("LEFT", p.tabRated, "RIGHT", 6, 0)
     p.tabGroup:SetScript("OnClick", function() p.tab = "group"; p.page = 1; p:Refresh() end)
     ns.Tip(p.tabGroup, L["My group"], L["The karma of the other players in your current group or raid, lowest first."])
@@ -56,21 +56,40 @@ function ns.BuildRecentView(f, sk)
         if not p.clearArmed then                                  -- first click asks, second one does it
             p.clearArmed = true
             p.clear:SetText(L["Click again to clear"])
-            C_Timer.After(5, function() if p.clearArmed then p.clearArmed = false; p.clear:SetText(L["Clear the list"]) end end)
+            p:Layout()
+            C_Timer.After(5, function() if p.clearArmed then p.clearArmed = false; p.clear:SetText(L["Clear the list"]); p:Layout() end end)
             return
         end
         p.clearArmed = false
         p.clear:SetText(L["Clear the list"])
+        p:Layout()
         ns.Played.ClearRecent(p.byRun and ns.Runs ~= nil)
         if p.byRun and ns.Runs then ns.Runs.ClearShown() end
         p:Refresh()
     end)
     ns.Tip(p.clear, L["Clear the list"], L["Hides the players in this list. They come back if you play with them again."])
 
+    -- The widths of the top buttons follow their text (other languages, the numbers between brackets); if they do
+    -- not fit, the padding shrinks
+    local function TextWidth(b)
+        local fs = b.label or (b.GetFontString and b:GetFontString())
+        local w = fs and fs.GetStringWidth and fs:GetStringWidth()
+        return type(w) == "number" and w or 60
+    end
+    function p:Layout()
+        local list = { self.tabRecent, self.tabRated, self.tabGroup }
+        if self.view and self.view:IsShown() then list[#list + 1] = self.view end
+        list[#list + 1] = self.clear
+        local total, avail = 0, (self:GetWidth() or 0) - 32 - 6 * (#list - 1)
+        for _, b in ipairs(list) do total = total + TextWidth(b) end
+        local pad = math.max(10, math.min(28, (avail - total) / #list))
+        for _, b in ipairs(list) do b:SetWidth(math.ceil(TextWidth(b) + pad)) end
+    end
+
     -- the list of the "Recent" tab: divided by activity (run) or flat
     p.collapsed, p.expanded = {}, {}
     p.view = sk:Button(p, 100, 24, "")
-    p.view:SetPoint("TOPRIGHT", -194, -8)
+    p.view:SetPoint("RIGHT", p.clear, "LEFT", -6, 0)
     p.view:SetScript("OnClick", function()
         p.byRun = not p.byRun
         ns.db.settings.recentByRun = p.byRun
@@ -556,6 +575,7 @@ function ns.BuildRecentView(f, sk)
         self.clear:SetEnabled(#recent > 0)
         self.view:SetShown(tab == "recent")
         self.view:SetText(self.byRun and L["By run"] or L["By player"])
+        self:Layout()
         local isEmpty = (runPages and nothing) or (not runPages and #list == 0)
         if isEmpty then self.empty:Show() else self.empty:Hide() end
         self.prev:SetEnabled(self.page > 1)

@@ -14,6 +14,8 @@
   as before. The "x" of a player's row hides him only in that activity; "Clear the list" hides everybody who is listed, the players you already rated included.
 - **A switch, *By run* / *By player***, next to *Clear the list*: *By player* is the flat list that was there before.
   The choice is remembered.
+- The buttons at the top of the *Recent* tab take the width of their text, so nothing is cut in other languages
+  or when the numbers between brackets grow.
 - **Raids:** an expired lockout (the game keeps it in the list, with the same number, until you enter again) is no
   longer used to tell raids apart.
 - A first draft of the plan to 1.0.0 is in `docs/ROADMAP-1.0.md`.
