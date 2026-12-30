@@ -1,0 +1,34 @@
+# Road to 1.0.0
+
+Status: a working list, updated as we go. Three groups: what we can do now, what we can do but must wait for
+something, and what depends on somebody else.
+
+## 1. We can do it now
+- [x] The recent players divided by activity (0.32.0). Left: the raid check with lockout ids (see "wait").
+- [ ] A version number for the saved data, with migrations; a command that deletes all your own data.
+- [ ] A way to ignore a reviewer (and their notes), locally. To decide first: where it is switched on and off.
+- [ ] Write the protocol compatibility rule (what stays fixed after 1.0).
+- [ ] Privacy notice and a page of frequently asked questions.
+- [ ] Measure the performance with a simulated raid of 40 players, and estimate how the saved data grows.
+- [ ] Decide what to do with renamed or transferred characters: accept and document, or protect.
+
+## 2. We can do it, but we must wait for something
+- [ ] Raids: compare the lockout ids before and after the weekly reset (needs the reset; then close the raid part).
+- [ ] The boss counter in dungeons (needs a session in which a boss is killed).
+- [ ] Long notes: a second player with 0.31.1 or later, to see the second message arrive.
+- [ ] Remove the test tools (`/karma calendar`, `/karma debug consent`, the place and creature probes, the detailed
+      channel timeline): after the list by activity is confirmed with real data.
+- [ ] Tune the episode constants (24 hours, +25%, cap x2): needs data of the testers.
+- [ ] Performance in a real raid: needs a raid with the addon.
+- [ ] Freeze the protocol: after seeing the traffic with more users.
+- [ ] Two weeks without Lua errors in the reports of the testers.
+- [ ] Last: the `release` channel in the workflow, remove "Closed beta" from the `.toc`, update the CurseForge
+      description (see `docs/RELEASING.md`), check the interface number of the game.
+
+## 3. It depends on somebody else
+- Testers: at least a few dozen players exchanging reports.
+- Native speakers to review the translations (the ones in Italian, French, German and Russian were written by Claude).
+- The game: changes of functions or hidden values, the interface number of each patch, how renamed characters behave.
+- Blizzard: can disable any addon feature (see "Blizzard's UI add-on policy" in `docs/RELEASING.md`).
+- CurseForge: approval of the files and the public state of the project; GitHub: the time of the runners.
+- A legal check of the privacy notice, if wanted.
