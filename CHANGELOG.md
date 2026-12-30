@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.36.0
+
+### Added
+- **The protocol is written down** (`docs/PROTOCOL.md`): every message with its fields, the limits, the rules for
+  changing it (additions only, tolerant receivers, stable category ids, fixed channel), the support window (two
+  release versions) and the plan for the freeze at 1.0.0.
+- **Categories this version does not know are stored, not counted.** A report with a category added by a newer version
+  is kept (if the id is well formed) and does not change any score or list; it counts as soon as the addon is updated.
+  Before, it was dropped.
+- Tests with the messages of every version out there ("golden messages") that every new version must read.
+
 ## 0.35.1
 
 ### Fixed

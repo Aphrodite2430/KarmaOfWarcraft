@@ -20,7 +20,8 @@
 -- Trust model: the reviewer is NEVER in the payload; it is the sender, whose
 -- name is stamped by the game. So only first-hand reports are accepted and
 -- nobody can speak for somebody else. Notes are short and sanitized by both sides.
--- Older clients ignore the guild message kinds they don't know.
+-- Older clients ignore the guild message kinds they don't know. The rules for changing the protocol are in
+-- docs/PROTOCOL.md: additions only (new kinds, new trailing fields, new category ids).
 -- A note can be up to ns.NOTE_MAX_CHARS characters, but a report message carries only the first ns.NOTE_SHORT. When the
 -- note is longer, a second message (N / GN) follows with the whole text, tied to the report by sender, target, created
 -- and modified. Older clients ignore it and keep the short note; if it is lost, the short note stays.
@@ -389,9 +390,12 @@ end
 
 -- A report about a player (guild = false) or a guild (guild = true).
 local function HandleReport(guild, from, target, catId, c, t, lvl, tl, g, tg, note, token)
+    -- A category this version does not know (a newer version added it) is stored but not counted or shown, so it is
+    -- there when the addon is updated. Only its shape is checked.
     local cat = ns.CAT_BY_ID[catId]
-    if not (cat and c and t and lvl) then return end
-    if cat.scope ~= (guild and "guild" or "player") then return end      -- right kind of category
+    if not cat and not (type(catId) == "string" and #catId <= 24 and catId:find("^[%a_][%w_]*$")) then return end
+    if not (c and t and lvl) then return end
+    if cat and cat.scope ~= (guild and "guild" or "player") then return end      -- right kind of category
     if guild then
         if not ValidGuildKey(target) then return end
     else
@@ -438,7 +442,7 @@ local function HandleReport(guild, from, target, catId, c, t, lvl, tl, g, tg, no
 
     store[target] = byTarget or {}
     store[target][from] = {
-        cat = cat.id, note = ns.CleanNote(note, nil, ns.NOTE_SHORT), t = t, c = c, lvl = lvl, tl = tl,
+        cat = catId, note = ns.CleanNote(note, nil, ns.NOTE_SHORT), t = t, c = c, lvl = lvl, tl = tl,
         g = g, tg = tg, a = (token ~= "") and token or nil, remote = true,
     }
     local waiting = pendingNotes[NoteKey(from, target, c, t)]       -- the whole note came first

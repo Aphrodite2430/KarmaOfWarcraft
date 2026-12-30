@@ -8,7 +8,7 @@ something, and what depends on somebody else.
 - [x] A version number for the saved data, with migrations; a command that deletes all your own data (0.33.0).
 - [x] A way to ignore a reviewer, locally (0.34.0): on the report, by pseudonym; see `docs/DESIGN-REVIEWERS.md`.
 - [ ] Automatic discount of extreme one-sided reviewers (needs tester data for the thresholds).
-- [ ] Write the protocol compatibility rule (what stays fixed after 1.0).
+- [x] The protocol compatibility rules (0.36.0): `docs/PROTOCOL.md`. Still to do at 1.0.0: protocol number 4, data format 2 that wipes the 0.x data (clean start), `V` also in the old format.
 - [ ] Privacy notice and a page of frequently asked questions.
 - [ ] Measure the performance with a simulated raid of 40 players, and estimate how the saved data grows.
 - [ ] Decide what to do with renamed or transferred characters: accept and document, or protect.
