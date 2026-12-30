@@ -10,7 +10,7 @@ something, and what depends on somebody else.
 - [ ] Automatic discount of extreme one-sided reviewers (needs tester data for the thresholds).
 - [x] The protocol compatibility rules (0.36.0): `docs/PROTOCOL.md`. Still to do at 1.0.0: protocol number 4, data format 2 that wipes the 0.x data (clean start), `V` also in the old format.
 - [ ] Privacy notice and a page of frequently asked questions.
-- [ ] Measure the performance with a simulated raid of 40 players, and estimate how the saved data grows.
+- [x] Performance with a simulated raid of 40 players, and the growth of the saved data (0.36.0): `docs/PERFORMANCE.md`. Still open: a cap on the total number of stored reports; the real raid measurement.
 - [ ] Decide what to do with renamed or transferred characters: accept and document, or protect.
 
 ## 2. We can do it, but we must wait for something

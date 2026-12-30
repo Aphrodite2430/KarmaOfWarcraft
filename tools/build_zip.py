@@ -11,7 +11,7 @@ import re
 import sys
 import zipfile
 
-SKIP_DIRS = {".git", ".github", ".release", "branding", "docs", "tools", "Libs"}
+SKIP_DIRS = {".git", ".github", ".release", "branding", "docs", "tools", "tests", "Libs"}
 SKIP_FILES = {"README.md", ".pkgmeta", ".gitignore"}
 
 toc = open("KarmaOfWarcraft.toc", encoding="utf-8").read()

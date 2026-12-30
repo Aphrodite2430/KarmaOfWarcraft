@@ -94,6 +94,10 @@ If the client reports the addon as out of date, enable "Load out of date AddOns"
 | `theme [name]` | Show or change the window theme |
 | `help` | Show the command list |
 
+## Tests
+
+`tests/harness.lua` runs the addon against stand-ins for the game (about 700 checks; `cd tests && texlua harness.lua`, and `RESTORED=1 texlua harness.lua` for the other login case), `tests/syntax.lua` checks that every file parses, `tests/perf_raid.lua` measures a raid of 40 (see `docs/PERFORMANCE.md`). The package for the game leaves the `tests` folder out.
+
 ## Project layout
 
 | File | Purpose |

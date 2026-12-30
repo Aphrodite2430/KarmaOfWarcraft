@@ -1,4 +1,4 @@
-# Settings for the KarmaOfWarcraft packager (used by CurseForge and by the GitHub Action in .github/workflows)
+# Settings for the packager that builds the releases (used by the GitHub workflows in .github/workflows)
 package-as: KarmaOfWarcraft
 
 manual-changelog:
@@ -6,6 +6,8 @@ manual-changelog:
   markup-type: markdown
 
 # Libraries are pulled in when the package is built and are not committed (see .gitignore).
+# The URLs are the ones used by other published addons; the "Check" workflow builds the package on every
+# push, so a wrong address shows up there before a release.
 externals:
   Libs/LibStub:
     url: https://repos.curseforge.com/wow/libstub/trunk
@@ -19,4 +21,5 @@ ignore:
   - branding
   - docs
   - tools
+  - tests
   - README.md

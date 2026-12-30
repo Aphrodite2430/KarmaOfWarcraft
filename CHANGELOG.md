@@ -2,6 +2,12 @@
 
 ## 0.36.0
 
+### Fixed
+- **A raid of 40 made every incoming report expensive.** Each report that arrived while you were in a group, and each
+  roster event, checked the whole group again (every member and their score). The check is now asked for many times
+  but runs once, a second after the first request: 1600 reports from 40 users cost 23 ms instead of 680 ms in the
+  simulation. The measurements and the method are in `docs/PERFORMANCE.md`; the script is `tests/perf_raid.lua`.
+
 ### Added
 - **The protocol is written down** (`docs/PROTOCOL.md`): every message with its fields, the limits, the rules for
   changing it (additions only, tolerant receivers, stable category ids, fixed channel), the support window (two
@@ -13,6 +19,8 @@
   reports of that sender were refused, so a very active reviewer disappeared exactly when they were most active. Now
   the oldest report of that sender is replaced by the new one; the chat says it once per session and asks to report it
   on Discord with the debug report, so that we can review the limit. The debug report counts the replacements.
+- The tests are in the repository (`tests/harness.lua`, run from `tests` with `texlua harness.lua`; also
+  `RESTORED=1 texlua harness.lua`).
 - Tests with the messages of every version out there ("golden messages") that every new version must read.
 
 ## 0.35.1

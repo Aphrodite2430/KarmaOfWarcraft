@@ -34,5 +34,17 @@ local function Check()
     end
 end
 
-ns.CheckGroup = Check
-ns.RegisterModule({ OnGroupUpdate = Check })
+-- The roster changes in bursts (a raid forming, groups moved) and every report that arrives asks for a check: the check
+-- runs once, a second after the first request.
+local pending = false
+local function CheckSoon()
+    if pending then return end
+    pending = true
+    C_Timer.After(1, function()
+        pending = false
+        Check()
+    end)
+end
+
+ns.CheckGroup = CheckSoon
+ns.RegisterModule({ OnGroupUpdate = CheckSoon })
