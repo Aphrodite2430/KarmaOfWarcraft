@@ -312,6 +312,17 @@ function Runs.ClearShown()
     for _, t in ipairs(ns.db.trades or {}) do t.hid = true end
 end
 
+-- The "x" of a section heading: hides the activity, the trades or the other players that it lists
+function Runs.HideSection(sec)
+    if not sec then return end
+    if sec.kind == "run" then Runs.HideRun(sec.run)
+    elseif sec.kind == "trades" then
+        for _, p in ipairs(sec.players) do if p.trade then Runs.HideTrade(p.trade) end end
+    else
+        for _, p in ipairs(sec.players) do if ns.Played and ns.Played.Hide then ns.Played.Hide(p.key) end end
+    end
+end
+
 -- The sections of the list: byKey is { player key = entry of Played.List }. Players appear in every activity they
 -- were in (at least MinSharedSecs there); the rating is one per player, so an entry says whether it is rated.
 -- Returns { { id, kind = "run" | "trades" | "other", run, players = { { key, e, secs, trade } } } }

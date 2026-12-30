@@ -61,7 +61,7 @@ function ns.BuildRecentView(f, sk)
         end
         p.clearArmed = false
         p.clear:SetText(L["Clear the list"])
-        ns.Played.ClearRecent()
+        ns.Played.ClearRecent(p.byRun and ns.Runs ~= nil)
         if p.byRun and ns.Runs then ns.Runs.ClearShown() end
         p:Refresh()
     end)
@@ -269,10 +269,13 @@ function ns.BuildRecentView(f, sk)
         end)
         hd.close:SetScript("OnClick", function()
             local it = row.item
-            if it and it.sec and it.sec.run then ns.Runs.HideRun(it.sec.run); p:Refresh() end
+            if it and it.sec then ns.Runs.HideSection(it.sec); p:Refresh() end
         end)
         ns.Tip(hd.toggle, function() return (row.item and row.item.sec and p.collapsed[row.item.sec.id]) and L["Expand"] or L["Collapse"] end, "")
-        ns.Tip(hd.close, L["Close this run"], L["Hides this activity and its players from the list. They stay in the other activities and in the flat list."])
+        ns.Tip(hd.close, function() return (row.item and row.item.sec and row.item.sec.kind == "run") and L["Close this run"] or L["Close this section"] end,
+            function() return (row.item and row.item.sec and row.item.sec.kind == "run")
+                and L["Hides this activity and its players from the list. They stay in the other activities and in the flat list."]
+                or L["Hides everybody in this section from the list. They come back if you play with them again."] end)
         hd:Hide()
         row.hd = hd
 
@@ -455,7 +458,7 @@ function ns.BuildRecentView(f, sk)
                     if item.cont then title = title .. "  " .. sk.hex("muted") .. "(" .. L["continued"] .. ")|r" end
                     hd.title:SetText(title)
                     hd.meta:SetText(meta)
-                    hd.close:SetShown(sec.kind == "run")
+                    hd.close:Show()
                 end
                 row:SetAlpha(1)
                 row:Show()

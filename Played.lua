@@ -141,9 +141,10 @@ end
 
 -- "Clear the list": hide everybody who is in the recent players now. They are still counted as played with
 -- (you can still rate them from the search); they come back if you are grouped with them again.
-function Played.ClearRecent()
+function Played.ClearRecent(all)
     local now, n = time(), 0
-    for _, item in ipairs(Played.List({ unrated = true })) do
+    -- all: also the players you rated (the list by activity shows them too)
+    for _, item in ipairs(Played.List(all and {} or { unrated = true })) do
         ns.db.played[item.key].hid = now
         n = n + 1
     end

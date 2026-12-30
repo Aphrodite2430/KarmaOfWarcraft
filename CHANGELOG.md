@@ -7,13 +7,15 @@
   one for each dungeon, raid, battleground, arena or group of the open world, then the trades, then *Other players*
   (met before activities were recorded, or in a short group outside instances). Each section has a heading with the
   place, the day and time and the number of players, and can be collapsed (the button on the left) or closed (the
-  "x" on the right, for activities). A big raid shows the first players and "N more players" (click to show them);
+  "x" on the right, on every section). A big raid shows the first players and "N more players" (click to show them);
   a page that starts inside a section repeats its heading.
 - **One rating per player.** A player who was in several activities appears in each one, but once rated, every place
   shows what you gave (and when) instead of the buttons; a rating old enough to be asked again shows the buttons again,
-  as before. The "x" of a player's row hides him only in that activity; "Clear the list" hides what is listed.
+  as before. The "x" of a player's row hides him only in that activity; "Clear the list" hides everybody who is listed, the players you already rated included.
 - **A switch, *By run* / *By player***, next to *Clear the list*: *By player* is the flat list that was there before.
   The choice is remembered.
+- **Raids:** an expired lockout (the game keeps it in the list, with the same number, until you enter again) is no
+  longer used to tell raids apart.
 - A first draft of the plan to 1.0.0 is in `docs/ROADMAP-1.0.md`.
 
 ## 0.31.1

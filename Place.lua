@@ -96,8 +96,9 @@ function Place.FindLockout(name, diffId)
     local okN, n = pcall(function() return GetNumSavedInstances() end)
     if not okN or type(n) ~= "number" then return nil end
     for i = 1, n do
-        local ok, sname, id, _, sdiff = pcall(GetSavedInstanceInfo, i)
-        if ok and sname == name and sdiff == diffId and type(id) == "number" then return id end
+        local ok, sname, id, sreset, sdiff = pcall(GetSavedInstanceInfo, i)
+        -- an expired lockout stays in the list with the same id until you enter again: it identifies nothing
+        if ok and sname == name and sdiff == diffId and type(id) == "number" and type(sreset) == "number" and sreset > 0 then return id end
     end
     return nil
 end
