@@ -110,6 +110,15 @@ if ChatFrame_AddMessageEventFilter then
     ChatFrame_AddMessageEventFilter("CHAT_MSG_CHANNEL_NOTICE_USER", NoticeFilter)
 end
 
+-- Timeline for /karma report: what happened to the channel and when (no names, no message contents)
+local trace = {}
+local function Trace(kind, detail)
+    local inst = IsInInstance and (IsInInstance()) or false
+    trace[#trace + 1] = string.format("%s %s%s | channel %s | queue %d | instance %s", date("%H:%M:%S"), kind,
+        detail and (" " .. tostring(detail)) or "", tostring(ChannelId() or "none"), #queue, tostring(inst))
+    while #trace > 40 do table.remove(trace, 1) end
+end
+
 ---------------------------------------------------------------- sending
 local function Pump()
     local id = ChannelId()
@@ -126,6 +135,7 @@ local function Pump()
     local refused = (not ok) or result == false or (type(result) == "number" and result ~= 0)
     if ok and result == LOCKDOWN then
         stats.locked = (stats.locked or 0) + 1
+        if stats.locked % 10 == 1 then Trace("locked by the game (result 11)", "count " .. stats.locked) end
         lockedUntil = time() + LOCK_PAUSE
         lockTries[msg] = (lockTries[msg] or 0) + 1
         if lockTries[msg] < LOCK_TRIES then
@@ -141,6 +151,7 @@ local function Pump()
         stats.sendRefused = (stats.sendRefused or 0) + 1
         stats.failStreak = (stats.failStreak or 0) + 1
         stats.lastSendResult = ok and tostring(result) or "error"
+        Trace("send refused", "result " .. stats.lastSendResult .. ", kind " .. tostring(type(msg) == "string" and msg:match("^[^;]*;([^;]*)") or "?"))
         -- invalid channel (7: it was just renumbered) or throttled (3, 8): try again once, at the front of the queue
         if type(result) == "number" and (result == 7 or result == 3 or result == 8) and not retried[msg] then
             retried[msg] = true
@@ -210,6 +221,7 @@ function Sync.Stats()
     for k, v in pairs(stats) do out[k] = v end
     out.enabled, out.connected, out.queued = enabled, ChannelId() ~= nil, #queue
     out.channelId = ChannelId()
+    out.trace = trace
     return out
 end
 
@@ -242,6 +254,7 @@ function Sync.LoginSync(force)
         C_Timer.After((i - 1) * 1.5, function() Sync.Query(key) end)
     end
     stats.loginSyncAt, stats.loginQueries = time(), #keys
+    Trace("login sync started", #keys .. " queries")
     return #keys
 end
 
@@ -444,6 +457,8 @@ frame:SetScript("OnEvent", function(_, event, prefix, text, dist, sender, _, _, 
     end
     if not enabled then return end
     if event == "ZONE_CHANGED_NEW_AREA" then
+        Trace("zone change")
+        C_Timer.After(2, function() Trace("2 s after the zone change") end)
         if ChannelId() then ScheduleMove(5) end
         return
     end
@@ -454,6 +469,7 @@ frame:SetScript("OnEvent", function(_, event, prefix, text, dist, sender, _, _, 
         local base = type(baseName) == "string" and not ns.issecret(baseName) and baseName or ""
         if code and (chan:find(CHANNEL, 1, true) or base:find(CHANNEL, 1, true)) then
             stats.notices[code] = (stats.notices[code] or 0) + 1
+            Trace("channel notice", code)
             if IsProblemNotice(code) then Problem("channel", code) end
         end
         return
@@ -527,6 +543,7 @@ end
 
 local function Connect(tries)
     if not enabled then return end
+    Trace("connect", "try " .. tries)
     if ChannelId() then
         if not ourJoin and tries <= 3 then
             stats.migrated = true
@@ -560,6 +577,7 @@ function Sync.SetEnabled(on, delayed)
     on = on and true or false
     if on == enabled then return end
     enabled = on
+    Trace(on and "sharing switched on" or "sharing switched off")
     if on then
         announced = false
         -- join late so the default channels (General, Trade...) keep their numbers

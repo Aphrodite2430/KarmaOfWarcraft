@@ -10,6 +10,8 @@
   It also reads what could identify one run of an instance (the game's saved instances with their reset time and
   bosses killed, and the numbers inside the GUID of a creature met in the instance), so that a run can be told
   apart from the next one by its reset and not only by entering and leaving.
+  The report also lists, with the time, what happens to the sharing channel (refused sends, notices, zone changes),
+  what the group looks like inside instances, and the message of a manual reset of the instances.
 
 ### Fixed
 - **Group Finder: wrong or missing karma lines.** In some lists the game hides the size of a group; the comparison
