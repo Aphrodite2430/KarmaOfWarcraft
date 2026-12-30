@@ -68,6 +68,7 @@ If the client reports the addon as out of date, enable "Load out of date AddOns"
 | `rate [name]` | Open the window for a player (your target if no name) |
 | `search <name>` | Look up a player (`Name Surname`) or a guild |
 | `info [name]` | Print a player's karma in chat |
+| `data [delete]` | Show what is stored; `data delete` asks, then deletes all your data (reports are withdrawn from the other users) |
 | `guild [name]` | Open a guild (your target's guild, or yours if no name) |
 | `remove [name]` | Remove your report |
 | `list` | List your reports |
@@ -99,6 +100,7 @@ If the client reports the addon as out of date, enable "Load out of date AddOns"
 | `Theme.lua` | Themes and widget "skins" |
 | `Dialog.lua` | The karma window |
 | `Tooltip.lua` | Tooltip line and right-click menu entry |
+| `Data.lua` | format number of the saved data, the steps that update it, `/karma data` and the deletion |
 | `Debug.lua` | the *Links and reports* page of the options and the debug report |
 | `Notice.lua` | Early development notice |
 | `Played.lua` | Tracks who you played with and shows the reminder |
@@ -185,8 +187,11 @@ Not sent: real name, e-mail, Battle.net information, anything about your other c
 `SavedVariables` on your computer (and on the computers of the users who received them) until they are older than the
 decay period (a year plus a month).
 
-You can remove a report during the hour after you wrote it: the removal is sent as well. Older reports cannot be recalled
-from computers that already have them. Questions or removal requests: open an issue.
+You can remove a report during the hour after you wrote it: the removal is sent as well. **Delete my data** (options, General, or
+`/karma data delete`, after a confirmation) withdraws all your reports the same way and clears everything the addon stored on your
+computer (reports, players played with, activities, trades, the secret above); your settings stay. `/karma data` shows what is
+stored. A withdrawal is received only by the users who are online when it is sent: the others keep their copy until it expires.
+Questions or removal requests: open an issue.
 
 ## Blizzard's add-on policy
 

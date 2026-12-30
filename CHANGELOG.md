@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.33.0
+
+### Added
+- **The saved data has a format number** (`Data.lua`), with a list of steps that bring older data to the current one.
+  The old "threshold reset" is now step 1. If the data comes from a newer version of the addon (after going back to an
+  older one), it is left untouched and the chat says so; a step that fails is reported and does not advance the number.
+  The debug report shows the format.
+- **Delete my data.** `/karma data` shows what is stored (reports, players played with, activities, trades).
+  `/karma data delete`, or the button *Delete my data...* in the general options, asks first and then withdraws your
+  reports from the other users (while sharing is on) and clears everything the addon saved: reports, received reports,
+  players played with, activities, trades, profiles, your list of characters and the secret that ties your reports.
+  The settings stay. Others receive the withdrawal only if they are online.
+
 ## 0.32.0
 
 ### Added

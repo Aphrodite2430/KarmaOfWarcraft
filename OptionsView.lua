@@ -255,6 +255,16 @@ function ns.BuildOptionsView(f, sk)
             L["When you leave a group, a small message offers to rate the players you played with for at least 5 minutes. A number on the minimap button shows how many are waiting."],
             function() return ns.db.settings.remind ~= false end,
             function(v) ns.db.settings.remind = v end)
+        local line2 = sk:Line(g.frame)
+        line2:SetPoint("TOPLEFT", 6, g.y + 4)
+        line2:SetPoint("TOPRIGHT", -6, g.y + 4)
+        g.y = g.y - 12
+        local del = sk:Button(g.frame, 200, 24, L["Delete my data..."])
+        del:SetPoint("TOPLEFT", 6, g.y)
+        del:SetScript("OnClick", function() ns.AskDeleteData() end)
+        Tip(del, L["Delete my data..."], L["Shows what is stored and asks before deleting it: your reports, the reports you received, the players you played with. Your settings stay."])
+        p.controls.deleteData = del
+        g.y = g.y - 34
         g.height = -g.y + 12
     end
 

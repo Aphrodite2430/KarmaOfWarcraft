@@ -27,6 +27,7 @@ local function Help()
     print(L["  guild [name] - open a guild (your target's, or yours if no name)"])
     print(L["  remove [name] - remove your rating"])
     print(L["  list - list your ratings"])
+    print(L["  data [delete] - show the saved data, or delete all of it"])
     print(L["  group - show the karma of the players in your group"])
     print(L["  words [on|off] - show karma as words (experimental)"])
     print(L["  window - reset the window position and size, or set its scale"])
@@ -169,6 +170,18 @@ SlashCmdList["KARMAOFWARCRAFT"] = function(msg)
             ns.Print(string.format(L["Rating for %s removed."], ns.ShortName(key)))
         else
             ns.Print(L["You have no rating to remove."])
+        end
+    elseif cmd == "data" then
+        local a = arg:lower()
+        if a == "delete" then
+            if ns.deleteArmed then
+                ns.deleteArmed = false
+                ns.Print(string.format(L["Data deleted. Reports withdrawn: %d. Wait a minute before you log out, so that the withdrawals are sent."], ns.DeleteMyData()))
+            else
+                ns.AskDeleteData()
+            end
+        else
+            ns.PrintData()
         end
     elseif cmd == "list" then
         local n = 0

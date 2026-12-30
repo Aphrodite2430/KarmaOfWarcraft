@@ -114,6 +114,8 @@ function ns.DebugReport()
     for _ in pairs(ns.db.played) do played = played + 1 end
     for _ in pairs(ns.db.myChars) do myChars = myChars + 1 end
     for _ in pairs(ns.db.profiles) do profiles = profiles + 1 end
+    Add("Data format: %d (this addon %d)%s%s", tonumber(ns.db.dataVersion) or 0, ns.DATA_VERSION or 0,
+        ns.dataFromNewer and " | FROM A NEWER VERSION" or "", ns.dataError and (" | MIGRATION ERROR step " .. ns.dataError.step) or "")
     Add("Data: players %d (reports %d, from others %d) | guilds %d (reports %d, from others %d)", pt, pr, prr, gt, gr, grr)
     Add("  played-with %d | profiles %d | own characters %d", played, profiles, myChars)
 

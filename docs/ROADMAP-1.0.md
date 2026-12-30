@@ -5,7 +5,7 @@ something, and what depends on somebody else.
 
 ## 1. We can do it now
 - [x] The recent players divided by activity (0.32.0). Left: the raid check with lockout ids (see "wait").
-- [ ] A version number for the saved data, with migrations; a command that deletes all your own data.
+- [x] A version number for the saved data, with migrations; a command that deletes all your own data (0.33.0).
 - [ ] A way to ignore a reviewer (and their notes), locally. To decide first: where it is switched on and off.
 - [ ] Write the protocol compatibility rule (what stays fixed after 1.0).
 - [ ] Privacy notice and a page of frequently asked questions.

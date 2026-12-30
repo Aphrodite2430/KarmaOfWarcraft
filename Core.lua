@@ -930,10 +930,7 @@ frame:SetScript("OnEvent", function(_, event, arg1)
         if type(ns.db.settings.language) ~= "string" then ns.db.settings.language = "auto" end
         ns.ApplyLanguage(ns.db.settings.language)
         ns.PruneOld()
-        if (ns.db.settings.version or 0) < 2 then
-            ns.db.settings.threshold = ns.DEFAULT_THRESHOLD
-            ns.db.settings.version = 2
-        end
+        ns.RunMigrations()
     elseif event == "PLAYER_LOGIN" then
         if ns.db and ns.db.settings then ns.db.settings.senderSuffix = nil end   -- left by 0.19.9
         ns.me = ns.UnitKey("player")
