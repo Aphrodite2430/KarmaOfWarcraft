@@ -302,7 +302,12 @@ local MEMBER_CAP = 8          -- players shown in a section before "N more playe
 
 function Runs.HideRun(run) if run then run.hid = time() end end
 function Runs.HideMember(run, key) if run and key then run.hidden = run.hidden or {}; run.hidden[key] = true end end
-function Runs.HideTrade(t) if t then t.hid = true end end
+-- hides the trades with that player (there is one row per player)
+function Runs.HideTrade(t)
+    if not t then return end
+    t.hid = true
+    for _, o in ipairs(ns.db.trades or {}) do if o.key == t.key then o.hid = true end end
+end
 
 -- "Clear the list" in the view by activity: hide every activity and trade that is listed now
 function Runs.ClearShown()
@@ -347,9 +352,14 @@ function Runs.Sections(byKey)
         end
     end
     local trades = {}
+    -- one row per player, whatever the number of trade windows: the newest trade decides
+    local newest = {}
     for _, t in ipairs(ns.db.trades or {}) do
-        local e = byKey[t.key]
-        if e and not t.hid then trades[#trades + 1] = { key = t.key, e = e, secs = 0, trade = t } end
+        if not newest[t.key] or (t.t or 0) > (newest[t.key].t or 0) then newest[t.key] = t end
+    end
+    for key, t in pairs(newest) do
+        local e = byKey[key]
+        if e and not t.hid then trades[#trades + 1] = { key = key, e = e, secs = 0, trade = t } end
     end
     if #trades > 0 then
         table.sort(trades, function(a, b) return (a.trade.t or 0) > (b.trade.t or 0) end)
@@ -415,7 +425,19 @@ end
 function Runs.OnTrade(key)
     if not key then return end
     ns.db.trades = ns.db.trades or {}
-    table.insert(ns.db.trades, { t = time(), key = key, zone = Zone() })
+    local now = time()
+    -- one row per player: more trades with the same player only refresh it, until enough time has passed (the same
+    -- time as for offering a rated player again)
+    local last
+    for _, t in ipairs(ns.db.trades) do
+        if t.key == key and (not last or (t.t or 0) > (last.t or 0)) then last = t end
+    end
+    local gap = (ns.Played and ns.Played.ReaskGap and ns.Played.ReaskGap(key)) or 86400
+    if last and now - (last.t or 0) < gap then
+        last.t, last.zone, last.n, last.hid = now, Zone(), (last.n or 1) + 1, nil
+    else
+        table.insert(ns.db.trades, { t = now, key = key, zone = Zone(), n = 1 })
+    end
     stats.trades = stats.trades + 1
     Prune()
 end

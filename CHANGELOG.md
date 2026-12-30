@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.35.1
+
+### Fixed
+- **Trades: one row per player.** Every trade window with the same player made a new row in the *Trades* section. Now
+  a player is listed once, however many trades you make with them; more trades only refresh the row (time and place).
+  A new row is made again only after the same time that has to pass before a rated player is offered again (1 day,
+  7 days for your guild). Rows made by the older version are shown once too, and the "x" hides all of them.
+
 ## 0.35.0
 
 ### Added

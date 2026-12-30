@@ -72,6 +72,13 @@ function Played.Tick()
     end
 end
 
+-- Seconds that must pass before the same player is offered again (the same for ratings and for trades)
+function Played.ReaskGap(key)
+    local e = ns.db.played and ns.db.played[key]
+    local mine = GetGuildInfo and GetGuildInfo("player")
+    return (e and type(mine) == "string" and mine ~= "" and e.guild == mine) and REASK_GUILD or REASK_OTHER
+end
+
 -- Is a past rating old enough to be asked again? Needs new play (or a trade) after the rating.
 -- Returns stale, seconds together since the rating, traded since the rating.
 local function Restale(e, rated, now)
