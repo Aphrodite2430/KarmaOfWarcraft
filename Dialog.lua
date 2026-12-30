@@ -512,7 +512,7 @@ local function Build(sk, id)
             local score, count = ns.GetScore(state.key)
             ns.Print(string.format(L["%s: %s saved. Karma %s."],
                 ns.ShortName(state.key), ns.CAT_BY_ID[f.selected].label,
-                ns.ColorScore(score, nil, count) .. " (" .. ns.Votes(count) .. ")"))
+                ((ns.Blacklist and ns.Blacklist.Listed(state.key)) and ns.Blacklist.Word() or (ns.ColorScore(score, nil, count) .. " (" .. ns.Votes(count) .. ")"))))
             f:Flash(string.format(L["Saved: %s"], ns.CAT_BY_ID[f.selected].label))
         elseif reason == "level" then
             ns.Print(string.format(L["Only level %d characters can leave reports."], ns.MinReviewerLevel()))
@@ -720,6 +720,8 @@ local function Build(sk, id)
             end
         end
         local words = ns.WordScaleOn()
+        local listed, via = false, nil
+        if not isGuild and ns.Blacklist then listed, via = ns.Blacklist.Listed(key) end
         Big(self.score, 48, 14, score, count, 168)
         self.scoreNum:SetText((words and count > 0) and ns.FormatNumber(score) or "")
         Place(self.score, self.scoreMark, 16, -124, score, words and 22 or 34)
@@ -732,6 +734,17 @@ local function Build(sk, id)
             self.extScore:SetText(ns.ColorScore(outside, 30, count, true))
         end
         Place(self.extScore, self.extMark, 16, -204, outside, words and 18 or 22)
+        if listed then                                      -- the player's own blacklist: the word instead of the karma
+            self.score:SetFont(ns.TextFont(), 30, "OUTLINE")
+            self.score:SetText(ns.Blacklist.Word())
+            self.score:ClearAllPoints()
+            self.score:SetPoint("TOPLEFT", 16, -136)
+            self.extLabel:SetText("")
+            self.scoreNum:SetText("")
+            self.scoreMark:Hide()
+            self.extScore:SetText("")
+            self.extMark:Hide()
+        end
         self.reports:SetText(ns.Votes(count))
         self.confidence:SetText(ns.LowConfidence(count)
             and string.format(L["Low confidence: only %s so far. Take this score with care."], ns.Votes(count)) or "")
@@ -749,7 +762,7 @@ local function Build(sk, id)
         self.renameOther = rother
         self.renamed:SetText(rn or "")
         self.renameHit:SetShown(rn ~= nil)
-        self.blacklistText:SetText((not isGuild and ns.Blacklist and ns.Blacklist.Describe(key)) or "")
+        self.blacklistText:SetText((not isGuild and ns.Blacklist and ns.Blacklist.Describe(key) ~= L["Blacklist"] and ns.Blacklist.Describe(key)) or "")
         self.sameGuild:SetText(same > 0
             and string.format(isGuild and L["%d from members"] or L["%d from same guild"], same) or "")
 
@@ -761,12 +774,10 @@ local function Build(sk, id)
                 local title = e.cat.label
                 if e.mine then
                     title = title .. "  " .. sk.hex("accent") .. "[" .. L["You"] .. "]|r"
-                elseif e.blacklist then
-                    title = title .. "  " .. sk.hex("muted") .. e.reviewer .. "|r"
                 elseif e.reviewer and ns.ReviewerLabel then
                     title = title .. "  " .. sk.hex("muted") .. ns.ReviewerLabel(e.reviewer) .. "|r"
                 end
-                row.reviewer, row.armed = (not e.mine and not e.blacklist) and e.reviewer or nil, false
+                row.reviewer, row.armed = (not e.mine) and e.reviewer or nil, false
                 row.aliasTip = row.reviewer and L["The pseudonym exists only on this computer. The number after ~ is the reviewer's karma, rounded to the nearest hundred."] or nil
                 row.ignore:SetShown(row.reviewer ~= nil)
                 row.ignore:SetText(L["Ignore"])

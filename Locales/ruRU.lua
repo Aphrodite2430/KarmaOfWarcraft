@@ -459,6 +459,6 @@ L["You can write here the people you do not want to play with. You will be warne
 L["For a list of players known for bad behaviour visit"] = "Список игроков, известных плохим поведением, — на"
 L["Discord"] = "Discord"
 L["Opens the page with the links."] = "Открывает страницу со ссылками."
-L["One name per line, as Name Surname. A listed player gets a report of -750 and is shown as Blacklist instead of the karma. It stays until you remove the name. The list stays on this computer."] = "Одно имя в строке, в виде Имя Фамилия. Игрок из списка получает жалобу на -750 и вместо кармы отображается как «Чёрный список». Так будет, пока вы не уберёте имя. Список остаётся на этом компьютере."
+L["One name per line, as Name Surname. A listed player is shown as Blacklist instead of the karma, everywhere. The karma and the reports do not change. The list stays on this computer and is never sent."] = "Одно имя в строке, в виде Имя Фамилия. Игрок из списка везде отображается как «Чёрный список» вместо кармы. Карма и жалобы не меняются. Список остаётся на этом компьютере и никогда не отправляется."
 L["Saved on this computer: %d names."] = "Сохранено на этом компьютере: %d имён."
 L["  Blacklist on this computer: %d names."] = "  Чёрный список на этом компьютере: %d имён."

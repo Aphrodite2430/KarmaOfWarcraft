@@ -1,7 +1,7 @@
 -- Karma of Warcraft - blacklist
 -- The player writes here the people he does not want to play with (options, "Blacklist"): one name per line, "Name Surname".
--- The text is kept on this computer only. A listed player gets a report that is not stored anywhere: it is made on the fly,
--- from the line, so it disappears with the line. It is never sent and nobody else sees it.
+-- The text is kept on this computer only. A listed player is shown as "Blacklist" instead of the karma, everywhere the karma
+-- would be shown; the karma itself is not changed, nothing is stored about the player and nothing is sent.
 -- A name is matched by its key and also through the game's own identifier of the character that Guids.lua keeps locally:
 -- a listed character that was renamed is still recognized.
 local _, ns = ...
@@ -9,8 +9,6 @@ local L = ns.L
 
 local Blacklist = {}
 ns.Blacklist = Blacklist
-
-Blacklist.WEIGHT = -750                          -- points of the report that a listed player gets (private, the same for everybody)
 
 local cacheText, cacheSet, cacheCount
 
@@ -80,13 +78,7 @@ function Blacklist.Describe(key)
     return L["Blacklist"]
 end
 
-local CAT = { id = "blacklist", weight = Blacklist.WEIGHT, blacklist = true }
-
--- The report of a listed player, in the shape of the others (see Entries in Core.lua), or nil.
-function Blacklist.Entry(key, now)
-    local ok, _, line = Blacklist.Listed(key)
-    if not ok then return nil end
-    CAT.label = L["Blacklist"]
-    return { reviewer = "Blacklist#" .. line, vote = { cat = "blacklist", t = now }, c = CAT, w = 1, t = now,
-             share = Blacklist.WEIGHT, blacklist = true }
+-- the word shown instead of the karma, in red
+function Blacklist.Word()
+    return "|cffff3333" .. L["Blacklist"] .. "|r"
 end

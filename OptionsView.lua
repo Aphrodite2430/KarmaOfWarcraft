@@ -438,7 +438,7 @@ function ns.BuildOptionsView(f, sk)
         hint:SetPoint("TOPLEFT", 6, bl.y)
         hint:SetWidth(PAGE_W - 12)
         hint:SetWordWrap(true)
-        hint:SetText(L["One name per line, as Name Surname. A listed player gets a report of -750 and is shown as Blacklist instead of the karma. It stays until you remove the name. The list stays on this computer."])
+        hint:SetText(L["One name per line, as Name Surname. A listed player is shown as Blacklist instead of the karma, everywhere. The karma and the reports do not change. The list stays on this computer and is never sent."])
         bl.y = bl.y - 52
         local BOX_H = 300
         local top = bl.y

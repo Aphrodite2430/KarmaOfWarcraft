@@ -332,10 +332,6 @@ local function Entries(key, now, keepExpired, th, isGuild)
         end
     end
     AssignShares(out)
-    if not isGuild and ns.Blacklist then                  -- the report of the player's own blacklist: made here, never stored or sent
-        local b = ns.Blacklist.Entry(key, now)
-        if b then out[#out + 1] = b end
-    end
     return out
 end
 
@@ -344,7 +340,7 @@ end
 -- leaves those reports out (equal to the first value when there are none).
 function ns.GetScore(key)
     local t = ns.Store(key)[key]
-    if not t and not (ns.Blacklist and ns.Blacklist.Listed(key)) then return ns.BASE_KARMA, 0, nil, 0, ns.BASE_KARMA end
+    if not t then return ns.BASE_KARMA, 0, nil, 0, ns.BASE_KARMA end
     local total, outside, count, same, cats = 0, 0, 0, 0, {}
     local th, isGuild = TargetGuildHash(key), ns.IsGuildKey(key)
     for _, e in ipairs(Entries(key, time(), false, th, isGuild)) do
@@ -570,13 +566,10 @@ function ns.GetVotes(key)
         out[#out + 1] = {
             cat = e.c, t = e.vote.t or 0, note = e.vote.note, weight = e.w, share = e.share, skip = e.skip,
             mine = ns.IsMyName(e.reviewer), same = SameGuild(th, e.vote),
-            reviewer = e.reviewer, blacklist = e.blacklist,
+            reviewer = e.reviewer,
         }
     end
     table.sort(out, function(a, b) return a.t > b.t end)
-    for i, v in ipairs(out) do                         -- the blacklist report stays first
-        if v.blacklist then table.remove(out, i); table.insert(out, 1, v); break end
-    end
     return out
 end
 

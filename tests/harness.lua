@@ -2338,29 +2338,28 @@ do  -- blacklist
     check("blacklist: spaces and case do not matter", B.Listed("grevus-mini") == true)
     check("blacklist: somebody else is not listed", B.Listed("Nobody-Here") == nil and B.Listed("Onlyone") == nil)
     check("blacklist: the text for the tooltip", B.Describe("Nestea-Forever") == "Blacklist" and B.Describe("Nobody-Here") == nil)
-    -- the report
+    -- no report, no change of the karma
     local sc, cnt = ns.GetScore("Nestea-Forever")
-    check("blacklist: a report of -750 (karma 250, one report)", sc == 250 and cnt == 1, sc .. "/" .. cnt)
-    local votes = ns.GetVotes("Nestea-Forever")
-    check("blacklist: it is the first of the list, from Blacklist#line", #votes == 1 and votes[1].blacklist and votes[1].reviewer == "Blacklist#1" and votes[1].cat.label == "Blacklist" and votes[1].share == -750 and votes[1].mine == false)
-    check("blacklist: Blacklist#line for another line", ns.GetVotes("Grevus-Mini")[1].reviewer == "Blacklist#2")
-    check("blacklist: nothing stored in the database", ns.db.votes["Nestea-Forever"] == nil and (ns.Store("Nestea-Forever")["Nestea-Forever"] == nil))
-    -- added to the real reports, first in the list
-    ns.db.votes["Grevus-Mini"] = { ["Someone-One"] = { cat = "toxic", t = 100, c = 100 } }
-    local v2 = ns.GetVotes("Grevus-Mini")
-    check("blacklist: first of two reports", #v2 == 2 and v2[1].blacklist == true and not v2[2].blacklist)
+    check("blacklist: the karma is not changed", sc == ns.BASE_KARMA and cnt == 0, sc .. "/" .. cnt)
+    check("blacklist: no report in the history, nothing stored", #ns.GetVotes("Nestea-Forever") == 0 and ns.db.votes["Nestea-Forever"] == nil)
+    ns.db.votes["Grevus-Mini"] = { ["Someone-One"] = { cat = "toxic", t = os.time(), c = os.time() } }
+    local sc3, cnt3 = ns.GetScore("Grevus-Mini")
+    check("blacklist: real reports count as before", cnt3 == 1 and sc3 < ns.BASE_KARMA and #ns.GetVotes("Grevus-Mini") == 1)
     ns.db.votes["Grevus-Mini"] = nil
+    check("blacklist: the word is red", B.Word():find("Blacklist") ~= nil and B.Word():find("ff3333") ~= nil)
     -- renamed: the identifier we keep links the new name to the listed one
     ns.db.guids = ns.db.guids or {}; ns.db.guidKeys = ns.db.guidKeys or {}
     ns.db.guids["0ABC0001"] = { k = "Fresh-Name", names = { "Grevus-Mini", "Fresh-Name" }, s = "6941", t = 1 }
     ns.db.guidKeys["Fresh-Name"] = "0ABC0001"
     local ok, via, line = B.Listed("Fresh-Name")
     check("blacklist: a renamed character is still recognized", ok == true and via == "Grevus-Mini" and line == 2 and B.Describe("Fresh-Name"):find("as") ~= nil)
+    -- the player window, the recent list and the search show the word
+    local okw, errw = xpcall(function() ns.OpenDialog("Fresh-Name"); ns.OpenDialog("Grevus-Mini"); ns.OpenRecent(); ns.ToggleRecentView(); ns.OpenHome() end, debug.traceback)
+    check("blacklist: the windows open with a listed player", okw, errw)
     ns.db.guids["0ABC0001"], ns.db.guidKeys["Fresh-Name"] = nil, nil
     -- removed from the text: the report goes
     ns.db.blacklist.text = "Grevus Mini"
-    local sc2, cnt2 = ns.GetScore("Nestea-Forever")
-    check("blacklist: removing the name removes the report", cnt2 == 0 and sc2 == ns.BASE_KARMA and B.Listed("Nestea-Forever") == nil and #ns.GetVotes("Nestea-Forever") == 0)
+    check("blacklist: removing the name removes it", B.Listed("Nestea-Forever") == nil and B.Describe("Nestea-Forever") == nil)
     -- save and empty buttons
     local f = io.open(A .. "Sync.lua", "r"); local sync = f and f:read("*a") or ""; if f then f:close() end
     check("blacklist: the sync does not know it", #sync > 1000 and not sync:lower():find("blacklist"))

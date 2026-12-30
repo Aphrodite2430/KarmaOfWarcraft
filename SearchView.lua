@@ -52,7 +52,11 @@ function ns.BuildSearchView(f, sk)
                 text = text .. "   " .. sk.hex("muted") .. (prof.level and (prof.level .. " ") or "") .. prof.className .. "|r"
             end
         end
-        text = text .. "   " .. ns.ColorScore(e.score, 12, e.count) .. "   " .. sk.hex("muted") .. "(" .. ns.Votes(e.count) .. ")|r"
+        if not e.guild and ns.Blacklist and ns.Blacklist.Listed(e.key) then
+            text = text .. "   " .. ns.Blacklist.Word() .. "   " .. sk.hex("muted") .. "(" .. ns.Votes(e.count) .. ")|r"
+        else
+            text = text .. "   " .. ns.ColorScore(e.score, 12, e.count) .. "   " .. sk.hex("muted") .. "(" .. ns.Votes(e.count) .. ")|r"
+        end
         row:SetText(text)
         row:SetScript("OnClick", function() ns.OpenDialog(e.key) end)
         if not row.tipped then

@@ -5,11 +5,10 @@
 ### Added
 - **Blacklist** (options, new category). The player writes the people he does not want to play with, one name per line
   ("Name Surname"). The list stays on this computer: it is never sent, and *Delete my data* removes it.
-- A listed player gets a report of **-750**, reason "Blacklist", from "Blacklist#<line>" (the line of the list), always the
-  first of the history. It is made from the list, not stored: it goes when the name is removed from the list.
-- In the tooltip and in the Group Finder a listed player shows "Blacklist" instead of the karma; a group in the Group
-  Finder with a listed member shows "Avg Blacklist". A warning (chat, screen message, sound) when a listed player is in your
-  group, once, whatever the karma warning setting.
+- A listed player is shown as **Blacklist** (red) instead of the karma everywhere the karma would be shown: tooltip, player
+  window, recent players (and the group average), search, Group Finder (a group with a listed member shows "Avg Blacklist"),
+  `/karma info`. The karma and the reports are not changed and nothing is stored about the player.
+- A warning (chat, screen message, sound) when a listed player is in your group, once, whatever the karma warning setting.
 - A listed character that was renamed is still recognized through the game's own identifier kept on this computer.
 - The options page says where to find lists of players known for bad behaviour: the word Discord opens the links page.
 

@@ -480,7 +480,9 @@ function ns.BuildRecentView(f, sk)
             local text = ClassHex(e.class or (prof and prof.class)) .. ns.ShortName(e.key) .. "|r"
             if e.guild then text = text .. "  " .. sk.hex("muted") .. "<" .. e.guild .. ">|r" end
             row:SetText(text)
-            if e.count > 0 then
+            if ns.Blacklist and ns.Blacklist.Listed(e.key) then
+                row.right:SetText(ns.Blacklist.Word())
+            elseif e.count > 0 then
                 row.right:SetText(ns.ColorScore(e.score, 13, e.count) .. "  " .. sk.hex("muted") .. ns.Votes(e.count) .. "|r")
             else
                 row.right:SetText(sk.hex("muted") .. "-   " .. L["No reports yet"] .. "|r")
@@ -572,9 +574,15 @@ function ns.BuildRecentView(f, sk)
 
         -- group summary: average of the known karmas
         if showGroup and #members > 0 then
-            local known, sum = 0, 0
-            for _, m in ipairs(members) do if m.count > 0 then known = known + 1; sum = sum + m.score end end
-            if known > 0 then
+            local known, sum, anyListed = 0, 0, false
+            for _, m in ipairs(members) do
+                if ns.Blacklist and ns.Blacklist.Listed(m.key) then anyListed = true end
+                if m.count > 0 then known = known + 1; sum = sum + m.score end
+            end
+            if anyListed then
+                self.summary:SetText(string.format(L["Group average: %s (%d of %d players with reports)"],
+                    ns.Blacklist.Word(), known, #members))
+            elseif known > 0 then
                 self.summary:SetText(string.format(L["Group average: %s (%d of %d players with reports)"],
                     ns.ColorScore(sum / known, 12, known), known, #members))
             else
