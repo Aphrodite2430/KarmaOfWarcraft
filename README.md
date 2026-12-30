@@ -180,6 +180,8 @@ and other people's alts can't be discovered.
 
 ## Privacy and what is shared
 
+The full notice is in [`docs/PRIVACY.md`](docs/PRIVACY.md) and the common questions are in [`docs/FAQ.md`](docs/FAQ.md). In short:
+
 Sharing starts only after you accept the consent window shown at the first start (closing it without choosing means no). It can be turned off in the options or with `/karma sync off`. When it is on, each report you write is sent to other
 users of the addon through the hidden channel `KoWSync`. A message contains:
 
@@ -192,7 +194,7 @@ users of the addon through the hidden channel `KoWSync`. A message contains:
 - a short per-target code: the first 8 characters of `SHA-256(your account secret | target)`. Receivers keep one report per
   code and target. The secret never leaves your computer and codes of different targets cannot be linked.
 
-Not sent: real name, e-mail, Battle.net information, anything about your other characters. Reports are kept in
+The addon also sends short *requests* ("who has reports about this name?") when you hover a player, join a group or open a window, so other users can see which names you looked at. Not sent: real name, e-mail, Battle.net information, anything about your other characters. Reports are kept in
 `SavedVariables` on your computer (and on the computers of the users who received them) until they are older than the
 decay period (a year plus a month).
 
