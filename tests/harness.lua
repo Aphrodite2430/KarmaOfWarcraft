@@ -6,19 +6,8 @@ local function check(name, cond, extra)
 end
 
 ---------------------------------------------------------------- WoW stubs
-local function tobit(x) x = math.floor(x) & 0xffffffff; if x >= 0x80000000 then x = x - 0x100000000 end; return x end
-bit = {
-  tobit = tobit,
-  band = function(a, b, ...) local r = a & b; for _, v in ipairs({...}) do r = r & v end; return tobit(r) end,
-  bor  = function(a, b, ...) local r = a | b; for _, v in ipairs({...}) do r = r | v end; return tobit(r) end,
-  bxor = function(a, b, ...) local r = a ~ b; for _, v in ipairs({...}) do r = r ~ v end; return tobit(r) end,
-  bnot = function(a) return tobit(~a) end,
-  lshift = function(a, n) return tobit((a & 0xffffffff) << n) end,
-  rshift = function(a, n) return tobit((a & 0xffffffff) >> n) end,
-  ror = function(a, n) a = a & 0xffffffff; return tobit(((a >> n) | (a << (32 - n))) & 0xffffffff) end,
-  tohex = function(a) return string.format("%08x", a & 0xffffffff) end,
-}
-bit = nil   -- the game has no usable bit library for us: hashing must not need it
+-- the game has no usable bit library for us: hashing must not need it (so none is defined)
+bit = nil
 function strsplit(delim, str, pieces)
     local out, pos = {}, 1
     while true do
