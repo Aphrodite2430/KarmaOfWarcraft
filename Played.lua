@@ -42,6 +42,7 @@ local wasInGroupTick = false
 
 function Played.Tick()
     local now = time()
+    if ns.Runs then pcall(ns.Runs.Tick) end
     local dt = math.min(now - (lastTick or now), 60)       -- a long pause (loading screen) counts as little
     lastTick = now
     if not IsInGroup() then wasInGroupTick = false; return end
@@ -60,6 +61,7 @@ function Played.Tick()
                 if e.t and now - e.t > NEW_SESSION_GAP then e.rem = nil end
                 e.secs = (e.secs or 0) + dt
                 e.t = now
+                if ns.Runs then ns.Runs.Member(key, dt) end
                 local g = ns.UnitGuild(unit)
                 if g then e.guild = g end
                 local okL, lvl = pcall(UnitLevel, unit)

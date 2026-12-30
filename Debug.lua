@@ -97,6 +97,10 @@ function ns.DebugReport()
             Add("  channel notices: %s | sends refused: %d (last result %s) | incoming peak per minute: %d",
                 #t > 0 and table.concat(t, ", ") or "none", st.sendRefused or 0, tostring(st.lastSendResult or "-"), st.peakPerMinute or 0)
         end
+        if st.trace and #st.trace > 0 then
+            Add("  sync timeline (oldest first, %d entries):", #st.trace)
+            for _, l in ipairs(st.trace) do Add("    %s", l) end
+        end
         if st.moveUnavailable then Add("  channel order: the client cannot swap channels, so ours stays where the server puts it") end
         if st.moved or st.moveFailed then Add("  channel order: moved %d step(s), %d failed | channel number now %s", st.moved or 0, st.moveFailed or 0, tostring(st.channelId)) end
         if st.migrated then Add("  old permanent channel membership left and joined again as a temporary one") end
@@ -122,6 +126,18 @@ function ns.DebugReport()
         Add("  ERR_TRADE_COMPLETE=%s | ERR_TRADE_CANCELLED=%s | trades counted this session: %d (last: %s)", complete, cancelled, count or 0, tostring(last))
         if #lines == 0 then Add("  no trade seen yet (trade with someone, then run /karma report again)") end
         for _, l in ipairs(lines) do Add("  %s", l) end
+    end
+
+    if ns.Runs then
+        for _, l in ipairs(ns.Runs.Status()) do Add("%s", l) end
+    end
+
+    if ns.Place then
+        local now, key, log = ns.Place.Status()
+        Add("Place probe (for dividing the recent players by activity): now %s", now)
+        Add("  key now: %s | changes seen this session: %d", key, #log)
+        for _, l in ipairs(log) do Add("  %s", l) end
+        for _, l in ipairs(ns.Place.LockInfo()) do Add("  %s", l) end
     end
 
     if ns.Lfg then

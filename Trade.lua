@@ -71,6 +71,7 @@ function Trade.Complete()
     e.t, e.trade = now, now
     if guild then e.guild = guild end
     if level then e.lvl = level end
+    if ns.Runs then pcall(ns.Runs.OnTrade, key) end
     Trade.count = Trade.count + 1
     Trade.lastKey = key
     if ns.UpdateMinimapBadge then ns.UpdateMinimapBadge() end
