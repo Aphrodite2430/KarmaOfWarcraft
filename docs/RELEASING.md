@@ -104,3 +104,13 @@ What is posted: the text of `docs/announce/<version>.md` if the file exists (a s
 same pull request that raises the version), otherwise the section of that version in `CHANGELOG.md`. To see the
 message without sending it: `python tools/discord_announce.py --version 0.29.4 --tag 0.29.4-beta --print`.
 The announcement is posted on every run of a tag: running the workflow again for the same tag posts it again.
+
+## The CurseForge description
+
+CurseForge has no way to change the description of a project from the outside (the upload API only handles files),
+so it is pasted by hand on the project page. The text to paste is `docs/CURSEFORGE.md`.
+
+- The file is kept up to date with every significant change, beta or not, so nothing is lost.
+- The page on CurseForge is updated only for a **release** version, not for betas.
+- Before a release, compare `docs/CURSEFORGE.md` with the text last pasted on CurseForge. If it changed, paste the new
+  one and say in the pull request which parts are new.
