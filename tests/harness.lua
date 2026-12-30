@@ -2321,4 +2321,22 @@ do  -- the search results scroll too
     check("search: a new search starts at the top and a short list does not scroll", pos == 0 and #sv.list == 2)
     ns.SearchResults = realResults
 end
+
+do  -- community blacklist page: switch and pasted text kept locally, nothing sent
+    local win2 = ns.BuildOptionsView(CreateFrame(), ns.NewSkin("modern-gold"))
+    local okb, errb = xpcall(function() win2:ShowCategory("blacklist"); win2:Refresh() end, debug.traceback)
+    check("blacklist page opens", okb, errb)
+    check("blacklist menu entry exists", win2.menu.blacklist ~= nil)
+    local cb = win2.controls.blacklistOn
+    check("blacklist: off by default", cb ~= nil and not (ns.db.blacklist and ns.db.blacklist.enabled))
+    click(cb, true)
+    check("blacklist: the switch turns it on", ns.db.blacklist and ns.db.blacklist.enabled == true)
+    click(cb, false)
+    check("blacklist: the switch turns it off", ns.db.blacklist.enabled == false)
+    ns.db.blacklist.text = "line one\nline two\n\nline three"
+    local f = io.open(A .. "Sync.lua", "r"); local sync = f and f:read("*a") or ""; if f then f:close() end
+    check("blacklist: the sync does not know it", #sync > 1000 and not sync:lower():find("blacklist"))
+    ns.DeleteMyData()
+    check("blacklist: delete my data removes the text", ns.db.blacklist == nil)
+end
 print(string.format("%d checks passed, %d failed", pass, fail))

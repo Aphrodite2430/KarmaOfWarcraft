@@ -30,6 +30,7 @@ function ns.BuildOptionsView(f, sk)
         { id = "theme", label = L["Theme"] },
         { id = "access", label = L["Accessibility"] },
         { id = "ignored", label = L["Ignored reviewers"] },
+        { id = "blacklist", label = L["Community blacklist"] },
         { id = "experimental", label = L["Experimental"] },
         { id = "report", label = L["Links and reports"] },
     }
@@ -399,6 +400,71 @@ function ns.BuildOptionsView(f, sk)
             ig.all:SetShown(#list > 0)
         end
         ig.rebuild()
+    end
+
+    ---------------------------------------------------------------- Community blacklist
+    -- The text pasted here is only stored on this computer (in the saved variables). It is not read, checked or sent.
+    do
+        local bl = NewPage("blacklist")
+        local function Store()
+            ns.db.blacklist = ns.db.blacklist or { enabled = false, text = "" }
+            return ns.db.blacklist
+        end
+        Note(bl, L["A list from a community that you paste here. It stays on this computer only: it is not sent to anyone and it is not part of any karma."])
+        Check(bl, "blacklistOn", L["Use the community blacklist"], L["Turn the function on or off. The text you pasted is kept either way."],
+            function() return Store().enabled == true end,
+            function(v) Store().enabled = v and true or false end)
+        local heading = Heading(bl, L["Paste the text of the list here, then press Save."])
+        local BOX_H = 300
+        local top = bl.y - 4
+        local box = sk:Panel(bl.frame)
+        box:SetPoint("TOPLEFT", 6, top)
+        box:SetSize(PAGE_W - 12, BOX_H)
+        local sc = CreateFrame("ScrollFrame", nil, box, "UIPanelScrollFrameTemplate")
+        sc:SetPoint("TOPLEFT", 8, -8)
+        sc:SetPoint("BOTTOMRIGHT", -28, 8)
+        local edit = CreateFrame("EditBox", nil, sc)
+        edit:SetMultiLine(true)
+        edit:SetFontObject(ChatFontNormal)
+        edit:SetWidth(PAGE_W - 60)
+        edit:SetMaxLetters(600000)
+        edit:SetAutoFocus(false)
+        edit:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+        sc:SetScrollChild(edit)
+        bl.edit = edit
+        local status = sk:Text(bl.frame, 12, "muted")
+        status:SetPoint("TOPLEFT", 6, top - BOX_H - 40)
+        status:SetWidth(PAGE_W - 12)
+        local function Lines(text)
+            local n = 0
+            for line in string.gmatch(text or "", "[^\r\n]+") do
+                if line:find("%S") then n = n + 1 end
+            end
+            return n
+        end
+        local function Status()
+            status:SetText(string.format(L["Saved on this computer: %d lines."], Lines(Store().text)))
+        end
+        local save = sk:Button(bl.frame, 140, 24, L["Save"])
+        save:SetPoint("TOPLEFT", 6, top - BOX_H - 10)
+        save:SetScript("OnClick", function()
+            Store().text = edit:GetText() or ""
+            edit:ClearFocus()
+            Status()
+        end)
+        local clear = sk:Button(bl.frame, 180, 24, L["Empty the list"])
+        clear:SetPoint("LEFT", save, "RIGHT", 8, 0)
+        clear:SetScript("OnClick", function()
+            Store().text = ""
+            edit:SetText("")
+            edit:ClearFocus()
+            Status()
+        end)
+        bl.height = -top + BOX_H + 70
+        bl.rebuild = function()
+            edit:SetText(Store().text or "")
+            Status()
+        end
     end
 
     ---------------------------------------------------------------- Links and reports

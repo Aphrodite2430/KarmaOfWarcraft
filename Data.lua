@@ -86,6 +86,7 @@ function ns.DeleteMyData()
     ns.db.votes, ns.db.gvotes = {}, {}
     ns.db.played, ns.db.profiles, ns.db.lastRated = {}, {}, {}
     ns.db.trades = {}
+    ns.db.blacklist = nil
     if ns.db.runs then ns.db.runs = { seq = 0, list = {} } end
     ns.db.myChars = {}
     if ns.me then ns.db.myChars[ns.me] = true end

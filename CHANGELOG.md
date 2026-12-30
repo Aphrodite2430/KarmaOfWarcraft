@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.40.0 (branch `claude/community-blacklist`, not released)
+
+### Added
+- Options: new category **Community blacklist**, with a switch to turn the function on or off and an area to paste the
+  text of a list. The text is saved only on this computer (in the saved variables), is not checked yet, is not sent to
+  anyone and is removed by *Delete my data*. This first step only stores the text; it does not use it yet.
+
 ## 0.39.1
 
 ### Changed
