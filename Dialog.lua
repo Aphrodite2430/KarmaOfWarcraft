@@ -1001,7 +1001,7 @@ function ns.OpenRecent()
     EnsureTarget()
     state.options, state.recent, state.quick = false, true, false
     dialog = GetWindow()
-    if dialog.recentView then dialog.recentView.tab = "recent"; dialog.recentView.page = 1 end
+    if dialog.recentView then dialog.recentView.tab = "recent"; dialog.recentView.toTop = true end
     dialog:Refresh()
     dialog:Show()
 end
@@ -1010,7 +1010,7 @@ function ns.OpenGroup()
     EnsureTarget()
     state.options, state.recent, state.quick = false, true, false
     dialog = GetWindow()
-    if dialog.recentView then dialog.recentView.tab = "group"; dialog.recentView.page = 1 end
+    if dialog.recentView then dialog.recentView.tab = "group"; dialog.recentView.toTop = true end
     dialog:Refresh()
     dialog:Show()
 end
@@ -1024,7 +1024,7 @@ function ns.ToggleRecentView()
         if state.recent then state.options = false end
     end
     dialog = GetWindow()
-    if state.recent and dialog.recentView then dialog.recentView.tab = "recent"; dialog.recentView.page = 1 end
+    if state.recent and dialog.recentView then dialog.recentView.tab = "recent"; dialog.recentView.toTop = true end
     dialog:Refresh()
 end
 

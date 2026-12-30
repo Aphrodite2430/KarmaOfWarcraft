@@ -2139,6 +2139,7 @@ do  -- character identifiers, renames, debug request window
     local ids, renames = G.Counts()
     check("guid: counts", ids >= 1 and renames == 1 or renames >= 1)
     -- my own character renamed: my reports stay mine
+    local origGroupFns = { UnitAffectingCombat, IsInGroup, IsInInstance }
     UnitAffectingCombat, IsInGroup, IsInInstance = UnitAffectingCombat or function() return false end, IsInGroup or function() return false end, IsInInstance or function() return false end
     local realMe = ns.me
     local mv = ns.db.votes
@@ -2203,7 +2204,7 @@ do  -- character identifiers, renames, debug request window
     ns.DeleteMyData()
     check("delete: identifiers and renames are wiped", next(ns.db.guids) == nil and next(ns.db.renames) == nil and #ns.db.guidLog == 0)
     StaticPopup_Show, UnitGUID = realShow, oldGUID
-    UnitAffectingCombat, IsInGroup, IsInInstance = nil, nil, nil
+    UnitAffectingCombat, IsInGroup, IsInInstance = origGroupFns[1], origGroupFns[2], origGroupFns[3]
     ns.db.played, ns.db.lastRated = savedDb.played, savedDb.lastRated
 end
 
@@ -2258,5 +2259,47 @@ do  -- the placeholder name "Unknown" is not a name
     local n = 0; for _ in pairs(ns.db.played) do n = n + 1 end
     check("played-with: 1600 become 1500, the oldest go", n == 1500 and ns.db.played["Pl1-X"] and not ns.db.played["Pl1600-X"])
     ns.db.played = pl
+end
+
+do  -- the recent players scroll (no pages)
+    local rv = ns.recentViewPanel
+    IsInGroup = IsInGroup or function() return false end
+    local saved = { played = ns.db.played, byRun = rv.byRun, tab = rv.tab }
+    ns.db.played = {}
+    for i = 1, 60 do
+        local k = string.format("Scroll%02d-Test", i)
+        ns.db.played[k] = { secs = 900, t = time() - i, lvl = 60 }
+        ns.db.profiles[k] = { class = "WARRIOR", level = 60, guild = false, t = time() }
+    end
+    local pos = 0
+    rv.scroll.GetVerticalScroll = function() return pos end
+    rv.scroll.SetVerticalScroll = function(_, v) pos = v end
+    rv.scroll.GetHeight = function() return 372 end
+    rv.tab, rv.byRun, rv.toTop = "recent", false, true
+    rv:Refresh()
+    check("scroll: the whole list is the content", #rv.items == 60 and rv.child.contentH == 60 * 40, #rv.items)
+    check("scroll: the first rows show the first players", rv.qrows[1].e and rv.qrows[1].e.key == rv.items[1].e.key and rv.qrows[2].e.key == rv.items[2].e.key)
+    check("scroll: there is no pager", rawget(rv, "prev") == nil and rawget(rv, "next") == nil and rawget(rv, "pageText") == nil)
+    rv.SetScroll(400)
+    check("scroll: 400 px down shows from the 11th", pos == 400 and rv.qrows[1].e.key == rv.items[11].e.key)
+    rv.SetScroll(1e6)
+    check("scroll: it stops at the end", pos == 60 * 40 - 372, pos)
+    local last
+    for _, r in ipairs(rv.qrows) do if r.e then last = r.e.key end end
+    check("scroll: the last player is reachable", last == rv.items[60].e.key)
+    rv.SetScroll(-50)
+    check("scroll: and at the start", pos == 0 and rv.qrows[1].e.key == rv.items[1].e.key)
+    rv.SetScroll(200); rv:Refresh()
+    check("scroll: a refresh keeps the place", pos == 200 and rv.qrows[1].e.key == rv.items[6].e.key, tostring(pos) .. " " .. tostring(rv.toTop))
+    rv.toTop = true; rv:Refresh()
+    check("scroll: a change of list goes back to the top", pos == 0)
+    -- fewer players than the view: no scrolling
+    for i = 6, 60 do ns.db.played[string.format("Scroll%02d-Test", i)] = nil end
+    rv:Refresh(); rv.SetScroll(500)
+    check("scroll: a short list does not scroll", pos == 0 and #rv.items == 5)
+    ns.db.played = saved.played
+    for i = 1, 60 do ns.db.profiles[string.format("Scroll%02d-Test", i)] = nil end
+    rv.byRun, rv.tab, pos = saved.byRun, saved.tab, 0
+    rv:Refresh()
 end
 print(string.format("%d checks passed, %d failed", pass, fail))
