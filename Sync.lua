@@ -38,11 +38,15 @@ local QUERY_COOLDOWN = 600     -- don't ask about the same target more than ever
 local REPLY_COOLDOWN = 60      -- don't answer queries about the same target more than every minute
 local ANNOUNCE_MAX = 40        -- own reports announced after connecting (newest first)
 local CLOCK_SKEW = 900         -- tolerated clock difference between users (seconds)
-local MAX_PER_SENDER = 300     -- stored reports per reviewer (players and guilds together)
+-- Stored reports per reviewer (players and guilds together): a limit against a sender that floods the data of everybody.
+-- At the limit the oldest report of that sender is replaced by the new one, and the player is told once per session
+-- (so that we learn if it ever happens and can review the number).
+local MAX_PER_SENDER = 1000
 local BUCKET_SIZE, BUCKET_RATE = 40, 2   -- incoming messages per sender: burst, refill per second
 
 local Sync = {}
 ns.Sync = Sync
+Sync.maxPerSender = MAX_PER_SENDER           -- (a field so that the tests can lower it)
 
 local enabled = false
 local announced = false
@@ -389,6 +393,34 @@ local function HandleNote(guild, from, target, c, t, note)
 end
 
 -- A report about a player (guild = false) or a guild (guild = true).
+-- The sender is at the limit: the oldest report of theirs goes. Returns false if there was none to remove.
+local evictNotified = false
+local function EvictOldest(from)
+    local oldest, oldestT, oldestStore, oldestTarget
+    for _, store in ipairs({ ns.db.votes, ns.db.gvotes }) do
+        for target, byReviewer in pairs(store) do
+            local v = byReviewer[from]
+            if v and (not oldest or (v.c or v.t or 0) < oldestT) then
+                oldest, oldestT, oldestStore, oldestTarget = v, v.c or v.t or 0, store, target
+            end
+        end
+    end
+    if not oldest then return false end
+    local byReviewer = oldestStore[oldestTarget]
+    byReviewer[from] = nil
+    if not next(byReviewer) then
+        oldestStore[oldestTarget] = nil
+        if oldestStore == ns.db.votes and oldestTarget ~= ns.me then ns.db.profiles[oldestTarget] = nil end
+    end
+    stats.evicted = (stats.evicted or 0) + 1
+    if ns.NotifyDataChanged then ns.NotifyDataChanged(oldestTarget) end
+    if not evictNotified then
+        evictNotified = true
+        ns.Print(string.format(L["A user has more than %d reports stored here, so the oldest of theirs was replaced. This is not expected: please report it on Discord with the debug report, so that the limit can be reviewed."], Sync.maxPerSender))
+    end
+    return true
+end
+
 local function HandleReport(guild, from, target, catId, c, t, lvl, tl, g, tg, note, token)
     -- A category this version does not know (a newer version added it) is stored but not counted or shown, so it is
     -- there when the addon is updated. Only its shape is checked.
@@ -436,8 +468,11 @@ local function HandleReport(guild, from, target, catId, c, t, lvl, tl, g, tg, no
         end
     else
         local n = Counts()
-        if (n[from] or 0) >= MAX_PER_SENDER then return end
-        n[from] = (n[from] or 0) + 1
+        if (n[from] or 0) >= Sync.maxPerSender then
+            if not EvictOldest(from) then return end                      -- the count stays: one out, one in
+        else
+            n[from] = (n[from] or 0) + 1
+        end
     end
 
     store[target] = byTarget or {}

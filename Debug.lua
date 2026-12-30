@@ -82,6 +82,7 @@ function ns.DebugReport()
             st.channelId and (" (#" .. st.channelId .. ")") or "", st.queued)
         Add("  sent %d, received %d, accepted %d, rate-limited %d, queries in/out %d/%d, errors %d",
             st.sent, st.received, st.accepted, st.dropped, st.queriesIn, st.queriesOut, st.errors)
+        if (st.evicted or 0) > 0 then Add("  reports replaced because a sender reached the limit: %d", st.evicted) end
         Add("  own messages echoed back and ignored: %d | sender name shape seen: %s", st.selfEcho or 0, st.senderShape or "none")
         if st.joinFailed then Add("  PROBLEM: could not join the channel after several tries") end
         if st.locked then Add("  addon messages locked by the game (e.g. in an instance), kept and retried: %d times", st.locked) end

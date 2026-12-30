@@ -32,7 +32,8 @@ What the addons say to each other, and the rules for changing it. The code is `S
 - Category ids today: players `helpful skilled reliable afk mechanics leaver toxic ninja scam`; guilds
   `g_org g_friend g_fair g_drama g_toxic g_leader g_loot g_scam`. **Weights, decay and episode rules are not in the
   protocol**: each client computes the scores from the raw reports.
-- Limits on the receiver: 300 stored reports per sender, an incoming bucket per sender (burst 40, 2 per second), levels
+- Limits on the receiver: 1000 stored reports per sender (at the limit the oldest report of that sender is replaced by
+  the new one and the chat says so once per session, asking to report it), an incoming bucket per sender (burst 40, 2 per second), levels
   checked (reviewer minimum, similar to the target), no self reports.
 - `V` is sent at the login sync and every two hours. A newer version is notified when two different users report it
   (`Update.lua`).

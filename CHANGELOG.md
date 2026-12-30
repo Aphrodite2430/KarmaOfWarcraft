@@ -9,6 +9,10 @@
 - **Categories this version does not know are stored, not counted.** A report with a category added by a newer version
   is kept (if the id is well formed) and does not change any score or list; it counts as soon as the addon is updated.
   Before, it was dropped.
+- **The limit of stored reports per sender is 1000 (was 300) and the oldest is replaced.** Before, at the limit the new
+  reports of that sender were refused, so a very active reviewer disappeared exactly when they were most active. Now
+  the oldest report of that sender is replaced by the new one; the chat says it once per session and asks to report it
+  on Discord with the debug report, so that we can review the limit. The debug report counts the replacements.
 - Tests with the messages of every version out there ("golden messages") that every new version must read.
 
 ## 0.35.1
