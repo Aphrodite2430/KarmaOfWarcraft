@@ -129,6 +129,7 @@ function ns.DebugReport()
         Add("Place probe (for dividing the recent players by activity): now %s", now)
         Add("  key now: %s | changes seen this session: %d", key, #log)
         for _, l in ipairs(log) do Add("  %s", l) end
+        for _, l in ipairs(ns.Place.LockInfo()) do Add("  %s", l) end
     end
 
     if ns.Lfg then

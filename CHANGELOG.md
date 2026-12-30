@@ -7,6 +7,9 @@
   (dungeon, raid, group in a city, trades). The report now lists the places you went through in the session (type,
   name, id and difficulty of the instance, zone, group size) and how the game answers, to see what can be read on
   this client before building the list. It contains no player names and stores nothing.
+  It also reads what could identify one run of an instance (the game's saved instances with their reset time and
+  bosses killed, and the numbers inside the GUID of a creature met in the instance), so that a run can be told
+  apart from the next one by its reset and not only by entering and leaving.
 
 ### Fixed
 - **Group Finder: wrong or missing karma lines.** In some lists the game hides the size of a group; the comparison

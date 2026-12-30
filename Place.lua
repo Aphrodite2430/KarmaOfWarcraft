@@ -67,6 +67,66 @@ function Place.Status()
     return ok and line or "error", ok and key or "?", log
 end
 
+
+---------------------------------------------------------------- what identifies one run of an instance (probe)
+-- Two candidates, to see what this client gives: the game's own list of saved instances (lockouts: id, time to reset,
+-- difficulty, bosses killed) and the numbers inside the GUID of a creature met in the instance, which carry the
+-- identity of that copy of the instance. Only numbers are kept, never names.
+local guidSamples = {}
+
+local function Sample(unit)
+    if not (IsInInstance and select(1, IsInInstance())) then return end
+    local ok, guid = pcall(UnitGUID, unit)
+    if not ok or type(guid) ~= "string" or ns.issecret(guid) then
+        if ok and guid ~= nil and ns.issecret(guid) then guidSamples.secret = (guidSamples.secret or 0) + 1 end
+        return
+    end
+    local kind, _, server, map, uid = strsplit("-", guid)
+    if kind ~= "Creature" and kind ~= "Vehicle" then return end
+    local id = tostring(map) .. "/" .. tostring(uid)
+    if guidSamples[id] then return end
+    guidSamples[id] = true
+    guidSamples[#guidSamples + 1] = string.format("%s from %s: server %s, map %s, copy %s", date("%H:%M:%S"), unit, tostring(server), tostring(map), tostring(uid))
+    while #guidSamples > 8 do table.remove(guidSamples, 1) end
+end
+
+Place.Sample = Sample
+
+function Place.LockInfo()
+    local lines = {}
+    local okN, n = pcall(function() return GetNumSavedInstances() end)
+    if not okN then
+        lines[1] = "saved instances: not available on this client"
+    else
+        lines[1] = "saved instances: " .. V(n)
+        for i = 1, math.min(tonumber(n) or 0, 8) do
+            local ok, name, id, reset, diff, locked, extended, _, isRaid, maxP, diffName, total, done = pcall(GetSavedInstanceInfo, i)
+            if ok then
+                lines[#lines + 1] = string.format("%s lockout id %s | reset in %s s | difficulty %s %s | locked %s | raid %s | max %s | bosses %s/%s",
+                    V(name), V(id), V(reset), V(diff), V(diffName), V(locked), V(isRaid), V(maxP), V(done), V(total))
+            else
+                lines[#lines + 1] = "entry " .. i .. ": error"
+            end
+        end
+    end
+    local ok, remain, previous, total, done = pcall(function() return GetInstanceLockTimeRemaining() end)
+    lines[#lines + 1] = ok and string.format("lock time remaining here: %s s | previous instance %s | bosses %s/%s", V(remain), V(previous), V(done), V(total))
+        or "lock time remaining here: not available"
+    if #guidSamples == 0 then
+        lines[#lines + 1] = "creature GUID samples: none yet (inside an instance, click a monster or point at one)" .. (guidSamples.secret and (", hidden " .. guidSamples.secret .. " times") or "")
+    else
+        for _, g in ipairs(guidSamples) do lines[#lines + 1] = "creature GUID: " .. g end
+    end
+    return lines
+end
+
 local frame = CreateFrame("Frame")
-for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA" }) do pcall(frame.RegisterEvent, frame, e) end
-frame:SetScript("OnEvent", function(_, event) Place.Changed(event) end)
+for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "PLAYER_TARGET_CHANGED", "UPDATE_MOUSEOVER_UNIT" }) do pcall(frame.RegisterEvent, frame, e) end
+frame:SetScript("OnEvent", function(_, event)
+    if event == "PLAYER_TARGET_CHANGED" then pcall(Sample, "target")
+    elseif event == "UPDATE_MOUSEOVER_UNIT" then pcall(Sample, "mouseover")
+    else
+        Place.Changed(event)
+        if event == "PLAYER_ENTERING_WORLD" and RequestRaidInfo then pcall(RequestRaidInfo) end
+    end
+end)
