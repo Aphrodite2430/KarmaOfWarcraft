@@ -95,6 +95,7 @@ local function SetupMenus()
                         if ns.Blacklist.Remove(key) > 0 then
                             ns.Print(string.format(L["%s was removed from your blacklist."], ns.ShortName(key)))
                             if ns.RefreshWindow then pcall(ns.RefreshWindow) end
+                            ns.Blacklist.SyncIgnore()
                         end
                     end)
                 else
@@ -103,6 +104,7 @@ local function SetupMenus()
                             ns.Print(string.format(L["%s was added to your blacklist."], ns.ShortName(key)))
                             if ns.RefreshWindow then pcall(ns.RefreshWindow) end
                             if ns.CheckGroup then ns.CheckGroup() end
+                            ns.Blacklist.SyncIgnore()
                         end
                     end)
                 end

@@ -440,6 +440,11 @@ function ns.BuildOptionsView(f, sk)
         hint:SetWordWrap(true)
         hint:SetText(L["One name per line, as Name Surname. A listed player is shown as Blacklist instead of the karma, everywhere. The karma and the reports do not change. The list stays on this computer and is never sent. A line that starts with # is a comment."])
         bl.y = bl.y - 52
+        Check(bl, "blacklistIgnore", L["Also ignore them in the game"],
+            L["The listed players are put on the ignore list of the game, and taken off when they leave your list. Only the ones the addon added are taken off. The game has a limited number of places."],
+            function() return Store().ignoreOn == true end,
+            function(v) Store().ignoreOn = v and true or false; ns.Blacklist.SyncIgnore() end)
+        bl.y = bl.y - 6
         local BOX_H = 300
         local top = bl.y
         local box = sk:Panel(bl.frame)
@@ -471,6 +476,7 @@ function ns.BuildOptionsView(f, sk)
             Status()
             if ns.RefreshWindow then pcall(ns.RefreshWindow) end
             if ns.CheckGroup then ns.CheckGroup() end
+            ns.Blacklist.SyncIgnore()
         end
         local save = sk:Button(bl.frame, 140, 24, L["Save"])
         save:SetPoint("TOPLEFT", 6, top - BOX_H - 10)

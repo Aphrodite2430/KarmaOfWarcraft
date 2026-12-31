@@ -125,7 +125,9 @@ function ns.DebugReport()
         Add("Reviewers: pseudonyms %d, ignored %d", na, ni)
     end
     if ns.Blacklist then
-        Add("Blacklist (written by the player, local only): %d names", ns.Blacklist.Count())
+        Add("Blacklist (written by the player, local only): %d names | game ignore: %s, added by the addon %d", ns.Blacklist.Count(), ns.Blacklist.IgnoreEnabled() and "on" or "off", ns.Blacklist.IgnoredByUs())
+        local r = ns.Blacklist.lastRun
+        if r then Add("  last ignore run: added %d, removed %d, list full %d, skipped %d", r.added, r.removed, r.full, r.skipped) end
     end
     do
         local G = ns.Guids

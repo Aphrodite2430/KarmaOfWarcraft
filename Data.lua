@@ -86,6 +86,7 @@ function ns.DeleteMyData()
     ns.db.votes, ns.db.gvotes = {}, {}
     ns.db.played, ns.db.profiles, ns.db.lastRated = {}, {}, {}
     ns.db.trades = {}
+    if ns.Blacklist then ns.Blacklist.SyncIgnore(true) end        -- takes off the names that the addon had put on the ignore list
     ns.db.blacklist = nil
     if ns.db.runs then ns.db.runs = { seq = 0, list = {} } end
     ns.db.myChars = {}

@@ -14,6 +14,10 @@
 - A warning when a listed player is in your group, once, whatever the karma warning setting: a chat line, a sound and a big
   message in the middle of the screen (red band, "BLACKLIST", the names; several players who join together share one message;
   it stays 7 seconds, a click closes it).
+- Option **Also ignore them in the game** (off by default): the listed players are put on the ignore list of the game and
+  taken off when they leave the list (name removed, list emptied, option turned off, data deleted). Only the names that the
+  addon added are ever taken off; what you ignored by hand stays. Names go in small steps; when the list of the game is
+  full (50 places) the rest is skipped and a chat line says how many.
 - A listed character that was renamed is still recognized through the game's own identifier kept on this computer.
 - The options page says where to find lists of players known for bad behaviour: the word Discord opens the links page.
 

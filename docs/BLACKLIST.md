@@ -25,6 +25,14 @@ joined to the first.) The menu of a player (right click) has *Add to blacklist* 
   a chat line, a sound and a big red message in the middle of the screen with the names (7 seconds, a click closes it).
 - A listed character that was renamed is recognized through the identifier that `Guids.lua` keeps: "Blacklist, as <name>".
 
+## The ignore list of the game (option, off by default)
+`Blacklist.SyncIgnore()` brings the ignore list of the game in line with the text: it adds the listed names and takes off the ones
+that left. The names that it added are kept in `db.blacklist.ignored`, and only those are ever taken off (turning the option off,
+*Delete my data*, a name removed from the text). A name that the player already ignored by hand is not taken over. It works
+5 names at a time, 0.6 s apart; with 50 names on the ignore list (private constant `MAX_IGNORE`) the rest is skipped and
+counted. It runs after Save, Empty, the menu of a player, the option, and 6 seconds after login. The debug report has the counts.
+Not verified in game: how Forever treats a name without server in the ignore list.
+
 ## Where the list comes from
 The addon contains no list. A community publishes its own (for example on Discord) and the player pastes it. The options page
 says it: "for a list of players known for bad behaviour visit Discord", the word opens the links page.

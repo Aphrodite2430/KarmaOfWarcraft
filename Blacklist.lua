@@ -10,7 +10,7 @@ local L = ns.L
 local Blacklist = {}
 ns.Blacklist = Blacklist
 
-local cacheKey, cacheSet, cacheCount
+local cacheKey, cacheSet, cacheCount, cacheNames
 
 local function Store()
     return ns.db and ns.db.blacklist
@@ -18,7 +18,7 @@ end
 
 -- Adds the names of a text to a set: { lower-case key = number of the line }. One name per line; blank lines, lines that
 -- start with # (comments, and the date of the update), lines without a surname and lines with ; or | are skipped.
-local function Parse(text, set, n)
+local function Parse(text, set, n, names)
     local no = 0
     for line in string.gmatch((text or ""):gsub("\r", "") .. "\n", "([^\n]*)\n") do
         no = no + 1
@@ -27,7 +27,7 @@ local function Parse(text, set, n)
             local key = ns.FullName(name)
             if key then
                 key = key:lower()
-                if not set[key] then set[key] = no; n = n + 1 end
+                if not set[key] then set[key] = no; n = n + 1; if names then names[key] = (name:gsub("%s+", " ")) end end
             end
         end
     end
@@ -43,8 +43,9 @@ local function Set()
     end
     local text = s and s.text or ""
     if text ~= cacheKey then
-        local set, n = Parse(text, {}, 0)
-        cacheKey, cacheSet, cacheCount = text, set, n
+        local names = {}
+        local set, n = Parse(text, {}, 0, names)
+        cacheKey, cacheSet, cacheCount, cacheNames = text, set, n, names
     end
     return cacheSet
 end
@@ -197,3 +198,115 @@ function Blacklist.Remove(key)
     end
     return removed
 end
+
+---------------------------------------------------------------- the game's ignore list
+-- Option: the listed players are also put on the ignore list of the game, and taken off when they leave the list. Only the
+-- names that the addon added itself are ever taken off (db.blacklist.ignored): what the player ignored by hand stays.
+local MAX_IGNORE = 50                  -- places of the ignore list of the game (private constant)
+local STEP = 5                         -- names per step, a short pause between the steps
+local runToken = 0
+Blacklist.lastRun = nil                -- { added, removed, full, skipped } of the last run, for the debug report
+
+local function Num()
+    local ok, n = pcall(function() return C_FriendList and C_FriendList.GetNumIgnores and C_FriendList.GetNumIgnores() or (GetNumIgnores and GetNumIgnores()) end)
+    return ok and tonumber(n) or 0
+end
+
+local function IsIgnoredByGame(name)
+    local ok, r = pcall(function()
+        if C_FriendList and C_FriendList.IsIgnored then return C_FriendList.IsIgnored(name) end
+        return nil
+    end)
+    if not ok then return nil end
+    return r
+end
+
+local function GameAdd(name)
+    return pcall(function()
+        if C_FriendList and C_FriendList.AddIgnore then C_FriendList.AddIgnore(name) elseif AddIgnore then AddIgnore(name) else error("no api") end
+    end)
+end
+
+local function GameDel(name)
+    return pcall(function()
+        if C_FriendList and C_FriendList.DelIgnore then C_FriendList.DelIgnore(name) elseif DelIgnore then DelIgnore(name) else error("no api") end
+    end)
+end
+
+function Blacklist.IgnoreEnabled()
+    local s = Store()
+    return s ~= nil and s.ignoreOn == true
+end
+
+function Blacklist.IgnoredByUs()
+    local s = Store()
+    local n = 0
+    for _ in pairs((s and s.ignored) or {}) do n = n + 1 end
+    return n
+end
+
+-- Brings the ignore list of the game in line with the text. release: take off everything we added (option turned off,
+-- data deleted). It works in small steps, so that the game does not refuse the names.
+function Blacklist.SyncIgnore(release)
+    local s = Store()
+    if not s then return end
+    Set()
+    runToken = runToken + 1
+    local token = runToken
+    s.ignored = s.ignored or {}
+    local wantOn = (not release) and s.ignoreOn == true
+    local me = ns.me and ns.me:lower()
+    local todo = {}                                              -- { "del" | "add", key, name }
+    for key, name in pairs(s.ignored) do
+        if not (wantOn and cacheSet[key]) then todo[#todo + 1] = { "del", key, type(name) == "string" and name or key } end
+    end
+    if wantOn then
+        for key in pairs(cacheSet) do
+            if not s.ignored[key] and key ~= me then todo[#todo + 1] = { "add", key, cacheNames[key] or key } end
+        end
+    end
+    table.sort(todo, function(a, b) if a[1] ~= b[1] then return a[1] == "del" end return a[2] < b[2] end)
+    local run = { added = 0, removed = 0, full = 0, skipped = 0 }
+    Blacklist.lastRun = run
+    local i = 1
+    local function Step()
+        if token ~= runToken then return end                     -- a newer run took over
+        local n = 0
+        while i <= #todo and n < STEP do
+            local op, key, name = todo[i][1], todo[i][2], todo[i][3]
+            i = i + 1
+            n = n + 1
+            if op == "del" then
+                if IsIgnoredByGame(name) ~= false then GameDel(name) end
+                s.ignored[key] = nil
+                run.removed = run.removed + 1
+            else
+                if IsIgnoredByGame(name) == true then
+                    run.skipped = run.skipped + 1                -- already ignored by the player: it stays his
+                elseif Num() >= MAX_IGNORE then
+                    run.full = run.full + 1
+                elseif GameAdd(name) then
+                    s.ignored[key] = name
+                    run.added = run.added + 1
+                else
+                    run.skipped = run.skipped + 1
+                end
+            end
+        end
+        if i <= #todo then
+            C_Timer.After(0.6, Step)
+        elseif run.added + run.removed + run.full > 0 then
+            ns.Print(string.format(L["Blacklist: %d added to your ignore list, %d removed."], run.added, run.removed))
+            if run.full > 0 then
+                ns.Print(string.format(L["Your ignore list is full: %d names of the blacklist were not added."], run.full))
+            end
+        end
+    end
+    Step()
+end
+
+ns.RegisterModule({
+    OnLogin = function()
+        C_Timer.After(6, function() if Blacklist.IgnoreEnabled() or Blacklist.IgnoredByUs() > 0 then Blacklist.SyncIgnore() end end)
+    end,
+})

@@ -2407,4 +2407,50 @@ do  -- blacklist
     check("blacklist: delete my data removes the text", ns.db.blacklist == nil and B.Count() == 0)
     ns.db.blacklist = saved
 end
+
+do  -- blacklist: the ignore list of the game
+    local B = ns.Blacklist
+    local saved = ns.db.blacklist
+    local game, byHand = {}, {}                        -- the fake ignore list of the game
+    local function count() local n = 0 for _ in pairs(game) do n = n + 1 end return n end
+    local oldFL = C_FriendList
+    C_FriendList = {
+        GetNumIgnores = function() return count() end,
+        IsIgnored = function(name) return game[name] == true end,
+        AddIgnore = function(name) game[name] = true end,
+        DelIgnore = function(name) game[name] = nil end,
+    }
+    game["Hand Made"] = true
+    ns.db.blacklist = { text = "Aa One\nBb Two\nHand Made\n# comment" }
+    B.SyncIgnore()
+    check("ignore: off by default, nothing changes", count() == 1 and B.IgnoredByUs() == 0)
+    ns.db.blacklist.ignoreOn = true
+    B.SyncIgnore()
+    check("ignore: listed players are added", game["Aa One"] and game["Bb Two"] and B.IgnoredByUs() == 2, count())
+    check("ignore: one ignored by hand is not taken over", game["Hand Made"] == true and B.IgnoredByUs() == 2 and B.lastRun.skipped == 1)
+    ns.db.blacklist.text = "Aa One\nCc Three\nHand Made"
+    B.SyncIgnore()
+    check("ignore: the one that left is taken off, the new one added", game["Bb Two"] == nil and game["Cc Three"] == true and game["Aa One"] == true)
+    ns.db.blacklist.text = "Aa One\nCc Three"
+    B.SyncIgnore()
+    check("ignore: a name ignored by hand stays when it leaves the list", game["Hand Made"] == true)
+    ns.db.blacklist.ignoreOn = false
+    B.SyncIgnore()
+    check("ignore: turning it off takes off only ours", game["Aa One"] == nil and game["Cc Three"] == nil and game["Hand Made"] == true and B.IgnoredByUs() == 0)
+    -- full list
+    for i = 1, 49 do game["Filler" .. i .. " X"] = true end
+    ns.db.blacklist.ignoreOn = true
+    ns.db.blacklist.text = "Aa One\nBb Two\nCc Three"
+    B.SyncIgnore()
+    check("ignore: stops when the list of the game is full", count() == 50 and B.lastRun.full >= 2 and B.IgnoredByUs() == 0 + (game["Aa One"] and 1 or 0) + (game["Bb Two"] and 1 or 0) + (game["Cc Three"] and 1 or 0))
+    -- myself is never ignored; delete my data takes off ours
+    for k in pairs(game) do game[k] = nil end
+    ns.db.blacklist.text = "Aa One\n" .. ns.ShortName(ns.me)
+    B.SyncIgnore()
+    check("ignore: not myself", game["Aa One"] == true and game[ns.ShortName(ns.me)] == nil)
+    ns.DeleteMyData()
+    check("ignore: delete my data takes off what the addon added", game["Aa One"] == nil and ns.db.blacklist == nil)
+    C_FriendList = oldFL
+    ns.db.blacklist = saved
+end
 print(string.format("%d checks passed, %d failed", pass, fail))
