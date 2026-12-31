@@ -36,6 +36,8 @@ A player and guild reputation addon for **World of Warcraft: Forever**. Leave a 
 - **Guild karma.** Guilds have their own karma, with their own categories and the same rules as players. Open a guild from the guild line of a player, with `/karma guild [name]` or with the search bar.
 - **Two karma values.** Every player and guild shows a total karma and a second one without the reports written by members of the same guild (for a guild, its own members), so large guilds can't silently inflate a score. Reports written by a member of the reported player's guild are flagged as well. A guild cannot raise its own karma: the positive reports of its members are listed (marked *Member, not counted*) but do not count. Their negative reports do, because a member is often the best witness of a bad guild.
 - **Reports fade with time.** Full weight for 3 months, half until 6, a quarter until a year, then nothing.
+- **Recent players by activity.** The list of recent players is divided by what you did together (dungeon, raid, battleground, arena, open world), so you rate the right people; a group tab shows the average karma of your current group.
+- **Blacklist.** Your own list of the players you do not want to play with: one name per line in the options. A listed player is shown as **Blacklist** instead of the karma everywhere (tooltip, player window, recent players, search, Group Finder), you get a big warning when one of them is in your group, and an option puts them on the game's ignore list too (only the names the addon added are ever taken off). Add or remove a player from the right-click menu. Every name keeps its source (you, the player who shared it, or the public list of the community on Discord). The list stays on your computer: nothing is sent unless you press *Offer*, and the other player gets a window and accepts or declines. Karma and reports are not changed by it.
 - **Quick rating.** After an activity (or from Recent players, or with `/karma quick`) you can go through the players you have not rated yet, one at a time: pick a category, write an optional note, Submit and next.
 - **Reliable at a glance.** A score based on fewer than 3 reports is drawn in paler colours and marked *low confidence*. A small tick (above 1000) or cross (below 1000) sits next to scores, so good and bad do not depend on colour alone (can be switched off in the options).
 - **Guidance.** A short welcome guide on first start (the `?` button shows it again), helpful empty states, tooltips on every control and on each category (with its weight and how reports age), a character counter on notes and a confirmation after each report.
@@ -76,6 +78,8 @@ Negative weights are larger than positive ones on purpose: trust is slower to ea
 ### What is shared
 
 For each report: your character's name (the game adds it to every message), the name of the rated character or guild, the category, the dates, your level, short hashes of your guild and of the rated player's guild (not the names), your note, and a short per-target code (a hash) that lets other users see when two reports about the same player come from the same account. No real names, e-mails or Battle.net information. Reports you remove in the first hour are withdrawn from other users; reports older than that stay on the computers that received them.
+
+The blacklist is not part of this: it stays on your computer and leaves it only when you offer it to a player, your group, raid or guild; each of them chooses whether to accept.
 
 ### Commands
 
