@@ -10,20 +10,20 @@ local L = ns.L
 local Blacklist = {}
 ns.Blacklist = Blacklist
 
-local cacheText, cacheSet, cacheCount
+local cacheKey, cacheSet, cacheCount
 
 local function Store()
     return ns.db and ns.db.blacklist
 end
 
--- text -> { lower-case key = number of the line }, and how many names. The number is the line of the text.
-local function Parse(text)
-    local set, n = {}, 0
+-- Adds the names of a text to a set: { lower-case key = number of the line }. One name per line; blank lines, lines that
+-- start with # (comments, and the date of the update), lines without a surname and lines with ; or | are skipped.
+local function Parse(text, set, n)
     local no = 0
     for line in string.gmatch((text or ""):gsub("\r", "") .. "\n", "([^\n]*)\n") do
         no = no + 1
         local name = (line:gsub("^%s+", "")):gsub("%s+$", "")
-        if name ~= "" and #name <= 60 and name:find("%s") and not name:find("[;|]") then
+        if name ~= "" and name:sub(1, 1) ~= "#" and #name <= 60 and name:find("%s") and not name:find("[;|]") then
             local key = ns.FullName(name)
             if key then
                 key = key:lower()
@@ -34,11 +34,36 @@ local function Parse(text)
     return set, n
 end
 
+-- Two texts: the player's own list (text) and the list of a community that he pastes (community); a new one replaces the
+-- previous one. The names of both count the same.
 local function Set()
     local s = Store()
-    local text = s and s.text or ""
-    if text ~= cacheText then cacheText, cacheSet, cacheCount = text, Parse(text) end
+    local own, com = s and s.text or "", s and s.community or ""
+    local key = own .. "\0" .. com
+    if key ~= cacheKey then
+        local set, n = Parse(own, {}, 0)
+        set, n = Parse(com, set, n)
+        cacheKey, cacheSet, cacheCount = key, set, n
+    end
     return cacheSet
+end
+
+-- how many names a text holds
+function Blacklist.CountText(text)
+    local _, n = Parse(text, {}, 0)
+    return n
+end
+
+-- the date written in the comment lines of the community list ("# Last update: 2026-12-31"), or nil
+function Blacklist.CommunityDate()
+    local s = Store()
+    for line in string.gmatch(((s and s.community) or ""):gsub("\r", "") .. "\n", "([^\n]*)\n") do
+        if line:match("^%s*#") then
+            local y, m, d = line:match("(%d%d%d%d)%-(%d%d)%-(%d%d)")
+            if y then return y .. "-" .. m .. "-" .. d end
+        end
+    end
+    return nil
 end
 
 -- how many names the saved text holds

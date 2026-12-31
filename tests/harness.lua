@@ -2330,6 +2330,8 @@ do  -- blacklist
     local okb, errb = xpcall(function() win2:ShowCategory("blacklist"); win2:Refresh() end, debug.traceback)
     check("blacklist page opens", okb, errb)
     check("blacklist menu entry exists and has no switch", win2.menu.blacklist ~= nil and win2.controls.blacklistOn == nil)
+    local okp, errp = xpcall(function() win2:ShowCategory("blacklist") end, debug.traceback)
+    check("blacklist page rebuilds with the two areas", okp, errp)
     local okl = pcall(function() win2:ShowCategory("blacklist"); local pg = win2 end)
     ns.db.blacklist = { text = "Nestea Forever\n  Grevus Mini  \n\nOnlyOne\nCaïus Mortikus\nbad;line Here\nNestea Forever" }
     check("blacklist: counts the names (blank, one-word, duplicate and ; lines skipped)", B.Count() == 3, B.Count())
@@ -2338,6 +2340,15 @@ do  -- blacklist
     check("blacklist: spaces and case do not matter", B.Listed("grevus-mini") == true)
     check("blacklist: somebody else is not listed", B.Listed("Nobody-Here") == nil and B.Listed("Onlyone") == nil)
     check("blacklist: the text for the tooltip", B.Describe("Nestea-Forever") == "Blacklist" and B.Describe("Nobody-Here") == nil)
+    -- the community list: its own text, comment lines skipped, a date, a new one replaces the old one
+    ns.db.blacklist = { text = "My Enemy", community = "# Last update: 2026-12-31\nCom Person\n#Not Aname\nOther Person\nMy Enemy" }
+    check("blacklist: both lists count, a name in both once", B.Count() == 3, B.Count())
+    check("blacklist: a name of the community list", B.Listed("Com-Person") == true and B.Listed("Not-Aname") == nil and B.Listed("My-Enemy") == true)
+    check("blacklist: the date of the community list", B.CommunityDate() == "2026-12-31")
+    check("blacklist: names of a text", B.CountText(ns.db.blacklist.community) == 3 and B.CountText(ns.db.blacklist.text) == 1)
+    ns.db.blacklist.community = "New Person"
+    check("blacklist: a new community list replaces the old one", B.Listed("Com-Person") == nil and B.Listed("New-Person") == true and B.Listed("My-Enemy") == true and B.CommunityDate() == nil)
+    ns.db.blacklist = { text = "Nestea Forever\n  Grevus Mini  \n\nOnlyOne\nCaïus Mortikus\nbad;line Here\nNestea Forever" }
     -- no report, no change of the karma
     local sc, cnt = ns.GetScore("Nestea-Forever")
     check("blacklist: the karma is not changed", sc == ns.BASE_KARMA and cnt == 0, sc .. "/" .. cnt)

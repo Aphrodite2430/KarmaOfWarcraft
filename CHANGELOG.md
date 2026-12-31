@@ -3,8 +3,10 @@
 ## 0.40.0 (branch `claude/community-blacklist`, not released)
 
 ### Added
-- **Blacklist** (options, new category). The player writes the people he does not want to play with, one name per line
-  ("Name Surname"). The list stays on this computer: it is never sent, and *Delete my data* removes it.
+- **Blacklist** (options, new category), with two areas. *Your list*: the people you do not want to play with, written by
+  you, one name per line ("Name Surname"). *Community list*: a list published by a community, pasted as it is; a new paste
+  replaces the previous one (a name removed by the community disappears), and a comment line such as `# Last update: 2026-12-31`
+  gives the date shown under the area. Both lists stay on this computer: never sent, removed by *Delete my data*.
 - A listed player is shown as **Blacklist** (red) instead of the karma everywhere the karma would be shown: tooltip, player
   window, recent players (and the group average), search, Group Finder (a group with a listed member shows "Avg Blacklist"),
   `/karma info`. The karma and the reports are not changed and nothing is stored about the player.

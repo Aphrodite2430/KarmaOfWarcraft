@@ -10,6 +10,13 @@ variables, on this computer only, up to 600000 characters. Nothing else is neede
 identifier (GUID) of a character is already kept by the addon (`Guids.lua`), so a listed character that changes name is still
 recognized when the addon has seen both names.
 
+## The two lists
+- *Your list* (`db.blacklist.text`): written by the player, never touched by the addon.
+- *Community list* (`db.blacklist.community`): the text published by a community, pasted whole. A new paste replaces the old
+  one, so a name removed upstream disappears. Comment lines (`#`) are skipped; a comment with a date `YYYY-MM-DD`
+  (for example `# Last update: 2026-12-31`) is shown as the date of the last update.
+- Both count the same; a name in both is one.
+
 ## What a listed player gets
 - The word **Blacklist** (red) instead of the karma, everywhere: tooltip, player window, recent players (a group with a listed
   member shows "Group average: Blacklist"), search, Group Finder ("Avg Blacklist"), `/karma info`.
@@ -31,4 +38,4 @@ community that this was made for, a listed player who wants his position reviewe
 the Discord of the community, where he opens a ticket to discuss it. The community keeps the list and decides.
 
 ## Not decided
-An expiry for old lists, how a list is kept up to date.
+An expiry for old lists, how a list is kept up to date (today the player pastes it again).
