@@ -44,7 +44,7 @@ What the addons say to each other, and the rules for changing it. The code is `S
 
 ## Blacklist offers (prefix `KoWB`, version 2)
 Not part of the sync protocol: another addon prefix, sent by whisper, party, raid, instance chat or guild, only when a player
-presses a button. `2;H;<id>;<names>;<chunks>` announces an offer; `2;D;<id>;<n>;<entry>;<entry>...` carries message n; an entry is `Name Surname` or `Name Surname=Origin` (`D` = Discord Community Server). The
+presses a button. `2;H;<id>;<names>;<chunks>` announces an offer; `2;D;<id>;<n>;<entry>;<entry>...` carries message n; an entry is `Name Surname` or `Name Surname=Origin` (a guild: `{Guild Name}` or `{Guild Name}=Origin`) (`D` = Discord Community Server). The
 receiver never acts before the player answers a window. See `docs/BLACKLIST.md`.
 
 ## Rules for changing it (from 1.0)

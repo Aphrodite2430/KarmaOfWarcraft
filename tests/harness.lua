@@ -2670,6 +2670,81 @@ do  -- four and four: the merged categories and the old ids
     check("the new categories are accepted when received", (function() recv("Tm", R("Teamy", "teamplayer", c0, c0, 60, "", "", "", "t1t1t1t1")); return db.votes.Teamy and db.votes.Teamy.Tm and db.votes.Teamy.Tm.cat == "teamplayer" end)())
     db.votes.Teamy = nil
 end
+do  -- a guild in the blacklist: {Guild Name}
+    local B = ns.Blacklist
+    local saved = ns.db.blacklist
+    local me4 = ns.ShortName(ns.me)
+    ns.db.blacklist = { text = "Plain Player\n{Bad Guild}-Discord Community Server\n{ Spaced   Out }\n{Mine Too}-" .. me4 .. "\n{Broken\n{}\n{A;B}\nBad Guild" }
+    check("guild: listed by its name, in any case", B.GuildListed("Bad Guild") == true and B.GuildListed("bad guild") == true and B.GuildListed("BAD  GUILD") == true)
+    check("guild: spaces are tidied", B.GuildListed("Spaced Out") == true)
+    check("guild: broken lines are not entries", B.GuildListed("Broken") == nil and B.GuildListed("") == nil and B.GuildListed("A;B") == nil)
+    check("guild: the source is read like the one of a player", B.GuildSource("Bad Guild") == "Discord Community Server" and B.GuildSource("Mine Too") == me4 and B.GuildSource("Spaced Out") == nil)
+    check("guild: a guild is not a player and a player is not a guild", B.GuildListed("Plain Player") == nil and B.Listed("Plain-Player") == true and B.Listed("{Bad Guild}") == nil and B.Listed("Spaced-Out") == nil)
+    check("guild: counted with the other names", B.Count() == 5, B.Count())
+    -- sources of a text written by hand
+    local out, changed = B.Normalize("{New Guild}\n{Forged Guild}-Somebody Else\n{Real Guild}-Discord Community Server\n{Own Guild}-" .. me4, "")
+    check("guild: Normalize signs the guilds like the players", out:find("{New Guild}-" .. me4, 1, true) and out:find("{Forged Guild}-" .. me4, 1, true) and out:find("{Real Guild}-Discord Community Server", 1, true) and out:find("{Own Guild}-" .. me4, 1, true) and #changed == 1 and changed[1].name == "{Forged Guild}", out)
+    -- the ignore list never gets a guild
+    local added = {}
+    local oldC = C_FriendList
+    C_FriendList = { GetNumIgnores = function() return 0 end, IsIgnored = function() return false end, AddIgnore = function(n) added[#added + 1] = n end, DelIgnore = function() end }
+    ns.db.blacklist.ignoreOn = true
+    B.SyncIgnore()
+    C_FriendList = oldC
+    local anyGuild = false; for _, n in ipairs(added) do if n:find("{", 1, true) then anyGuild = true end end
+    check("guild: not put on the ignore list of the game", #added == 2 and not anyGuild, table.concat(added, ","))
+    ns.db.blacklist.ignoreOn = nil
+    -- sharing
+    local list = B.ShareList()
+    local joined = ";" .. table.concat(list, ";") .. ";"
+    check("guild: offered like the other names", joined:find(";{Bad Guild}=D;", 1, true) and joined:find(";{Spaced Out};", 1, true) and joined:find(";{Mine Too};", 1, true), joined)
+    local cl = B.Clean({ "{Good Guild}", "{Good Guild}=D", "{x;y}", "{}", "{a}=Evil|Origin", "{Other Guild}=Some Player", "{Bad Guild}", "{With=Equal}" })
+    check("guild: Clean keeps the good ones and drops the bad ones", #cl == 4 and cl[1].name == "{Good Guild}" and cl[2].name == "{a}" and cl[2].origin == nil and cl[3].origin == "Some Player", #cl)
+    local a2, h2 = B.AddMany({ "{Good Guild}=D", "{Bad Guild}", "New Person" }, "Sender One")
+    check("guild: AddMany adds a guild with the sender as the source", a2 == 2 and h2 == 1 and ns.db.blacklist.text:find("{Good Guild}-Sender One, via Discord Community Server", 1, true) ~= nil, a2 .. "/" .. h2)
+    check("guild: the line can be read back", B.GuildSource("Good Guild") == "Sender One, via Discord Community Server")
+    -- removing a player does not touch the guild lines
+    local before = ns.db.blacklist.text
+    B.Remove("Plain-Player")
+    check("guild: removing a player keeps the guilds", B.GuildListed("Bad Guild") == true and B.Listed("Plain-Player") == nil)
+    -- the group: warned when the guild is known, once, even if it is known late
+    ns.db.blacklist = { text = "{Bad Guild}" }
+    local realPrint3, seen = ns.Print, {}
+    ns.Print = function(m) seen[#seen + 1] = m end
+    local oldWarn = ns.db.settings.warn
+    ns.db.settings.warn = false
+    local oldIn, oldRaid, oldNum, oldGI = IsInGroup, IsInRaid, GetNumGroupMembers, GetGuildInfo
+    local guildOf = {}
+    IsInGroup, IsInRaid, GetNumGroupMembers = function() return true end, function() return false end, function() return 3 end
+    GetGuildInfo = function(unit) return guildOf[unit] end
+    grp.in_group, grp.members = true, { "Gm One", "Gm Two" }
+    ns.CheckGroup()
+    local function Count(word) local n = 0; for _, m in ipairs(seen) do if m:find(word, 1, true) then n = n + 1 end end return n end
+    check("guild: nothing while the guild is not known", Count("blacklisted guild") == 0)
+    guildOf.party1 = "Some Other Guild"
+    ns.CheckGroup()
+    check("guild: another guild is not announced", Count("blacklisted guild") == 0)
+    guildOf.party1 = "Bad Guild"
+    local realAlert, alerted = B.Alert, nil
+    B.Alert = function(n, m) alerted = { n, m }; return realAlert(n, m) end
+    ns.GroupGuildSeen("Gm-One", "Bad Guild")                         -- what Played.lua does when it learns the guild
+    ns.CheckGroup()
+    check("guild: announced as soon as the guild is known", Count("Gm One is a member of a blacklisted guild") == 1, Count("blacklisted guild"))
+    check("guild: the big message is given the player", alerted and #alerted[1] == 0 and alerted[2] and alerted[2][1] == "Gm-One" and B.AlertFrame() ~= nil)
+    ns.GroupGuildSeen("Gm-One", "Bad Guild"); ns.CheckGroup(); ns.CheckGroup()
+    check("guild: once for a stay in the group", Count("blacklisted guild") == 1, Count("blacklisted guild"))
+    B.Alert = realAlert
+    -- a listed player who is also in a listed guild: only the player warning
+    seen = {}
+    ns.db.blacklist = { text = "{Bad Guild}\nGm Two" }
+    guildOf.party2 = "Bad Guild"
+    ns.CheckGroup()
+    check("guild: a listed player gets the player warning only", Count("Gm Two is in your group") == 1 and Count("Gm Two is a member") == 0, Count("Gm Two"))
+    IsInGroup, IsInRaid, GetNumGroupMembers, GetGuildInfo = oldIn, oldRaid, oldNum, oldGI
+    ns.Print = realPrint3
+    ns.db.settings.warn = oldWarn
+    ns.db.blacklist = saved
+end
 do  -- the Save and Empty buttons of the blacklist page
     local win3 = ns.BuildOptionsView(CreateFrame(), ns.NewSkin("modern-gold"))
     win3:ShowCategory("blacklist")

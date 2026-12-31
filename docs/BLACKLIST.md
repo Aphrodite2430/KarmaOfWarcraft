@@ -25,6 +25,18 @@ joined to the first.) The menu of a player (right click) has *Add to blacklist* 
   a chat line, a sound and a big red message in the middle of the screen with the names (7 seconds, a click closes it).
 - A listed character that was renamed is recognized through the identifier that `Guids.lua` keeps: "Blacklist, as <name>".
 
+## Guilds (0.41.0)
+A guild is written between braces, one per line: `{Guild Name}`, with the source after it like for a player
+(`{Guild Name}-Discord Community Server`). The name is matched without regard to case and extra spaces (`Blacklist.GuildListed`,
+`GuildSource`, `HasEntry`); the key kept in the set is `{lowercase name}`, which cannot clash with a player (no braces in a name).
+`Normalize`, `Clean`, the offers (`{Guild}` or `{Guild}=Origin`) and `AddMany` treat the lines like the players. They are never
+put on the ignore list of the game and are skipped by `Remove`. **Warning:** when a member of a listed guild is in the group
+(and is not listed himself), chat line "Blacklist warning: <name> is a member of a blacklisted guild." and the big message
+("Member of a blacklisted guild: ..."). The guild of a player is known only when he is close to us (`ns.UnitGuild`), so the check
+runs again as soon as `Played.lua` learns it (`ns.GroupGuildSeen`), not only when the player joined; once per stay in the group.
+**Not shown yet:** nothing in Group Finder, tooltip or the player window for a guild (the guild is not available there): open item
+until a workaround is found.
+
 ## The ignore list of the game (option, off by default)
 `Blacklist.SyncIgnore()` brings the ignore list of the game in line with the text: it adds the listed names and takes off the ones
 that left. The names that it added are kept in `db.blacklist.ignored`, and only those are ever taken off (turning the option off,

@@ -438,7 +438,7 @@ function ns.BuildOptionsView(f, sk)
         hint:SetPoint("TOPLEFT", 6, bl.y)
         hint:SetWidth(PAGE_W - 12)
         hint:SetWordWrap(true)
-        hint:SetText(L["One name per line, as Name Surname. After a hyphen the addon writes the source of the name: you, the player who shared it with you, or Discord Community Server. A listed player is shown as Blacklist instead of the karma, everywhere. The karma and the reports do not change. The list stays on this computer and leaves it only when you offer it. A line that starts with # is a comment."])
+        hint:SetText(L["One name per line, as Name Surname. After a hyphen the addon writes the source of the name: you, the player who shared it with you, or Discord Community Server. A listed player is shown as Blacklist instead of the karma, everywhere. The karma and the reports do not change. The list stays on this computer and leaves it only when you offer it. A line that starts with # is a comment."] .. " " .. L["A guild is written between braces, as {Guild Name}: you are warned when one of its members is in your group."])
         -- the height of the text depends on the language: it is measured, with room for six lines when it cannot be
         local hintH = 90
         pcall(function()

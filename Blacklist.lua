@@ -4,6 +4,8 @@
 -- would be shown; the karma itself is not changed, nothing is stored about the player and nothing is sent.
 -- A name is matched by its key and also through the game's own identifier of the character that Guids.lua keeps locally:
 -- a listed character that was renamed is still recognized.
+-- A guild is written between braces, "{Guild Name}" (with the same "-Source" after it): its members are announced when one of
+-- them is in the group (Group.lua). A guild entry is kept in the same set as the players under the key "{guild name}".
 local _, ns = ...
 local L = ns.L
 
@@ -24,6 +26,19 @@ local function Trim(x) return ((x:gsub("^%s+", "")):gsub("%s+$", "")) end
 local function Split(line)
     local t = Trim(line or "")
     if t == "" or t:sub(1, 1) == "#" or t:find("[;|%c]") then return nil end
+    if t:sub(1, 1) == "{" then                                     -- a guild: {Guild Name} or {Guild Name}-Source
+        local g, rest = t:match("^{([^{}]*)}%s*(.*)$")
+        if not g then return nil end
+        g = (Trim(g):gsub("%s+", " "))
+        if g == "" or #g > 60 then return nil end
+        local source
+        if rest ~= "" then
+            if rest:sub(1, 1) ~= "-" then return nil end
+            source = Trim(rest:sub(2))
+            if source == "" then source = nil elseif #source > 100 then return nil end
+        end
+        return "{" .. g .. "}", source
+    end
     local name, source = t:match("^([^%-]+)%-(.+)$")
     name = Trim(name or t)
     source = source and Trim(source) or nil
@@ -42,7 +57,7 @@ local function Parse(text, set, n, names, sources)
         no = no + 1
         local name, source = Split(line)
         if name then
-            local key = ns.FullName(name)
+            local key = name:sub(1, 1) == "{" and name or ns.FullName(name)
             if key then
                 key = key:lower()
                 if not set[key] then
@@ -103,7 +118,7 @@ end
 -- nil when the player is not listed; otherwise true, the other name when the match came through the identifier of a
 -- character that had another name (as a key, else nil), and the number of the line.
 function Blacklist.Listed(key)
-    if type(key) ~= "string" or not ns.db then return nil end
+    if type(key) ~= "string" or not ns.db or key:sub(1, 1) == "{" then return nil end        -- (a guild is not a player)
     local set = Set()
     if next(set) == nil then return nil end
     local line = set[key:lower()]
@@ -117,6 +132,32 @@ function Blacklist.Listed(key)
         end
     end
     return nil
+end
+
+-- The key of a guild in the set.
+local function GuildKey(guild) return "{" .. (Trim(guild):gsub("%s+", " ")):lower() .. "}" end
+
+-- true, and the number of the line, when the guild is on the list.
+function Blacklist.GuildListed(guild)
+    if type(guild) ~= "string" or guild == "" or not ns.db then return nil end
+    local set = Set()
+    if next(set) == nil then return nil end
+    local line = set[GuildKey(guild)]
+    if line then return true, line end
+    return nil
+end
+
+-- The source of a listed guild, or nil.
+function Blacklist.GuildSource(guild)
+    if not Blacklist.GuildListed(guild) then return nil end
+    return cacheSources and cacheSources[GuildKey(guild)] or nil
+end
+
+-- Is this entry (a player as "Name Surname", a guild as "{Guild Name}") already in the text?
+function Blacklist.HasEntry(name)
+    if type(name) ~= "string" then return false end
+    if name:sub(1, 1) == "{" then return Blacklist.GuildListed(name:match("^{(.*)}$") or "") == true end
+    return Blacklist.Listed(ns.FullName(name)) == true
 end
 
 -- who put the name on the list ("Discord Community Server", the player who shared it, or the player himself), or nil
@@ -142,12 +183,23 @@ function Blacklist.Word()
 end
 
 -- The message in the middle of the screen when listed players are in the group: big, red, a dark band behind it, it stays
--- a few seconds (a click closes it). names: the names to show.
+-- a few seconds (a click closes it). names: the listed players in the group; members: the players whose guild is listed.
 local HOLD = 7
 local alertFrame, alertToken = nil, 0
 
-function Blacklist.Alert(names)
-    if type(names) ~= "table" or #names == 0 then return end
+local function ShortList(keys)
+    local list = {}
+    for i, n in ipairs(keys) do
+        if i > 4 then list[#list + 1] = string.format(L["… and %d more"], #keys - 4); break end
+        list[#list + 1] = ns.ShortName(n)
+    end
+    return table.concat(list, ", ")
+end
+
+function Blacklist.Alert(names, members)
+    names = type(names) == "table" and names or {}
+    members = type(members) == "table" and members or {}
+    if #names == 0 and #members == 0 then return end
     if not alertFrame then
         local f = CreateFrame("Frame", nil, UIParent)
         f:SetFrameStrata("FULLSCREEN_DIALOG")
@@ -180,13 +232,12 @@ function Blacklist.Alert(names)
         f:Hide()
         alertFrame = f
     end
-    local list = {}
-    for i, n in ipairs(names) do
-        if i > 4 then list[#list + 1] = string.format(L["… and %d more"], #names - 4); break end
-        list[#list + 1] = ns.ShortName(n)
-    end
+    local lines = {}
+    if #names > 0 then lines[#lines + 1] = string.format(L["In your group: %s"], ShortList(names)) end
+    if #members > 0 then lines[#lines + 1] = string.format(L["Member of a blacklisted guild: %s"], ShortList(members)) end
+    alertFrame:SetHeight(#lines > 1 and 146 or 110)
     alertFrame.title:SetText(string.upper(L["Blacklist"]))
-    alertFrame.names:SetText(string.format(L["In your group: %s"], table.concat(list, ", ")))
+    alertFrame.names:SetText(table.concat(lines, "\n"))
     alertFrame:SetAlpha(1)
     alertFrame:Show()
     alertToken = alertToken + 1
@@ -252,9 +303,21 @@ function Blacklist.Clean(entries)
         local nameRaw, originRaw
         if type(raw) == "string" then nameRaw, originRaw = raw:match("^([^=]*)=(.*)$"); nameRaw = nameRaw or raw end
         local name = type(nameRaw) == "string" and Trim(nameRaw) or ""
-        if name ~= "" and #name <= 60 and name:sub(1, 1) ~= "#" and name:find("%s") and not name:find("[;|%c%-=]") then
-            local key = ns.FullName(name)
-            if key and key:find("-", 1, true) and key:lower() ~= (ns.me or ""):lower() and not seen[key:lower()] then
+        local guild = name:match("^{([^{}=;|%c]+)}$")
+        if guild then
+            guild = (Trim(guild):gsub("%s+", " "))
+            if guild ~= "" and #guild <= 60 then name = "{" .. guild .. "}" else guild = nil end
+        end
+        local valid = false
+        local key
+        if guild then
+            key = GuildKey(guild); valid = true
+        elseif name ~= "" and #name <= 60 and name:sub(1, 1) ~= "#" and name:sub(1, 1) ~= "{" and name:find("%s") and not name:find("[;|%c%-=]") then
+            key = ns.FullName(name)
+            valid = key and key:find("-", 1, true) and key:lower() ~= (ns.me or ""):lower()
+        end
+        if valid and not seen[key:lower()] then
+            do
                 seen[key:lower()] = true
                 local origin
                 if originRaw then
@@ -280,7 +343,7 @@ function Blacklist.AddMany(entries, sender)
     local items = entries
     if type(entries and entries[1]) == "string" then items = Blacklist.Clean(entries) end      -- already clean: { name, origin }
     for _, item in ipairs(items or {}) do
-        if Blacklist.Listed(ns.FullName(item.name)) then had = had + 1
+        if Blacklist.HasEntry(item.name) then had = had + 1
         else
             added = added + 1
             local source = sender and sender ~= "" and sender or nil
@@ -375,7 +438,7 @@ function Blacklist.Remove(key)
     if via then drop[via:lower()] = true end
     for line in string.gmatch((ns.db.blacklist.text or ""):gsub("\r", "") .. "\n", "([^\n]*)\n") do
         local name = Split(line)
-        local k = name and ns.FullName(name)
+        local k = name and name:sub(1, 1) ~= "{" and ns.FullName(name)
         if k and drop[k:lower()] then removed = removed + 1 else out[#out + 1] = line end
     end
     if removed > 0 then
@@ -449,7 +512,7 @@ function Blacklist.SyncIgnore(release)
     end
     if wantOn then
         for key in pairs(cacheSet) do
-            if not s.ignored[key] and key ~= me then todo[#todo + 1] = { "add", key, cacheNames[key] or key } end
+            if not s.ignored[key] and key ~= me and key:sub(1, 1) ~= "{" then todo[#todo + 1] = { "add", key, cacheNames[key] or key } end
         end
     end
     table.sort(todo, function(a, b) if a[1] ~= b[1] then return a[1] == "del" end return a[2] < b[2] end)

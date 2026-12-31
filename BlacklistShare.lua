@@ -233,7 +233,7 @@ local function Complete(a)
     for _, p in ipairs(pending) do if p.from == from then stats.dropped = stats.dropped + 1; return end end
     if current and current.from == from then stats.dropped = stats.dropped + 1; return end
     local new = 0
-    for _, n in ipairs(names) do if not ns.Blacklist.Listed(ns.FullName(n.name)) then new = new + 1 end end
+    for _, n in ipairs(names) do if not ns.Blacklist.HasEntry(n.name) then new = new + 1 end end
     if new == 0 then stats.dropped = stats.dropped + 1; return end            -- nothing new: nothing to ask
     pending[#pending + 1] = { from = from, names = names, new = new, dist = a.dist }
     stats.offersIn = stats.offersIn + 1
