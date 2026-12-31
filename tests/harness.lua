@@ -79,7 +79,7 @@ Minimap = nil
 local ns = {}
 local function load(name) assert(loadfile(A .. name))("KarmaOfWarcraft", ns) end
 load("Locales/Locales.lua"); load("Locales/itIT.lua"); load("Locales/frFR.lua"); load("Locales/deDE.lua"); load("Locales/ruRU.lua"); load("Hash.lua"); load("Core.lua"); local coreFrame = frames[#frames]
-load("Censor.lua"); load("Theme.lua"); load("Scroll.lua"); load("Group.lua"); load("Tooltip.lua"); load("Played.lua"); load("Trade.lua"); load("Place.lua"); load("Runs.lua"); load("RecentView.lua"); load("SearchView.lua"); load("QuickView.lua"); load("Debug.lua"); load("Data.lua"); load("Alias.lua"); load("Update.lua"); load("Guids.lua"); load("Blacklist.lua"); load("DebugAsk.lua"); load("Consent.lua"); load("Notice.lua"); load("Holiday.lua"); local preLfg=#frames; load("Lfg.lua"); local lfgFrame=frames[#frames]; load("Minimap.lua"); load("OptionsView.lua"); load("Options.lua"); load("Sync.lua"); local syncFrame = frames[#frames]
+load("Censor.lua"); load("Theme.lua"); load("Scroll.lua"); load("Group.lua"); load("Tooltip.lua"); load("Played.lua"); load("Trade.lua"); load("Place.lua"); load("Runs.lua"); load("RecentView.lua"); load("SearchView.lua"); load("QuickView.lua"); load("Debug.lua"); load("Data.lua"); load("Alias.lua"); load("Update.lua"); load("Guids.lua"); load("Blacklist.lua"); load("BlacklistShare.lua"); shareFrame = frames[#frames]; load("DebugAsk.lua"); load("Consent.lua"); load("Notice.lua"); load("Holiday.lua"); local preLfg=#frames; load("Lfg.lua"); local lfgFrame=frames[#frames]; load("Minimap.lua"); load("OptionsView.lua"); load("Options.lua"); load("Sync.lua"); local syncFrame = frames[#frames]
 load("Commands.lua")
 local registered
 local menuFns = {}
@@ -2460,5 +2460,96 @@ do  -- blacklist: the ignore list of the game
     check("ignore: delete my data takes off what the addon added", game["Aa One"] == nil and ns.db.blacklist == nil)
     C_FriendList = oldFL
     ns.db.blacklist = saved
+end
+
+do  -- blacklist: sharing, only by choice on both sides
+    local B, S = ns.Blacklist, ns.BlacklistShare
+    local savedBl, savedShown = ns.db.blacklist, StaticPopup_Show
+    local oldDialogs, oldCombat, oldGuild = StaticPopupDialogs, UnitAffectingCombat, IsInGuild
+    StaticPopupDialogs = {}
+    local shownText
+    StaticPopup_Show = function(which, text) shownText = text; shownWhich = which end
+    UnitAffectingCombat = function() return false end
+    IsInGuild = function() return true end
+    local function recv(text, dist, sender) shareFrame.scripts.OnEvent(shareFrame, "CHAT_MSG_ADDON", "KoWB", text, dist or "WHISPER", sender or "Sender One") end
+    local function offer(id, names, sender, dist)
+        recv("1;H;" .. id .. ";" .. #names .. ";1", dist, sender)
+        recv("1;D;" .. id .. ";1;" .. table.concat(names, ";"), dist, sender)
+    end
+    local function dlg() return StaticPopupDialogs["KARMAOFWARCRAFT_BLACKLISTSHARE"] end
+    S.Reset()
+    -- sending
+    ns.db.blacklist = { text = "Aa One\n# c\nBb Two\nCc Three" }
+    for i = #sent, 1, -1 do sent[i] = nil end
+    local okS, n = S.Offer("GUILD")
+    check("share: an offer goes out as a header and the names", okS == true and n == 3 and #sent == 2 and sent[1]:match("^1;H;%x%x%x%x%x%x;3;1$") ~= nil and sent[2]:match("^1;D;%x%x%x%x%x%x;1;Aa One;Bb Two;Cc Three$") ~= nil, tostring(sent[1]) .. " / " .. tostring(sent[2]))
+    check("share: a second offer right away has to wait", select(2, S.Offer("GUILD")) == "wait")
+    S.Reset()
+    ns.db.blacklist = { text = "" }
+    check("share: an empty list is not offered", select(2, S.Offer("GUILD")) == "empty")
+    S.Reset()
+    local big = {}
+    for i = 1, 450 do big[#big + 1] = string.format("Name%d Surname", i) end
+    ns.db.blacklist = { text = table.concat(big, "\n") }
+    for i = #sent, 1, -1 do sent[i] = nil end
+    local okB, nB = S.Offer("RAID")
+    local longest = 0; for _, m in ipairs(sent) do if #m > longest then longest = #m end end
+    check("share: a long list goes in messages under 255 bytes, 400 names at most", okB and nB == 400 and #sent > 5 and longest <= 255, nB .. " msgs " .. #sent .. " longest " .. longest)
+    S.Reset()
+    -- receiving: the window comes only when the whole offer is in, and nothing is added before the answer
+    ns.db.blacklist = { text = "Mine One" }
+    shownText = nil
+    offer("a1b2c3", { "Aa One", "Bb Two", "Mine One" })
+    check("share: a window asks, the text says who and how many", shownText and shownText:find("Sender One", 1, true) and shownText:find("3 names, 2", 1, true), tostring(shownText))
+    check("share: nothing is added before the answer", B.Listed("Aa-One") == nil and ns.db.blacklist.text == "Mine One")
+    dlg().OnAccept()
+    check("share: accepted: the new names are added, the old ones left alone", B.Listed("Aa-One") == true and B.Listed("Bb-Two") == true and B.Count() == 3 and ns.db.blacklist.text:find("# Shared by Sender One", 1, true) ~= nil)
+    -- declining
+    S.Reset()
+    ns.db.blacklist = { text = "Mine One" }
+    shownText = nil
+    offer("d4e5f6", { "Xx Nine" })
+    dlg().OnCancel(nil, nil, "clicked")
+    check("share: declined: nothing added", B.Listed("Xx-Nine") == nil)
+    shownText = nil
+    offer("0a0b0c", { "Yy Ten" })
+    check("share: after a decline the same player is quiet for a while", shownText == nil)
+    -- things that must not ask
+    S.Reset(); shownText = nil
+    offer("111111", { "Zz One" }, "Alice")                                  -- myself (echo)
+    local me = ns.ShortName(ns.me)
+    offer("222222", { "Zz Two" }, me)
+    check("share: my own messages do not ask", shownText == nil)
+    ns.db.blacklist = { text = "Bad Sender" }
+    offer("333333", { "Zz Three" }, "Bad Sender")
+    check("share: somebody on my blacklist does not get to ask", shownText == nil)
+    ns.db.blacklist = { text = "Mine One", receive = false }
+    offer("444444", { "Zz Four" })
+    check("share: nothing asks when receiving is turned off", shownText == nil)
+    ns.db.blacklist = { text = "Mine One" }
+    offer("555555", { "Mine One" })
+    check("share: nothing new, nothing to ask", shownText == nil)
+    offer("66", { "Zz Five" })
+    recv("1;H;zzzzzz;1;1"); recv("1;D;zzzzzz;1;Zz Six")
+    recv("2;H;777777;1;1"); recv("2;D;777777;1;Zz Seven")
+    recv("1;H;888888;1;99"); recv("1;D;888888;1;Zz Eight")
+    shareFrame.scripts.OnEvent(shareFrame, "CHAT_MSG_ADDON", "Other", "1;H;999999;1;1", "WHISPER", "Sender One")
+    shareFrame.scripts.OnEvent(shareFrame, "CHAT_MSG_ADDON", "KoWB", "1;H;aaaaaa;1;1", "CHANNEL", "Sender One")
+    check("share: wrong version, id, size, prefix or channel are dropped", shownText == nil)
+    S.Reset()
+    recv("1;H;bbbbbb;2;2"); recv("1;D;bbbbbb;1;Only Chunk")
+    check("share: an offer that is not whole does not ask", shownText == nil)
+    -- what is added is clean
+    S.Reset()
+    shownText = nil
+    offer("cccccc", { "Good Name", "|cffff0000Red Name|r", "NoSurname", "#Comment Name", string.rep("x", 70) .. " y", "Good Name" })
+    local added = S.Status and select(1, S.Status())
+    check("share: only the good names count", shownText and shownText:find("1 names, 1", 1, true) ~= nil, tostring(shownText))
+    if dlg() then dlg().OnAccept() end
+    check("share: nothing odd reaches the list", B.Listed("Good-Name") == true and not ns.db.blacklist.text:find("|", 1, true) and B.Listed("NoSurname") == nil)
+    check("share: the other side of the page: the options page opens", pcall(function() ns.BuildOptionsView(CreateFrame(), ns.NewSkin("modern-gold")):ShowCategory("blacklist") end))
+    StaticPopupDialogs, StaticPopup_Show, UnitAffectingCombat, IsInGuild = oldDialogs, savedShown, oldCombat, oldGuild
+    ns.db.blacklist = savedBl
+    S.Reset()
 end
 print(string.format("%d checks passed, %d failed", pass, fail))

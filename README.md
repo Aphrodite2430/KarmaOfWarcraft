@@ -109,6 +109,7 @@ If the client reports the addon as out of date, enable "Load out of date AddOns"
 | `Update.lua` | the "newer version available" notice |
 | `Alias.lua` | pseudonyms of reviewers, their tendency, the ignored reviewers |
 | `Scroll.lua` | the scrolling area used by the options, the recent players and the search |
+| `BlacklistShare.lua` | offering the blacklist to other players, and receiving offers |
 | `Blacklist.lua` | the player's own blacklist (branch only) |
 | `Guids.lua` | recognises a renamed character from the game's own identifier (local only) |
 | `DebugAsk.lua` | the beta window that asks to send the debug report |

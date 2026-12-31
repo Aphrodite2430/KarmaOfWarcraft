@@ -38,6 +38,11 @@ What the addons say to each other, and the rules for changing it. The code is `S
 - `V` is sent at the login sync and every two hours. A newer version is notified when two different users report it
   (`Update.lua`).
 
+## Blacklist offers (prefix `KoWB`, version 1)
+Not part of the sync protocol: another addon prefix, sent by whisper, party, raid, instance chat or guild, only when a player
+presses a button. `1;H;<id>;<names>;<chunks>` announces an offer; `1;D;<id>;<n>;<name>;<name>...` carries message n. The
+receiver never acts before the player answers a window. See `docs/BLACKLIST.md`.
+
 ## Rules for changing it (from 1.0)
 1. **Only additions**: new kinds of message, new fields at the **end** of a message, new category ids. Never reorder,
    remove, or change the meaning of a field that exists.

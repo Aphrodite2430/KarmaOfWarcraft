@@ -39,6 +39,11 @@ abuse, tell us on Discord or in an issue. Reports lose weight after 3 months and
 **Why is there a "Closed beta" label?** The addon is being tested. Data of the 0.x versions will be cleared at 1.0.0
 for a clean start; settings stay.
 
+## Blacklist
+**Can I share my blacklist?** Yes, in Options > Blacklist (or from the right-click menu of a player): you offer it to one player, your
+group, your raid or your guild. Nothing is automatic: whoever receives it sees a window and chooses to accept or decline, and
+only the names he does not have are added. You can turn the windows off with *Let others offer me their blacklist*.
+
 ## Karma
 **How is karma computed?** 1000 plus the weight of each report, by category. Reports of the same kind within 24 hours
 are one episode (each witness adds a quarter, up to twice the weight); different days add up. Reports lose weight after

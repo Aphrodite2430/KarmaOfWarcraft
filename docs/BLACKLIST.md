@@ -33,6 +33,16 @@ that left. The names that it added are kept in `db.blacklist.ignored`, and only 
 counted. It runs after Save, Empty, the menu of a player, the option, and 6 seconds after login. The debug report has the counts.
 Not verified in game: how Forever treats a name without server in the ignore list.
 
+## Offering the list (0.41.0)
+Buttons in the page (Group, Raid, Guild, Player + a name) and an entry in the menu of a player. `BlacklistShare.lua`, own
+addon prefix `KoWB`; messages `1;H;<id>;<names>;<chunks>` and `1;D;<id>;<n>;<name>;...` (see `docs/PROTOCOL.md`). Never
+automatic: the sender presses a button, the receiver sees a window and accepts or declines. Accepted names are added to the
+end of the receiver's text, after `# Shared by <name>`. Receiving can be turned off (`db.blacklist.receive = false`).
+Dropped without a window: messages from oneself, from somebody on the own list or ignored in the game, with a wrong version,
+id, size, prefix or channel, offers with nothing new, a fourth offer while three wait, and any offer from a player whose offer
+was declined in the last 10 minutes. Limits: 400 names, 60 messages, 5 offers being received, 90 s to receive one.
+Not verified in game: whispers to a name without a server, and the group channels of Forever.
+
 ## Where the list comes from
 The addon contains no list. A community publishes its own (for example on Discord) and the player pastes it. The options page
 says it: "for a list of players known for bad behaviour visit Discord", the word opens the links page.

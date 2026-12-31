@@ -89,6 +89,11 @@ local function SetupMenus()
                 if gname then ns.OpenGuild(gname) end
             end)
             if not gname and gbtn and gbtn.SetEnabled then pcall(gbtn.SetEnabled, gbtn, false) end
+            if ns.BlacklistShare then
+                sub:CreateButton(L["Offer my blacklist to this player"], function()
+                    ns.BlacklistShare.OfferTo("player", ns.ShortName(key))
+                end)
+            end
             if ns.Blacklist then
                 if ns.Blacklist.Listed(key) then
                     sub:CreateButton(L["Remove from blacklist"], function()

@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.41.0
+
+### Added
+- **Offer your blacklist.** In the Blacklist page (and in the right-click menu of a player) you can offer your list to one
+  player, your group, your raid or your guild. It is never automatic, on either side: the one who receives it sees a window
+  "<name> wants to share their blacklist with you" (with how many names, and how many are new to him) and accepts or
+  declines. The names he accepts are added at the end of his own list, after a comment line "# Shared by <name>"; the ones he
+  already has are left alone. Nothing is added before he answers.
+- An option, *Let others offer me their blacklist* (on by default, it is only an offer), turns the windows off.
+- Safeguards on the receiving side: no window from yourself, from somebody on your own blacklist or ignored in the game, or
+  when nothing in the offer is new; at most 3 offers wait for an answer; after a decline the same player is quiet for 10
+  minutes; the window waits for the end of a fight; names are checked like the lines of the list (no escape codes, no
+  comments, a surname is needed). Up to 400 names in an offer, 20 seconds between two offers.
+- It uses its own addon prefix (`KoWB`), apart from the reports of the sync. The debug report counts offers and answers.
+
 ## 0.40.0
 
 ### Added

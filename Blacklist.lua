@@ -167,6 +167,60 @@ end
 
 function Blacklist.AlertFrame() return alertFrame end
 
+-- the options page lets us know when the text changed from somewhere else (the menu of a player, an accepted share)
+Blacklist.onChange = nil
+local function Changed()
+    if Blacklist.onChange then pcall(Blacklist.onChange) end
+end
+
+-- the names of the list in the order of the text, at most max of them
+function Blacklist.NameList(max)
+    Set()
+    local list = {}
+    for key, line in pairs(cacheSet) do list[#list + 1] = { line = line, name = cacheNames[key] } end
+    table.sort(list, function(a, b) return a.line < b.line end)
+    local out = {}
+    for i, e in ipairs(list) do
+        if max and i > max then break end
+        out[#out + 1] = e.name
+    end
+    return out
+end
+
+-- names that come from outside (another player's list): the ones that can be used, the same rules as a line of the text
+function Blacklist.Clean(names)
+    local out, seen = {}, {}
+    for _, raw in ipairs(names or {}) do
+        local name = type(raw) == "string" and (raw:gsub("^%s+", "")):gsub("%s+$", "") or ""
+        if name ~= "" and #name <= 60 and name:sub(1, 1) ~= "#" and name:find("%s") and not name:find("[;|%c]") then
+            local key = ns.FullName(name)
+            if key and key:find("-", 1, true) and key:lower() ~= (ns.me or ""):lower() and not seen[key:lower()] then
+                seen[key:lower()] = true
+                out[#out + 1] = (name:gsub("%s+", " "))
+            end
+        end
+    end
+    return out
+end
+
+-- Adds the names that are not in the text yet, after a comment line that says where they come from.
+-- Returns how many were added and how many were already there.
+function Blacklist.AddMany(names, source)
+    ns.db.blacklist = ns.db.blacklist or { text = "" }
+    local added, had, lines = 0, 0, {}
+    for _, name in ipairs(Blacklist.Clean(names)) do
+        if Blacklist.Listed(ns.FullName(name)) then had = had + 1 else added = added + 1; lines[#lines + 1] = name end
+    end
+    if added == 0 then return 0, had end
+    local text = ns.db.blacklist.text or ""
+    local extra = "# " .. string.format(L["Shared by %s"], source or "?") .. "\n" .. table.concat(lines, "\n")
+    if #text + #extra + 2 > 600000 then return 0, had end
+    if text ~= "" and not text:find("\n$") then text = text .. "\n" end
+    ns.db.blacklist.text = text .. extra
+    Changed()
+    return added, had
+end
+
 -- Adds a player to the text (from the menu of a player). Returns true, or false when he is already there.
 function Blacklist.Add(key)
     if type(key) ~= "string" or not ns.db then return false end
@@ -176,6 +230,7 @@ function Blacklist.Add(key)
     if text ~= "" and not text:find("\n$") then text = text .. "\n" end
     if #text + 70 > 600000 then return false end
     ns.db.blacklist.text = text .. ns.ShortName(key)
+    Changed()
     return true
 end
 
@@ -195,6 +250,7 @@ function Blacklist.Remove(key)
     if removed > 0 then
         while #out > 0 and out[#out] == "" do out[#out] = nil end
         ns.db.blacklist.text = table.concat(out, "\n")
+        Changed()
     end
     return removed
 end

@@ -444,6 +444,10 @@ function ns.BuildOptionsView(f, sk)
             L["The listed players are put on the ignore list of the game, and taken off when they leave your list. Only the ones the addon added are taken off. The game has a limited number of places."],
             function() return Store().ignoreOn == true end,
             function(v) Store().ignoreOn = v and true or false; ns.Blacklist.SyncIgnore() end)
+        Check(bl, "blacklistReceive", L["Let others offer me their blacklist"],
+            L["Another player can offer you his blacklist. A window asks you each time, and nothing is added unless you accept."],
+            function() return Store().receive ~= false end,
+            function(v) Store().receive = v and true or false end)
         bl.y = bl.y - 6
         local BOX_H = 300
         local top = bl.y
@@ -511,7 +515,29 @@ function ns.BuildOptionsView(f, sk)
             edit:SetText("")
             After()
         end)
-        bl.height = -top + BOX_H + 70
+        -- offering the list: only when the player presses a button, and the other side has to accept
+        local sy = top - BOX_H - 48
+        local offerHead = sk:Text(bl.frame, 13, "accent")
+        offerHead:SetPoint("TOPLEFT", 6, sy)
+        offerHead:SetText(L["Offer your blacklist to"])
+        local function OfferButton(label, x, y, w, scope, tip)
+            local b = sk:Button(bl.frame, w, 24, label)
+            b:SetPoint("TOPLEFT", x, y)
+            b:SetScript("OnClick", function() ns.BlacklistShare.OfferTo(scope, bl.offerName and bl.offerName:GetText()) end)
+            Tip(b, label, tip)
+            return b
+        end
+        OfferButton(L["Group"], 6, sy - 24, 120, "group", L["Offers your list to the players of your party. Each of them chooses whether to accept."])
+        OfferButton(L["Raid"], 134, sy - 24, 120, "raid", L["Offers your list to the players of your raid. Each of them chooses whether to accept."])
+        OfferButton(L["Guild"], 262, sy - 24, 120, "guild", L["Offers your list to your guild. Each member chooses whether to accept."])
+        bl.offerName = sk:EditBox(bl.frame, 200, 24)
+        bl.offerName:SetPoint("TOPLEFT", 6, sy - 56)
+        bl.offerName:SetAutoFocus(false)
+        bl.offerName:SetMaxLetters(60)
+        bl.offerName:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
+        OfferButton(L["Player"], 214, sy - 56, 120, "player", L["Offers your list to the player whose name you wrote. He chooses whether to accept."])
+        bl.height = -top + BOX_H + 160
+        ns.Blacklist.onChange = function() if pages.blacklist and p.category == "blacklist" then bl.rebuild() end end
         bl.rebuild = function()
             ns.Blacklist.Count()                     -- joins an old second text, if there is one
             edit:SetText(Store().text or "")
