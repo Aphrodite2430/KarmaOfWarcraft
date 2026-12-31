@@ -438,7 +438,7 @@ function ns.BuildOptionsView(f, sk)
         hint:SetPoint("TOPLEFT", 6, bl.y)
         hint:SetWidth(PAGE_W - 12)
         hint:SetWordWrap(true)
-        hint:SetText(L["One name per line, as Name Surname. A listed player is shown as Blacklist instead of the karma, everywhere. The karma and the reports do not change. The list stays on this computer and is never sent. A line that starts with # is a comment."])
+        hint:SetText(L["One name per line, as Name Surname. After a hyphen the addon writes the source of the name: you, the player who shared it with you, or Discord Community Server. A listed player is shown as Blacklist instead of the karma, everywhere. The karma and the reports do not change. The list stays on this computer and leaves it only when you offer it. A line that starts with # is a comment."])
         bl.y = bl.y - 52
         Check(bl, "blacklistIgnore", L["Also ignore them in the game"],
             L["The listed players are put on the ignore list of the game, and taken off when they leave your list. Only the ones the addon added are taken off. The game has a limited number of places."],
@@ -505,8 +505,11 @@ function ns.BuildOptionsView(f, sk)
         local save = sk:Button(bl.frame, 140, 24, L["Save"])
         save:SetPoint("TOPLEFT", 6, top - BOX_H - 10)
         save:SetScript("OnClick", function()
-            Store().text = edit:GetText() or ""
+            local text, changed = ns.Blacklist.Normalize(edit:GetText() or "", Store().text)
+            Store().text = text
+            edit:SetText(text)
             After()
+            ns.Blacklist.ExplainChanged(changed)
         end)
         local clear = sk:Button(bl.frame, 180, 24, L["Empty the list"])
         clear:SetPoint("LEFT", save, "RIGHT", 8, 0)

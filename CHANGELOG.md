@@ -6,8 +6,15 @@
 - **Offer your blacklist.** In the Blacklist page (and in the right-click menu of a player) you can offer your list to one
   player, your group, your raid or your guild. It is never automatic, on either side: the one who receives it sees a window
   "<name> wants to share their blacklist with you" (with how many names, and how many are new to him) and accepts or
-  declines. The names he accepts are added at the end of his own list, after a comment line "# Shared by <name>"; the ones he
+  declines. The names he accepts are added at the end of his own list, marked with the sender as its source; the ones he
   already has are left alone. Nothing is added before he answers.
+- **The source of every name.** A line of the blacklist is now `Name Surname-Source`: the player who shared the name with you,
+  you (names you add yourself, from the menu of a player or by hand), or `Discord Community Server` (the public list). The
+  source is shown in the tooltip and in the player window: "Blacklist (Source)". When you save the text by hand, a new line
+  without a source gets your own character name, and a source that is neither one of your characters nor
+  `Discord Community Server` is replaced by your name, with a window that says why: nobody can make a list or a name look as
+  if it came from somebody else. Lines that were already saved keep what they had (older lines without a source stay without
+  one). Names that arrive through an offer always get the sender as the source, whatever the sender wrote.
 - An option, *Let others offer me their blacklist* (on by default, it is only an offer), turns the windows off.
 - Safeguards on the receiving side: no window from yourself, from somebody on your own blacklist or ignored in the game, or
   when nothing in the offer is new; at most 3 offers wait for an answer; after a decline the same player is quiet for 10

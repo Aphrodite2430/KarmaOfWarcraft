@@ -33,11 +33,23 @@ that left. The names that it added are kept in `db.blacklist.ignored`, and only 
 counted. It runs after Save, Empty, the menu of a player, the option, and 6 seconds after login. The debug report has the counts.
 Not verified in game: how Forever treats a name without server in the ignore list.
 
+## The source of a name (0.41.0)
+A line is `Name Surname-Source` (the name never contains a hyphen; the source is what follows the first one). Sources:
+the player who shared the name (`BlacklistShare`), the player himself (menu of a player, or a new line saved by hand
+without one), and `Discord Community Server` (`Blacklist.DISCORD`, the public list: anybody can check it on Discord). `Normalize`
+runs when the text is saved from the options: a line that was already in the saved text is left as it is; a new line gets the
+player's own name when it has no source, keeps its source when it is the player's own (or one of his characters) or Discord
+Community Server, and gets the player's own name instead of any other source, and a window (`ExplainChanged`) says why. What
+travels in an offer has no source, and the receiver writes the sender; names with a hyphen in an offer are refused.
+Limits: nothing is tamper-proof on the player's computer, and the addon cannot check that a line labelled
+`Discord Community Server` really is on that list: whoever reads a name can check it on Discord. A list in this format needs
+0.41.0 or newer: an older version would read the hyphen as part of the name.
+
 ## Offering the list (0.41.0)
 Buttons in the page (Group, Raid, Guild, Player + a name) and an entry in the menu of a player. `BlacklistShare.lua`, own
 addon prefix `KoWB`; messages `1;H;<id>;<names>;<chunks>` and `1;D;<id>;<n>;<name>;...` (see `docs/PROTOCOL.md`). Never
 automatic: the sender presses a button, the receiver sees a window and accepts or declines. Accepted names are added to the
-end of the receiver's text, after `# Shared by <name>`. Receiving can be turned off (`db.blacklist.receive = false`).
+end of the receiver's text, as `Name Surname-<sender>`. Receiving can be turned off (`db.blacklist.receive = false`).
 Dropped without a window: messages from oneself, from somebody on the own list or ignored in the game, with a wrong version,
 id, size, prefix or channel, offers with nothing new, a fourth offer while three wait, and any offer from a player whose offer
 was declined in the last 10 minutes. Limits: 400 names, 60 messages, 5 offers being received, 90 s to receive one.

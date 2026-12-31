@@ -10,24 +10,46 @@ local L = ns.L
 local Blacklist = {}
 ns.Blacklist = Blacklist
 
-local cacheKey, cacheSet, cacheCount, cacheNames
+local cacheKey, cacheSet, cacheCount, cacheNames, cacheSources
 
 local function Store()
     return ns.db and ns.db.blacklist
 end
 
--- Adds the names of a text to a set: { lower-case key = number of the line }. One name per line; blank lines, lines that
--- start with # (comments, and the date of the update), lines without a surname and lines with ; or | are skipped.
-local function Parse(text, set, n, names)
+Blacklist.DISCORD = "Discord Community Server"        -- the one source, besides the player himself, that can be written by hand
+
+local function Trim(x) return (x:gsub("^%s+", "")):gsub("%s+$", "") end
+
+-- "Name Surname-Source" -> "Name Surname", "Source" (the source may be missing). nil for a line that is not a name.
+local function Split(line)
+    local t = Trim(line or "")
+    if t == "" or t:sub(1, 1) == "#" or t:find("[;|%c]") then return nil end
+    local name, source = t:match("^([^%-]+)%-(.+)$")
+    name = Trim(name or t)
+    source = source and Trim(source) or nil
+    if source == "" then source = nil end
+    if #name > 60 or not name:find("%s") or (source and #source > 60) then return nil end
+    return (name:gsub("%s+", " ")), source
+end
+Blacklist.Split = Split
+
+-- Adds the names of a text to a set: { lower-case key = number of the line }. One name per line, as "Name Surname" or
+-- "Name Surname-Source"; blank lines, lines that start with # (comments, and the date of the update), lines without a surname
+-- and lines with ; or | are skipped. names: key -> the name as written; sources: key -> the source.
+local function Parse(text, set, n, names, sources)
     local no = 0
     for line in string.gmatch((text or ""):gsub("\r", "") .. "\n", "([^\n]*)\n") do
         no = no + 1
-        local name = (line:gsub("^%s+", "")):gsub("%s+$", "")
-        if name ~= "" and name:sub(1, 1) ~= "#" and #name <= 60 and name:find("%s") and not name:find("[;|]") then
+        local name, source = Split(line)
+        if name then
             local key = ns.FullName(name)
             if key then
                 key = key:lower()
-                if not set[key] then set[key] = no; n = n + 1; if names then names[key] = (name:gsub("%s+", " ")) end end
+                if not set[key] then
+                    set[key] = no; n = n + 1
+                    if names then names[key] = name end
+                    if sources and source then sources[key] = source end
+                end
             end
         end
     end
@@ -43,9 +65,9 @@ local function Set()
     end
     local text = s and s.text or ""
     if text ~= cacheKey then
-        local names = {}
-        local set, n = Parse(text, {}, 0, names)
-        cacheKey, cacheSet, cacheCount, cacheNames = text, set, n, names
+        local names, sources = {}, {}
+        local set, n = Parse(text, {}, 0, names, sources)
+        cacheKey, cacheSet, cacheCount, cacheNames, cacheSources = text, set, n, names, sources
     end
     return cacheSet
 end
@@ -97,12 +119,21 @@ function Blacklist.Listed(key)
     return nil
 end
 
+-- who put the name on the list ("Discord Community Server", the player who shared it, or the player himself), or nil
+function Blacklist.Source(key)
+    local ok, via = Blacklist.Listed(key)
+    if not ok then return nil end
+    return cacheSources and cacheSources[(via or key):lower()] or nil
+end
+
 -- the text shown instead of the karma
 function Blacklist.Describe(key)
     local ok, via = Blacklist.Listed(key)
     if not ok then return nil end
-    if via then return string.format(L["Blacklist, as %s"], ns.ShortName(via)) end
-    return L["Blacklist"]
+    local text = via and string.format(L["Blacklist, as %s"], ns.ShortName(via)) or L["Blacklist"]
+    local source = Blacklist.Source(key)
+    if source then text = text .. " (" .. source .. ")" end
+    return text
 end
 
 -- the word shown instead of the karma, in red
@@ -192,7 +223,7 @@ function Blacklist.Clean(names)
     local out, seen = {}, {}
     for _, raw in ipairs(names or {}) do
         local name = type(raw) == "string" and (raw:gsub("^%s+", "")):gsub("%s+$", "") or ""
-        if name ~= "" and #name <= 60 and name:sub(1, 1) ~= "#" and name:find("%s") and not name:find("[;|%c]") then
+        if name ~= "" and #name <= 60 and name:sub(1, 1) ~= "#" and name:find("%s") and not name:find("[;|%c%-]") then
             local key = ns.FullName(name)
             if key and key:find("-", 1, true) and key:lower() ~= (ns.me or ""):lower() and not seen[key:lower()] then
                 seen[key:lower()] = true
@@ -203,7 +234,7 @@ function Blacklist.Clean(names)
     return out
 end
 
--- Adds the names that are not in the text yet, after a comment line that says where they come from.
+-- Adds the names that are not in the text yet, each with the player who shared it as its source ("Name Surname-Source").
 -- Returns how many were added and how many were already there.
 function Blacklist.AddMany(names, source)
     ns.db.blacklist = ns.db.blacklist or { text = "" }
@@ -213,12 +244,68 @@ function Blacklist.AddMany(names, source)
     end
     if added == 0 then return 0, had end
     local text = ns.db.blacklist.text or ""
-    local extra = "# " .. string.format(L["Shared by %s"], source or "?") .. "\n" .. table.concat(lines, "\n")
+    local tag = source and source ~= "" and ("-" .. source) or ""
+    for i, name in ipairs(lines) do lines[i] = name .. tag end
+    local extra = table.concat(lines, "\n")
     if #text + #extra + 2 > 600000 then return 0, had end
     if text ~= "" and not text:find("\n$") then text = text .. "\n" end
     ns.db.blacklist.text = text .. extra
     Changed()
     return added, had
+end
+
+-- The sources of a text that the player has just written or pasted. A name that was already in the saved text keeps what it had
+-- (it came from a share, from Discord or from himself). A new line may only say that the player himself, one of his characters,
+-- or Discord Community Server put it there: a line without a source gets the player's own name, and any other source is
+-- replaced by it, so that nobody can write that a list or a name comes from somebody else. Returns the new text and a list of
+-- { name, from } for the sources that were replaced.
+function Blacklist.Normalize(newText, oldText)
+    local old = {}
+    for line in string.gmatch((oldText or ""):gsub("\r", "") .. "\n", "([^\n]*)\n") do old[Trim(line)] = true end
+    local me = ns.me and ns.ShortName(ns.me) or "?"
+    local mine = { [me:lower()] = true }
+    for key in pairs((ns.db and ns.db.myChars) or {}) do mine[ns.ShortName(key):lower()] = true end
+    local out, changed = {}, {}
+    for line in string.gmatch((newText or ""):gsub("\r", "") .. "\n", "([^\n]*)\n") do
+        local t = Trim(line)
+        local name, source = Split(t)
+        if t == "" or old[t] or not name then
+            out[#out + 1] = t
+        elseif not source then
+            out[#out + 1] = name .. "-" .. me
+        elseif source:lower() == Blacklist.DISCORD:lower() then
+            out[#out + 1] = name .. "-" .. Blacklist.DISCORD
+        elseif mine[source:lower()] then
+            out[#out + 1] = name .. "-" .. source
+        else
+            out[#out + 1] = name .. "-" .. me
+            changed[#changed + 1] = { name = name, from = source }
+        end
+    end
+    while #out > 0 and out[#out] == "" do out[#out] = nil end
+    return table.concat(out, "\n"), changed
+end
+
+-- The window that explains why a source was replaced.
+function Blacklist.ExplainChanged(changed)
+    if type(changed) ~= "table" or #changed == 0 then return end
+    local me = ns.me and ns.ShortName(ns.me) or "?"
+    local shown = {}
+    for i, c in ipairs(changed) do
+        if i > 5 then shown[#shown + 1] = string.format(L["… and %d more"], #changed - 5); break end
+        shown[#shown + 1] = string.format("%s (%s)", c.name, c.from)
+    end
+    StaticPopupDialogs = StaticPopupDialogs or {}
+    if not StaticPopupDialogs["KARMAOFWARCRAFT_BLACKLISTSOURCE"] then
+        StaticPopupDialogs["KARMAOFWARCRAFT_BLACKLISTSOURCE"] = {
+            text = "%s", button1 = CLOSE or "Close",
+            timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
+        }
+    end
+    local text = string.format(L["The source of %d name(s) was changed to %s."], #changed, me)
+        .. "\n\n" .. string.format(L["Only your own character names or \"%s\" can be written as the source of a name, so that nobody can make a list look as if it came from somebody else. A name that comes from another player is added only when that player shares it with you."], Blacklist.DISCORD)
+        .. "\n\n" .. table.concat(shown, "\n")
+    pcall(StaticPopup_Show, "KARMAOFWARCRAFT_BLACKLISTSOURCE", text)
 end
 
 -- Adds a player to the text (from the menu of a player). Returns true, or false when he is already there.
@@ -229,7 +316,7 @@ function Blacklist.Add(key)
     local text = ns.db.blacklist.text or ""
     if text ~= "" and not text:find("\n$") then text = text .. "\n" end
     if #text + 70 > 600000 then return false end
-    ns.db.blacklist.text = text .. ns.ShortName(key)
+    ns.db.blacklist.text = text .. ns.ShortName(key) .. "-" .. ns.ShortName(ns.me)
     Changed()
     return true
 end
@@ -243,8 +330,8 @@ function Blacklist.Remove(key)
     local drop = { [key:lower()] = true }
     if via then drop[via:lower()] = true end
     for line in string.gmatch((ns.db.blacklist.text or ""):gsub("\r", "") .. "\n", "([^\n]*)\n") do
-        local name = (line:gsub("^%s+", "")):gsub("%s+$", "")
-        local k = name ~= "" and name:sub(1, 1) ~= "#" and name:find("%s") and ns.FullName(name)
+        local name = Split(line)
+        local k = name and ns.FullName(name)
         if k and drop[k:lower()] then removed = removed + 1 else out[#out + 1] = line end
     end
     if removed > 0 then

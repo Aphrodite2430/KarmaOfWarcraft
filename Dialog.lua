@@ -762,7 +762,7 @@ local function Build(sk, id)
         self.renameOther = rother
         self.renamed:SetText(rn or "")
         self.renameHit:SetShown(rn ~= nil)
-        self.blacklistText:SetText((not isGuild and ns.Blacklist and ns.Blacklist.Describe(key) ~= L["Blacklist"] and ns.Blacklist.Describe(key)) or "")
+        self.blacklistText:SetText((not isGuild and ns.Blacklist and ns.Blacklist.Describe(key)) or "")
         self.sameGuild:SetText(same > 0
             and string.format(isGuild and L["%d from members"] or L["%d from same guild"], same) or "")
 

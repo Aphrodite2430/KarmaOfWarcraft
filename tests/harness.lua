@@ -2357,12 +2357,13 @@ do  -- blacklist
     check("blacklist: an old second text is joined", B.Count() == 2 and B.Listed("Old-Com") == true and ns.db.blacklist.community == nil)
     -- add and remove from the menu
     ns.db.blacklist = { text = "First One\n# note\nSecond Two" }
-    check("blacklist: add a player", B.Add("Third-Three") == true and B.Listed("Third-Three") == true and B.Count() == 3)
+    local meName = ns.ShortName(ns.me)
+    check("blacklist: add a player, with myself as the source", B.Add("Third-Three") == true and B.Listed("Third-Three") == true and B.Count() == 3 and ns.db.blacklist.text:find("Third Three-" .. meName, 1, true) ~= nil and B.Source("Third-Three") == meName)
     check("blacklist: add twice does nothing", B.Add("Third-Three") == false and B.Count() == 3)
     check("blacklist: remove a player and keep the rest", B.Remove("Second-Two") == 1 and B.Listed("Second-Two") == nil and B.Listed("First-One") == true and ns.db.blacklist.text:find("# note") ~= nil)
     check("blacklist: remove somebody not listed", B.Remove("Nobody-Here") == 0)
     ns.db.blacklist = { text = "" }
-    check("blacklist: add to an empty list", B.Add("Only-One") == true and ns.db.blacklist.text == "Only One")
+    check("blacklist: add to an empty list", B.Add("Only-One") == true and ns.db.blacklist.text == "Only One-" .. ns.ShortName(ns.me))
     ns.db.blacklist = { text = "Nestea Forever\n  Grevus Mini  \n\nOnlyOne\nCaïus Mortikus\nbad;line Here\nNestea Forever" }
     -- no report, no change of the karma
     local sc, cnt = ns.GetScore("Nestea-Forever")
@@ -2503,7 +2504,7 @@ do  -- blacklist: sharing, only by choice on both sides
     check("share: a window asks, the text says who and how many", shownText and shownText:find("Sender One", 1, true) and shownText:find("3 names, 2", 1, true), tostring(shownText))
     check("share: nothing is added before the answer", B.Listed("Aa-One") == nil and ns.db.blacklist.text == "Mine One")
     dlg().OnAccept()
-    check("share: accepted: the new names are added, the old ones left alone", B.Listed("Aa-One") == true and B.Listed("Bb-Two") == true and B.Count() == 3 and ns.db.blacklist.text:find("# Shared by Sender One", 1, true) ~= nil)
+    check("share: accepted: the new names are added, the old ones left alone", B.Listed("Aa-One") == true and B.Listed("Bb-Two") == true and B.Count() == 3 and ns.db.blacklist.text:find("Aa One-Sender One", 1, true) ~= nil and B.Source("Aa-One") == "Sender One")
     -- declining
     S.Reset()
     ns.db.blacklist = { text = "Mine One" }
@@ -2551,5 +2552,42 @@ do  -- blacklist: sharing, only by choice on both sides
     StaticPopupDialogs, StaticPopup_Show, UnitAffectingCombat, IsInGuild = oldDialogs, savedShown, oldCombat, oldGuild
     ns.db.blacklist = savedBl
     S.Reset()
+end
+
+do  -- blacklist: the source of every name
+    local B = ns.Blacklist
+    local saved = ns.db.blacklist
+    local me = ns.ShortName(ns.me)
+    ns.db.blacklist = { text = "Aa One-Discord Community Server\nBb Two-Sender One\nCc Three\n# c\nDd Four-" .. me }
+    check("source: the names count, with or without a source", B.Count() == 4)
+    check("source: a source is read after the hyphen", B.Source("Aa-One") == "Discord Community Server" and B.Source("Bb-Two") == "Sender One" and B.Source("Cc-Three") == nil)
+    check("source: the tooltip text has it", B.Describe("Aa-One") == "Blacklist (Discord Community Server)" and B.Describe("Cc-Three") == "Blacklist")
+    check("source: the name is the part before the hyphen", B.NameList()[1] == "Aa One" and B.Listed("Aa-One-Discord-Community-Server") == nil)
+    -- saving by hand
+    local old = ns.db.blacklist.text
+    local text, changed = B.Normalize(old .. "\nNew Person\nMine Two-" .. me .. "\nDisc Name-discord community server\nFake Name-Somebody Else\n", old)
+    check("source: what was already there stays as it was", text:find("Bb Two-Sender One", 1, true) and text:find("Cc Three\n", 1, true) ~= nil)
+    check("source: a new line without a source gets mine", text:find("New Person-" .. me, 1, true) ~= nil)
+    check("source: mine and Discord Community Server are allowed", text:find("Mine Two-" .. me, 1, true) and text:find("Disc Name-" .. B.DISCORD, 1, true) ~= nil)
+    check("source: another player is replaced by me, and told", text:find("Fake Name-" .. me, 1, true) and not text:find("Somebody Else", 1, true) and #changed == 1 and changed[1].name == "Fake Name" and changed[1].from == "Somebody Else")
+    local shown, dialogs = nil, StaticPopupDialogs
+    StaticPopupDialogs = {}
+    StaticPopup_Show = function(which, t) shown = t end
+    B.ExplainChanged(changed)
+    check("source: a window explains it, with a button to close it", shown and shown:find("Fake Name", 1, true) and shown:find("Somebody Else", 1, true) and StaticPopupDialogs["KARMAOFWARCRAFT_BLACKLISTSOURCE"].button1 ~= nil and StaticPopupDialogs["KARMAOFWARCRAFT_BLACKLISTSOURCE"].button2 == nil, tostring(shown))
+    shown = nil; B.ExplainChanged({})
+    check("source: nothing changed, no window", shown == nil)
+    StaticPopupDialogs = dialogs
+    -- one of my other characters
+    ns.db.myChars["Alt-Character"] = true
+    local t2, c2 = B.Normalize("Xx Yy-Alt Character", "")
+    check("source: one of my own characters is allowed", t2 == "Xx Yy-Alt Character" and #c2 == 0)
+    ns.db.myChars["Alt-Character"] = nil
+    -- the sources do not travel and cannot be forged by sharing
+    check("source: the names offered have no source", table.concat(B.NameList(), ";") == "Aa One;Bb Two;Cc Three;Dd Four")
+    check("source: a name that comes with a hyphen is not accepted from outside", #B.Clean({ "Good Name", "Evil Name-Somebody Else" }) == 1)
+    -- removing keeps working with sources
+    check("source: remove finds the name before the hyphen", B.Remove("Bb-Two") == 1 and B.Listed("Bb-Two") == nil and B.Listed("Aa-One") == true)
+    ns.db.blacklist = saved
 end
 print(string.format("%d checks passed, %d failed", pass, fail))
