@@ -28,7 +28,7 @@ local function Split(line)
     name = Trim(name or t)
     source = source and Trim(source) or nil
     if source == "" then source = nil end
-    if #name > 60 or not name:find("%s") or (source and #source > 60) then return nil end
+    if #name > 60 or not name:find("%s") or (source and #source > 100) then return nil end
     return (name:gsub("%s+", " ")), source
 end
 Blacklist.Split = Split
@@ -218,34 +218,78 @@ function Blacklist.NameList(max)
     return out
 end
 
--- names that come from outside (another player's list): the ones that can be used, the same rules as a line of the text
-function Blacklist.Clean(names)
+-- What is offered to another player: one string for every name, in the order of the text: "Name Surname", or
+-- "Name Surname=Origin" when the name has a source that is not the player himself: Origin is where it came from in the first
+-- place ("D" for Discord Community Server, or the character that first listed it). The receiver always writes the sender as
+-- the source and keeps this only as "via Origin": what the sender says about the origin is his word, shown as his.
+function Blacklist.ShareList(max)
+    Set()
+    local list = {}
+    for key, line in pairs(cacheSet) do list[#list + 1] = { line = line, key = key } end
+    table.sort(list, function(a, b) return a.line < b.line end)
+    local mine = { [(ns.me and ns.ShortName(ns.me) or "?"):lower()] = true }
+    for key in pairs((ns.db and ns.db.myChars) or {}) do mine[ns.ShortName(key):lower()] = true end
+    local out = {}
+    for i, e in ipairs(list) do
+        if max and i > max then break end
+        local name, source = cacheNames[e.key], cacheSources[e.key]
+        local entry = name
+        if source then
+            local root = source:match(".*, via (.+)$") or source              -- the first one of the chain
+            if root:lower() == Blacklist.DISCORD:lower() then entry = name .. "=D"
+            elseif not mine[root:lower()] then entry = name .. "=" .. root end
+        end
+        out[#out + 1] = entry
+    end
+    return out
+end
+
+-- Entries that come from outside (another player's list, see ShareList): the ones that can be used, as { name, origin }, with
+-- the same rules as a line of the text. The origin has to look like a character name, or be "D".
+function Blacklist.Clean(entries)
     local out, seen = {}, {}
-    for _, raw in ipairs(names or {}) do
-        local name = type(raw) == "string" and (raw:gsub("^%s+", "")):gsub("%s+$", "") or ""
-        if name ~= "" and #name <= 60 and name:sub(1, 1) ~= "#" and name:find("%s") and not name:find("[;|%c%-]") then
+    for _, raw in ipairs(entries or {}) do
+        local nameRaw, originRaw
+        if type(raw) == "string" then nameRaw, originRaw = raw:match("^([^=]*)=(.*)$"); nameRaw = nameRaw or raw end
+        local name = type(nameRaw) == "string" and Trim(nameRaw) or ""
+        if name ~= "" and #name <= 60 and name:sub(1, 1) ~= "#" and name:find("%s") and not name:find("[;|%c%-=]") then
             local key = ns.FullName(name)
             if key and key:find("-", 1, true) and key:lower() ~= (ns.me or ""):lower() and not seen[key:lower()] then
                 seen[key:lower()] = true
-                out[#out + 1] = (name:gsub("%s+", " "))
+                local origin
+                if originRaw then
+                    originRaw = Trim(originRaw)
+                    if originRaw == "D" then origin = Blacklist.DISCORD
+                    elseif originRaw ~= "" and #originRaw <= 40 and originRaw:find("%s") and not originRaw:find("[;|%c%-=,]") then
+                        origin = (originRaw:gsub("%s+", " "))
+                    end
+                end
+                out[#out + 1] = { name = (name:gsub("%s+", " ")), origin = origin }
             end
         end
     end
     return out
 end
 
--- Adds the names that are not in the text yet, each with the player who shared it as its source ("Name Surname-Source").
--- Returns how many were added and how many were already there.
-function Blacklist.AddMany(names, source)
+-- Adds the names that are not in the text yet. Each one gets the player who shared it as its source and, when the sender
+-- said where it came from, "Sender, via Origin" ("Name Surname-Sender, via Origin"). Returns how many were added and how
+-- many were already there.
+function Blacklist.AddMany(entries, sender)
     ns.db.blacklist = ns.db.blacklist or { text = "" }
     local added, had, lines = 0, 0, {}
-    for _, name in ipairs(Blacklist.Clean(names)) do
-        if Blacklist.Listed(ns.FullName(name)) then had = had + 1 else added = added + 1; lines[#lines + 1] = name end
+    local items = entries
+    if type(entries and entries[1]) == "string" then items = Blacklist.Clean(entries) end      -- already clean: { name, origin }
+    for _, item in ipairs(items or {}) do
+        if Blacklist.Listed(ns.FullName(item.name)) then had = had + 1
+        else
+            added = added + 1
+            local source = sender and sender ~= "" and sender or nil
+            if source and item.origin and item.origin:lower() ~= source:lower() then source = source .. ", via " .. item.origin end
+            lines[#lines + 1] = item.name .. (source and ("-" .. source) or "")
+        end
     end
     if added == 0 then return 0, had end
     local text = ns.db.blacklist.text or ""
-    local tag = source and source ~= "" and ("-" .. source) or ""
-    for i, name in ipairs(lines) do lines[i] = name .. tag end
     local extra = table.concat(lines, "\n")
     if #text + #extra + 2 > 600000 then return 0, had end
     if text ~= "" and not text:find("\n$") then text = text .. "\n" end

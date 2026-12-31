@@ -4,8 +4,9 @@
 -- list; the ones he already has are left alone. Own addon prefix, apart from the reports of the sync (Sync.lua).
 --
 -- Messages (the prefix is KoWB; "1" is the version of this protocol):
---   1;H;<id>;<names>;<chunks>        an offer: how many names, in how many messages
---   1;D;<id>;<n>;<name>;<name>...    message n of the offer (the names never contain ; or |)
+--   2;H;<id>;<names>;<chunks>        an offer: how many names, in how many messages
+--   2;D;<id>;<n>;<entry>;<entry>...  message n of the offer; an entry is "Name Surname" or "Name Surname=Origin" (Origin is
+--                                    "D" for Discord Community Server, or the character that first listed the name)
 local _, ns = ...
 local L = ns.L
 
@@ -13,9 +14,10 @@ local Share = {}
 ns.BlacklistShare = Share
 
 local PREFIX = "KoWB"
-local VERSION = "1"
-Share.MAX_NAMES = 400              -- names in one offer (private constants, the same for everybody)
-local MAX_CHUNKS = 60              -- messages in one offer that we accept to receive
+local VERSION = "2"
+Share.MAX_NAMES = 300              -- names in one offer (private constants, the same for everybody)
+local MAX_CHUNKS = 80              -- messages in one offer that we accept to receive
+local SEND_CHUNKS = 60             -- messages in one offer that we send (the rest of a very long list is left out)
 local CHUNK_BYTES = 225            -- bytes of names in one message (the limit of an addon message is 255)
 local SEND_GAP = 0.5               -- seconds between two messages of ours
 local ASSEMBLE = 90                -- seconds to receive a whole offer, then it is dropped
@@ -68,12 +70,17 @@ end
 -- Returns true, or false and the reason ("empty", "wait", "api").
 function Share.Offer(kind, target)
     if not DIST_OK[kind] then return false, "api" end
-    local names = ns.Blacklist.NameList(Share.MAX_NAMES)
+    local names = ns.Blacklist.ShareList(Share.MAX_NAMES)
     if #names == 0 then return false, "empty" end
     local now = GetTime and GetTime() or 0
     if lastSendAt > 0 and now - lastSendAt < SEND_COOLDOWN then return false, "wait", math.ceil(SEND_COOLDOWN - (now - lastSendAt)) end
     lastSendAt = now
     local chunks = Chunks(names)
+    while #chunks > SEND_CHUNKS do                              -- a very long list: the rest is left out
+        names = {}
+        table.remove(chunks)
+        for _, c in ipairs(chunks) do for _, e in ipairs(c) do names[#names + 1] = e end end
+    end
     local id = NewId()
     local queue = { string.format("%s;H;%s;%d;%d", VERSION, id, #names, #chunks) }
     for i, c in ipairs(chunks) do
@@ -132,8 +139,8 @@ function Share.OfferTo(scope, name)
     local ok, a, b = Share.Offer(kind, target)
     if ok then
         ns.Print(string.format(L["Your blacklist (%d names) was offered. Whoever receives it chooses whether to accept."], a))
-        if ns.Blacklist.Count() > Share.MAX_NAMES then
-            ns.Print(string.format(L["Only the first %d names are offered."], Share.MAX_NAMES))
+        if a < ns.Blacklist.Count() then
+            ns.Print(string.format(L["Only the first %d names are offered."], a))
         end
     elseif a == "empty" then ns.Print(L["Your blacklist is empty."])
     elseif a == "wait" then ns.Print(string.format(L["Wait %d seconds before offering it again."], b or SEND_COOLDOWN))
@@ -226,7 +233,7 @@ local function Complete(a)
     for _, p in ipairs(pending) do if p.from == from then stats.dropped = stats.dropped + 1; return end end
     if current and current.from == from then stats.dropped = stats.dropped + 1; return end
     local new = 0
-    for _, n in ipairs(names) do if not ns.Blacklist.Listed(ns.FullName(n)) then new = new + 1 end end
+    for _, n in ipairs(names) do if not ns.Blacklist.Listed(ns.FullName(n.name)) then new = new + 1 end end
     if new == 0 then stats.dropped = stats.dropped + 1; return end            -- nothing new: nothing to ask
     pending[#pending + 1] = { from = from, names = names, new = new, dist = a.dist }
     stats.offersIn = stats.offersIn + 1

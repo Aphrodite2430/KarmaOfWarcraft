@@ -40,19 +40,21 @@ without one), and `Discord Community Server` (`Blacklist.DISCORD`, the public li
 runs when the text is saved from the options: a line that was already in the saved text is left as it is; a new line gets the
 player's own name when it has no source, keeps its source when it is the player's own (or one of his characters) or Discord
 Community Server, and gets the player's own name instead of any other source, and a window (`ExplainChanged`) says why. What
-travels in an offer has no source, and the receiver writes the sender; names with a hyphen in an offer are refused.
+travels in an offer is the name and, when it has a source that is not the sender himself, its origin (`Name Surname=Origin`, `D` for
+Discord Community Server): the receiver writes `Name Surname-Sender, via Origin`, so the sender is always the one who vouches
+and the origin is only what he says; an origin that does not look like a character name is dropped; names with a hyphen are refused.
 Limits: nothing is tamper-proof on the player's computer, and the addon cannot check that a line labelled
 `Discord Community Server` really is on that list: whoever reads a name can check it on Discord. A list in this format needs
 0.41.0 or newer: an older version would read the hyphen as part of the name.
 
 ## Offering the list (0.41.0)
 Buttons in the page (Group, Raid, Guild, Player + a name) and an entry in the menu of a player. `BlacklistShare.lua`, own
-addon prefix `KoWB`; messages `1;H;<id>;<names>;<chunks>` and `1;D;<id>;<n>;<name>;...` (see `docs/PROTOCOL.md`). Never
+addon prefix `KoWB`; messages `2;H;<id>;<names>;<chunks>` and `2;D;<id>;<n>;<entry>;...` (see `docs/PROTOCOL.md`). Never
 automatic: the sender presses a button, the receiver sees a window and accepts or declines. Accepted names are added to the
 end of the receiver's text, as `Name Surname-<sender>`. Receiving can be turned off (`db.blacklist.receive = false`).
 Dropped without a window: messages from oneself, from somebody on the own list or ignored in the game, with a wrong version,
 id, size, prefix or channel, offers with nothing new, a fourth offer while three wait, and any offer from a player whose offer
-was declined in the last 10 minutes. Limits: 400 names, 60 messages, 5 offers being received, 90 s to receive one.
+was declined in the last 10 minutes. Limits: 300 names, 60 messages sent (80 received), 5 offers being received, 90 s to receive one.
 Not verified in game: whispers to a name without a server, and the group channels of Forever.
 
 ## Where the list comes from

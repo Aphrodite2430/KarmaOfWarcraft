@@ -14,12 +14,17 @@
   without a source gets your own character name, and a source that is neither one of your characters nor
   `Discord Community Server` is replaced by your name, with a window that says why: nobody can make a list or a name look as
   if it came from somebody else. Lines that were already saved keep what they had (older lines without a source stay without
-  one). Names that arrive through an offer always get the sender as the source, whatever the sender wrote.
+  one). Names that arrive through an offer always get the sender as the source.
+- **The offer carries the source.** Every name travels with where it came from in the first place (Discord Community Server, or the
+  character that first listed it; nothing when it was the sender himself). The receiver writes `Name Surname-Sender, via Origin`:
+  the sender is always the one who vouches, the origin is what he says about it. An origin that does not look like a character
+  name is dropped. Offers are version 2 of the message format (`KoWB`): the first test builds of 0.41.0 do not understand them.
+  Up to 300 names in an offer.
 - An option, *Let others offer me their blacklist* (on by default, it is only an offer), turns the windows off.
 - Safeguards on the receiving side: no window from yourself, from somebody on your own blacklist or ignored in the game, or
   when nothing in the offer is new; at most 3 offers wait for an answer; after a decline the same player is quiet for 10
   minutes; the window waits for the end of a fight; names are checked like the lines of the list (no escape codes, no
-  comments, a surname is needed). Up to 400 names in an offer, 20 seconds between two offers.
+  comments, a surname is needed). Up to 300 names in an offer, 20 seconds between two offers.
 - It uses its own addon prefix (`KoWB`), apart from the reports of the sync. The debug report counts offers and answers.
 
 ## 0.40.0

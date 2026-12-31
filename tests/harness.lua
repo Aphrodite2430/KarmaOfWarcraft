@@ -2474,8 +2474,8 @@ do  -- blacklist: sharing, only by choice on both sides
     IsInGuild = function() return true end
     local function recv(text, dist, sender) shareFrame.scripts.OnEvent(shareFrame, "CHAT_MSG_ADDON", "KoWB", text, dist or "WHISPER", sender or "Sender One") end
     local function offer(id, names, sender, dist)
-        recv("1;H;" .. id .. ";" .. #names .. ";1", dist, sender)
-        recv("1;D;" .. id .. ";1;" .. table.concat(names, ";"), dist, sender)
+        recv("2;H;" .. id .. ";" .. #names .. ";1", dist, sender)
+        recv("2;D;" .. id .. ";1;" .. table.concat(names, ";"), dist, sender)
     end
     local function dlg() return StaticPopupDialogs["KARMAOFWARCRAFT_BLACKLISTSHARE"] end
     S.Reset()
@@ -2483,7 +2483,7 @@ do  -- blacklist: sharing, only by choice on both sides
     ns.db.blacklist = { text = "Aa One\n# c\nBb Two\nCc Three" }
     for i = #sent, 1, -1 do sent[i] = nil end
     local okS, n = S.Offer("GUILD")
-    check("share: an offer goes out as a header and the names", okS == true and n == 3 and #sent == 2 and sent[1]:match("^1;H;%x%x%x%x%x%x;3;1$") ~= nil and sent[2]:match("^1;D;%x%x%x%x%x%x;1;Aa One;Bb Two;Cc Three$") ~= nil, tostring(sent[1]) .. " / " .. tostring(sent[2]))
+    check("share: an offer goes out as a header and the names", okS == true and n == 3 and #sent == 2 and sent[1]:match("^2;H;%x%x%x%x%x%x;3;1$") ~= nil and sent[2]:match("^2;D;%x%x%x%x%x%x;1;Aa One;Bb Two;Cc Three$") ~= nil, tostring(sent[1]) .. " / " .. tostring(sent[2]))
     check("share: a second offer right away has to wait", select(2, S.Offer("GUILD")) == "wait")
     S.Reset()
     ns.db.blacklist = { text = "" }
@@ -2495,7 +2495,7 @@ do  -- blacklist: sharing, only by choice on both sides
     for i = #sent, 1, -1 do sent[i] = nil end
     local okB, nB = S.Offer("RAID")
     local longest = 0; for _, m in ipairs(sent) do if #m > longest then longest = #m end end
-    check("share: a long list goes in messages under 255 bytes, 400 names at most", okB and nB == 400 and #sent > 5 and longest <= 255, nB .. " msgs " .. #sent .. " longest " .. longest)
+    check("share: a long list goes in messages under 255 bytes, 300 names at most", okB and nB == 300 and #sent > 5 and longest <= 255, nB .. " msgs " .. #sent .. " longest " .. longest)
     S.Reset()
     -- receiving: the window comes only when the whole offer is in, and nothing is added before the answer
     ns.db.blacklist = { text = "Mine One" }
@@ -2531,23 +2531,42 @@ do  -- blacklist: sharing, only by choice on both sides
     offer("555555", { "Mine One" })
     check("share: nothing new, nothing to ask", shownText == nil)
     offer("66", { "Zz Five" })
-    recv("1;H;zzzzzz;1;1"); recv("1;D;zzzzzz;1;Zz Six")
-    recv("2;H;777777;1;1"); recv("2;D;777777;1;Zz Seven")
-    recv("1;H;888888;1;99"); recv("1;D;888888;1;Zz Eight")
-    shareFrame.scripts.OnEvent(shareFrame, "CHAT_MSG_ADDON", "Other", "1;H;999999;1;1", "WHISPER", "Sender One")
-    shareFrame.scripts.OnEvent(shareFrame, "CHAT_MSG_ADDON", "KoWB", "1;H;aaaaaa;1;1", "CHANNEL", "Sender One")
+    recv("2;H;zzzzzz;1;1"); recv("2;D;zzzzzz;1;Zz Six")
+    recv("1;H;777777;1;1"); recv("1;D;777777;1;Zz Seven")
+    recv("2;H;888888;1;99"); recv("2;D;888888;1;Zz Eight")
+    shareFrame.scripts.OnEvent(shareFrame, "CHAT_MSG_ADDON", "Other", "2;H;999999;1;1", "WHISPER", "Sender One")
+    shareFrame.scripts.OnEvent(shareFrame, "CHAT_MSG_ADDON", "KoWB", "2;H;aaaaaa;1;1", "CHANNEL", "Sender One")
     check("share: wrong version, id, size, prefix or channel are dropped", shownText == nil)
     S.Reset()
-    recv("1;H;bbbbbb;2;2"); recv("1;D;bbbbbb;1;Only Chunk")
+    recv("2;H;bbbbbb;2;2"); recv("2;D;bbbbbb;1;Only Chunk")
     check("share: an offer that is not whole does not ask", shownText == nil)
     -- what is added is clean
     S.Reset()
     shownText = nil
-    offer("cccccc", { "Good Name", "|cffff0000Red Name|r", "NoSurname", "#Comment Name", string.rep("x", 70) .. " y", "Good Name" })
+    offer("cccccc", { "Good Name", "|cffff0000Red Name|r", "NoSurname", "#Comment Name", string.rep("x", 70) .. " y", "Good Name", "Hy-phen Name" })
     local added = S.Status and select(1, S.Status())
     check("share: only the good names count", shownText and shownText:find("1 names, 1", 1, true) ~= nil, tostring(shownText))
     if dlg() then dlg().OnAccept() end
     check("share: nothing odd reaches the list", B.Listed("Good-Name") == true and not ns.db.blacklist.text:find("|", 1, true) and B.Listed("NoSurname") == nil)
+
+    -- the source travels with the name
+    S.Reset()
+    local me2 = ns.ShortName(ns.me)
+    ns.db.blacklist = { text = "Aa One-Discord Community Server\nBb Two-Third Person\nCc Three-" .. me2 .. "\nDd Four-Sender One, via Fourth Person\nEe Five\nFf Six-Sender One, via Discord Community Server" }
+    local sl = B.ShareList()
+    check("share: the list carries where each name came from", table.concat(sl, ";") == "Aa One=D;Bb Two=Third Person;Cc Three;Dd Four=Fourth Person;Ee Five;Ff Six=D", table.concat(sl, ";"))
+    ns.db.blacklist = { text = "Mine One" }
+    shownText = nil
+    offer("dddddd", { "Aa One=D", "Bb Two=Third Person", "Cc Three", "Dd Four=Evil|Origin", "Ee Five=Sender One" })
+    dlg().OnAccept()
+    local txt = ns.db.blacklist.text
+    check("share: the sender is the source, and the origin is kept as via", txt:find("Aa One-Sender One, via Discord Community Server", 1, true) and txt:find("Bb Two-Sender One, via Third Person", 1, true) and txt:find("Cc Three-Sender One\n", 1, true) ~= nil or txt:find("Cc Three-Sender One", 1, true) ~= nil, txt)
+    check("share: a bad origin is dropped, the sender stays", txt:find("Dd Four-Sender One", 1, true) and not txt:find("Evil", 1, true), txt)
+    check("share: an origin that is the sender is not repeated", txt:find("Ee Five-Sender One", 1, true) and not txt:find("Ee Five-Sender One, via", 1, true), txt)
+    check("share: the source can be read back", B.Source("Aa-One") == "Sender One, via Discord Community Server" and B.Describe("Aa-One") == "Blacklist (Sender One, via Discord Community Server)")
+    check("share: the text with the chain is accepted when saved again unchanged", select(1, B.Normalize(ns.db.blacklist.text, ns.db.blacklist.text)) == ns.db.blacklist.text)
+    local t3, c3 = B.Normalize(ns.db.blacklist.text .. "\nNew Guy-Sender One, via Discord Community Server", ns.db.blacklist.text)
+    check("share: nobody can type a chain by hand", #c3 == 1 and t3:find("New Guy-" .. me2, 1, true) ~= nil)
     check("share: the other side of the page: the options page opens", pcall(function() ns.BuildOptionsView(CreateFrame(), ns.NewSkin("modern-gold")):ShowCategory("blacklist") end))
     StaticPopupDialogs, StaticPopup_Show, UnitAffectingCombat, IsInGuild = oldDialogs, savedShown, oldCombat, oldGuild
     ns.db.blacklist = savedBl
@@ -2584,8 +2603,9 @@ do  -- blacklist: the source of every name
     check("source: one of my own characters is allowed", t2 == "Xx Yy-Alt Character" and #c2 == 0)
     ns.db.myChars["Alt-Character"] = nil
     -- the sources do not travel and cannot be forged by sharing
-    check("source: the names offered have no source", table.concat(B.NameList(), ";") == "Aa One;Bb Two;Cc Three;Dd Four")
+    check("source: the names offered", table.concat(B.NameList(), ";") == "Aa One;Bb Two;Cc Three;Dd Four")
     check("source: a name that comes with a hyphen is not accepted from outside", #B.Clean({ "Good Name", "Evil Name-Somebody Else" }) == 1)
+    check("source: Clean gives the name and the origin", B.Clean({ "Good Name=D", "Other Name=Some Player" })[1].origin == B.DISCORD and B.Clean({ "Other Name=Some Player" })[1].origin == "Some Player")
     -- removing keeps working with sources
     check("source: remove finds the name before the hyphen", B.Remove("Bb-Two") == 1 and B.Listed("Bb-Two") == nil and B.Listed("Aa-One") == true)
     ns.db.blacklist = saved
