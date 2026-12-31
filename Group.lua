@@ -2,9 +2,10 @@
 local _, ns = ...
 local L = ns.L
 local warned = {}
+local warnedList = {}                                  -- listed players already announced (apart: the karma warning may have come first)
 
 local function Check()
-    if not IsInGroup() then wipe(warned); return end
+    if not IsInGroup() then wipe(warned); wipe(warnedList); return end
     local prefix = IsInRaid() and "raid" or "party"
     local newListed = {}                                    -- listed players that joined since the last check
     for i = 1, GetNumGroupMembers() do
@@ -15,8 +16,8 @@ local function Check()
                 if ns.Sync then ns.Sync.Query(key) end
                 local listed = ns.Blacklist and ns.Blacklist.Listed(key)
                 if listed then
-                    if not warned[key] then
-                        warned[key] = true
+                    if not warnedList[key] then
+                        warnedList[key] = true
                         local text = string.format(L["Blacklist warning: %s is in your group."], ns.ShortName(key))
                         ns.Print("|cffff3333" .. text .. "|r")
                         newListed[#newListed + 1] = key

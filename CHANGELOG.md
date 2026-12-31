@@ -27,6 +27,15 @@
   comments, a surname is needed). Up to 300 names in an offer, 20 seconds between two offers.
 - It uses its own addon prefix (`KoWB`), apart from the reports of the sync. The debug report counts offers and answers.
 
+### Fixed
+- *Also ignore them in the game*: the game updates the size of its ignore list only after a moment, so five names added in
+  one step could go over the 50 places. The count now includes the names just sent.
+- The warning for a listed player in the group is no longer hidden by a karma warning that came first for the same player
+  (for example when you add him to the blacklist while he is already in the group).
+- The window of a shared blacklist is also shown when you are dead (before, the offer was refused for you and the sender was
+  muted for 10 minutes).
+- The Blacklist page: the help text and the offer area no longer overlap the controls next to them.
+
 ## 0.40.0
 
 ### Added

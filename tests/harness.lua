@@ -2405,6 +2405,25 @@ do  -- blacklist
     check("blacklist: a warning, once, when a listed player is in the group", n == 1, n)
     local other = 0; for _, m in ipairs(seen) do if m:find("Good") then other = other + 1 end end
     check("blacklist: nobody else is warned about", other == 0)
+    -- a karma warning that came first does not hide the blacklist one
+    ns.db.blacklist.text = "Bad Guy"
+    ns.db.settings.warn = true
+    local realGS = ns.GetScore
+    ns.GetScore = function(k, ...) if k == "Late-Guy" then return 100, 5, nil, 0, 100 end return realGS(k, ...) end
+    ns.db.blacklist.text = ""
+    seen = {}
+    IsInGroup, IsInRaid, GetNumGroupMembers = function() return true end, function() return false end, function() return 3 end
+    grp.in_group, grp.members = true, { "Late Guy", "Good Guy" }
+    ns.CheckGroup()
+    ns.db.blacklist.text = "Late Guy"
+    ns.CheckGroup()
+    IsInGroup, IsInRaid, GetNumGroupMembers = oldIn, oldRaid, oldNum
+    ns.GetScore = realGS
+    local karmaFirst = 0; for _, m in ipairs(seen) do if m:find("Karma warning") and m:find("Late") then karmaFirst = karmaFirst + 1 end end
+    check("blacklist: (the karma warning did come first)", karmaFirst == 1, karmaFirst)
+    local late = 0; for _, m in ipairs(seen) do if m:find("Blacklist warning") and m:find("Late") then late = late + 1 end end
+    check("blacklist: listed after a karma warning, the group is still told", late == 1, late)
+    ns.db.blacklist.text = "Bad Guy"
     check("blacklist: the message in the middle of the screen is built", ns.Blacklist.AlertFrame() ~= nil)
     local okAlert, errAlert = pcall(ns.Blacklist.Alert, { "A-One", "B-Two", "C-Three", "D-Four", "E-Five", "F-Six" })
     check("blacklist: the message takes many names", okAlert, errAlert)
@@ -2452,6 +2471,19 @@ do  -- blacklist: the ignore list of the game
     ns.db.blacklist.text = "Aa One\nBb Two\nCc Three"
     B.SyncIgnore()
     check("ignore: stops when the list of the game is full", count() == 50 and B.lastRun.full >= 2 and B.IgnoredByUs() == 0 + (game["Aa One"] and 1 or 0) + (game["Bb Two"] and 1 or 0) + (game["Cc Three"] and 1 or 0))
+    -- the game updates its count only after a while: five names in one step must not go over the limit
+    for k in pairs(game) do game[k] = nil end
+    for i = 1, 48 do game["Filler" .. i .. " X"] = true end
+    local lag, realAfter = count(), C_Timer.After
+    C_FriendList.GetNumIgnores = function() return lag end
+    C_Timer.After = function(t, f) lag = count(); return realAfter(t, f) end
+    local lines8 = {}; for i = 1, 8 do lines8[i] = "Nm" .. i .. " Sur" end
+    ns.db.blacklist = { text = table.concat(lines8, "\n"), ignoreOn = true }
+    B.SyncIgnore()
+    C_Timer.After = realAfter
+    C_FriendList.GetNumIgnores = function() return count() end
+    check("ignore: the limit holds inside a step too", count() == 50 and B.lastRun.added == 2 and B.lastRun.full == 6, count() .. " added " .. B.lastRun.added .. " full " .. B.lastRun.full)
+    ns.db.blacklist = { text = "Aa One\n" .. ns.ShortName(ns.me), ignoreOn = true }
     -- myself is never ignored; delete my data takes off ours
     for k in pairs(game) do game[k] = nil end
     ns.db.blacklist.text = "Aa One\n" .. ns.ShortName(ns.me)

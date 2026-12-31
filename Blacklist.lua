@@ -18,7 +18,7 @@ end
 
 Blacklist.DISCORD = "Discord Community Server"        -- the one source, besides the player himself, that can be written by hand
 
-local function Trim(x) return (x:gsub("^%s+", "")):gsub("%s+$", "") end
+local function Trim(x) return ((x:gsub("^%s+", "")):gsub("%s+$", "")) end
 
 -- "Name Surname-Source" -> "Name Surname", "Source" (the source may be missing). nil for a line that is not a name.
 local function Split(line)
@@ -131,7 +131,7 @@ function Blacklist.Describe(key)
     local ok, via = Blacklist.Listed(key)
     if not ok then return nil end
     local text = via and string.format(L["Blacklist, as %s"], ns.ShortName(via)) or L["Blacklist"]
-    local source = Blacklist.Source(key)
+    local source = cacheSources and cacheSources[(via or key):lower()]
     if source then text = text .. " (" .. source .. ")" end
     return text
 end
@@ -459,6 +459,7 @@ function Blacklist.SyncIgnore(release)
     local function Step()
         if token ~= runToken then return end                     -- a newer run took over
         local n = 0
+        local before, sent = Num(), 0                            -- the game updates its count after the step, not during it
         while i <= #todo and n < STEP do
             local op, key, name = todo[i][1], todo[i][2], todo[i][3]
             i = i + 1
@@ -470,9 +471,10 @@ function Blacklist.SyncIgnore(release)
             else
                 if IsIgnoredByGame(name) == true then
                     run.skipped = run.skipped + 1                -- already ignored by the player: it stays his
-                elseif Num() >= MAX_IGNORE then
+                elseif math.max(Num(), before + sent) >= MAX_IGNORE then
                     run.full = run.full + 1
                 elseif GameAdd(name) then
+                    sent = sent + 1
                     s.ignored[key] = name
                     run.added = run.added + 1
                 else

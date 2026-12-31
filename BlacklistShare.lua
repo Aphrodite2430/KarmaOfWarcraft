@@ -198,7 +198,7 @@ local function Setup()
             if reason == "override" then return end
             Done(false)
         end,
-        timeout = 0, whileDead = false, hideOnEscape = true, preferredIndex = 3,
+        timeout = 0, whileDead = true, hideOnEscape = true, preferredIndex = 3,
     }
 end
 
