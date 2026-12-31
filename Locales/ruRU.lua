@@ -462,3 +462,4 @@ L["Opens the page with the links."] = "Открывает страницу со 
 L["One name per line, as Name Surname. A listed player is shown as Blacklist instead of the karma, everywhere. The karma and the reports do not change. The list stays on this computer and is never sent."] = "Одно имя в строке, в виде Имя Фамилия. Игрок из списка везде отображается как «Чёрный список» вместо кармы. Карма и жалобы не меняются. Список остаётся на этом компьютере и никогда не отправляется."
 L["Saved on this computer: %d names."] = "Сохранено на этом компьютере: %d имён."
 L["  Blacklist on this computer: %d names."] = "  Чёрный список на этом компьютере: %d имён."
+L["In your group: %s"] = "В вашей группе: %s"

@@ -82,3 +82,60 @@ end
 function Blacklist.Word()
     return "|cffff3333" .. L["Blacklist"] .. "|r"
 end
+
+-- The message in the middle of the screen when listed players are in the group: big, red, a dark band behind it, it stays
+-- a few seconds (a click closes it). names: the names to show.
+local HOLD = 7
+local alertFrame, alertToken = nil, 0
+
+function Blacklist.Alert(names)
+    if type(names) ~= "table" or #names == 0 then return end
+    if not alertFrame then
+        local f = CreateFrame("Frame", nil, UIParent)
+        f:SetFrameStrata("FULLSCREEN_DIALOG")
+        f:SetSize(760, 110)
+        f:SetPoint("CENTER", UIParent, "CENTER", 0, 170)
+        f:EnableMouse(true)
+        f.band = f:CreateTexture(nil, "BACKGROUND")
+        f.band:SetAllPoints()
+        f.band:SetColorTexture(0.35, 0, 0, 0.75)
+        f.line1 = f:CreateTexture(nil, "BORDER")
+        f.line1:SetPoint("TOPLEFT")
+        f.line1:SetPoint("TOPRIGHT")
+        f.line1:SetHeight(3)
+        f.line1:SetColorTexture(1, 0.2, 0.2, 1)
+        f.line2 = f:CreateTexture(nil, "BORDER")
+        f.line2:SetPoint("BOTTOMLEFT")
+        f.line2:SetPoint("BOTTOMRIGHT")
+        f.line2:SetHeight(3)
+        f.line2:SetColorTexture(1, 0.2, 0.2, 1)
+        f.title = f:CreateFontString(nil, "OVERLAY")
+        f.title:SetFont(ns.TextFont(), 38, "OUTLINE")
+        f.title:SetPoint("TOP", 0, -14)
+        f.title:SetTextColor(1, 0.2, 0.2)
+        f.names = f:CreateFontString(nil, "OVERLAY")
+        f.names:SetFont(ns.TextFont(), 22, "OUTLINE")
+        f.names:SetPoint("TOP", f.title, "BOTTOM", 0, -8)
+        f.names:SetWidth(720)
+        f.names:SetTextColor(1, 1, 1)
+        f:SetScript("OnMouseDown", function(self) self:Hide() end)
+        f:Hide()
+        alertFrame = f
+    end
+    local list = {}
+    for i, n in ipairs(names) do
+        if i > 4 then list[#list + 1] = string.format(L["… and %d more"], #names - 4); break end
+        list[#list + 1] = ns.ShortName(n)
+    end
+    alertFrame.title:SetText(string.upper(L["Blacklist"]))
+    alertFrame.names:SetText(string.format(L["In your group: %s"], table.concat(list, ", ")))
+    alertFrame:SetAlpha(1)
+    alertFrame:Show()
+    alertToken = alertToken + 1
+    local mine = alertToken
+    C_Timer.After(HOLD, function()
+        if mine == alertToken and alertFrame then alertFrame:Hide() end
+    end)
+end
+
+function Blacklist.AlertFrame() return alertFrame end

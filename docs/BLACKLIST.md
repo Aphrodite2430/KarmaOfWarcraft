@@ -15,7 +15,8 @@ recognized when the addon has seen both names.
   member shows "Group average: Blacklist"), search, Group Finder ("Avg Blacklist"), `/karma info`.
 - The karma and the reports are **not changed**: no report is made, nothing is stored about the player, nothing is sent.
   Everything is computed on the player's computer from the text of the list.
-- A warning when a listed player is in the group (once until you leave the group), even with the karma warnings turned off.
+- A warning when a listed player is in the group (once until you leave the group), even with the karma warnings turned off:
+  a chat line, a sound and a big red message in the middle of the screen with the names (7 seconds, a click closes it).
 - A listed character that was renamed is recognized through the identifier that `Guids.lua` keeps: "Blacklist, as <name>".
 
 ## Where the list comes from

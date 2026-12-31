@@ -8,7 +8,9 @@
 - A listed player is shown as **Blacklist** (red) instead of the karma everywhere the karma would be shown: tooltip, player
   window, recent players (and the group average), search, Group Finder (a group with a listed member shows "Avg Blacklist"),
   `/karma info`. The karma and the reports are not changed and nothing is stored about the player.
-- A warning (chat, screen message, sound) when a listed player is in your group, once, whatever the karma warning setting.
+- A warning when a listed player is in your group, once, whatever the karma warning setting: a chat line, a sound and a big
+  message in the middle of the screen (red band, "BLACKLIST", the names; several players who join together share one message;
+  it stays 7 seconds, a click closes it).
 - A listed character that was renamed is still recognized through the game's own identifier kept on this computer.
 - The options page says where to find lists of players known for bad behaviour: the word Discord opens the links page.
 

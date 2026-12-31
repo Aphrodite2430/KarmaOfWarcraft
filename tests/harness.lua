@@ -2378,6 +2378,10 @@ do  -- blacklist
     check("blacklist: a warning, once, when a listed player is in the group", n == 1, n)
     local other = 0; for _, m in ipairs(seen) do if m:find("Good") then other = other + 1 end end
     check("blacklist: nobody else is warned about", other == 0)
+    check("blacklist: the message in the middle of the screen is built", ns.Blacklist.AlertFrame() ~= nil)
+    local okAlert, errAlert = pcall(ns.Blacklist.Alert, { "A-One", "B-Two", "C-Three", "D-Four", "E-Five", "F-Six" })
+    check("blacklist: the message takes many names", okAlert, errAlert)
+    check("blacklist: nothing to show, nothing happens", pcall(ns.Blacklist.Alert, {}) and pcall(ns.Blacklist.Alert, nil))
     grp.in_group, grp.members = false, {}
     ns.Print, ns.db.settings.warn = realPrint2, oldWarn
     ns.db.blacklist.text = "Nestea Forever"
