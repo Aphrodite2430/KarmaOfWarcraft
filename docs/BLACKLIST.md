@@ -25,5 +25,10 @@ says it: "for a list of players known for bad behaviour visit Discord", the word
 CurseForge policy: no pre-populated lists of named players in the package; a framework where the player brings the text is the
 proposed compromise. Ask CurseForge support to confirm before a release.
 
+## Review (decided)
+The addon does not decide who is on a list and has no review of its own: the lists are the player's own. For the list of the
+community that this was made for, a listed player who wants his position reviewed goes through our Discord, which sends him to
+the Discord of the community, where he opens a ticket to discuss it. The community keeps the list and decides.
+
 ## Not decided
-How a listed player asks for a review, an expiry for old lists, how the list is kept up to date.
+An expiry for old lists, how a list is kept up to date.
