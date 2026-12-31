@@ -439,7 +439,13 @@ function ns.BuildOptionsView(f, sk)
         hint:SetWidth(PAGE_W - 12)
         hint:SetWordWrap(true)
         hint:SetText(L["One name per line, as Name Surname. After a hyphen the addon writes the source of the name: you, the player who shared it with you, or Discord Community Server. A listed player is shown as Blacklist instead of the karma, everywhere. The karma and the reports do not change. The list stays on this computer and leaves it only when you offer it. A line that starts with # is a comment."])
-        bl.y = bl.y - 52
+        -- the height of the text depends on the language: it is measured, with room for six lines when it cannot be
+        local hintH = 90
+        pcall(function()
+            local h = tonumber(hint:GetStringHeight())
+            if h and h > 0 then hintH = math.ceil(h) end
+        end)
+        bl.y = bl.y - hintH - 12
         Check(bl, "blacklistIgnore", L["Also ignore them in the game"],
             L["The listed players are put on the ignore list of the game, and taken off when they leave your list. Only the ones the addon added are taken off. The game has a limited number of places."],
             function() return Store().ignoreOn == true end,
@@ -519,7 +525,7 @@ function ns.BuildOptionsView(f, sk)
             After()
         end)
         -- offering the list: only when the player presses a button, and the other side has to accept
-        local sy = top - BOX_H - 48
+        local sy = top - BOX_H - 72
         local offerHead = sk:Text(bl.frame, 13, "accent")
         offerHead:SetPoint("TOPLEFT", 6, sy)
         offerHead:SetText(L["Offer your blacklist to"])
@@ -539,7 +545,7 @@ function ns.BuildOptionsView(f, sk)
         bl.offerName:SetMaxLetters(60)
         bl.offerName:SetScript("OnEnterPressed", function(self) self:ClearFocus() end)
         OfferButton(L["Player"], 214, sy - 56, 120, "player", L["Offers your list to the player whose name you wrote. He chooses whether to accept."])
-        bl.height = -top + BOX_H + 160
+        bl.height = -top + BOX_H + 190
         ns.Blacklist.onChange = function() if pages.blacklist and p.category == "blacklist" then bl.rebuild() end end
         bl.rebuild = function()
             ns.Blacklist.Count()                     -- joins an old second text, if there is one
