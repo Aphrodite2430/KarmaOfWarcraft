@@ -438,84 +438,58 @@ function ns.BuildOptionsView(f, sk)
         hint:SetPoint("TOPLEFT", 6, bl.y)
         hint:SetWidth(PAGE_W - 12)
         hint:SetWordWrap(true)
-        hint:SetText(L["One name per line, as Name Surname. A listed player is shown as Blacklist instead of the karma, everywhere. The karma and the reports do not change. Your lists stay on this computer and are never sent."])
+        hint:SetText(L["One name per line, as Name Surname. A listed player is shown as Blacklist instead of the karma, everywhere. The karma and the reports do not change. The list stays on this computer and is never sent. A line that starts with # is a comment."])
         bl.y = bl.y - 52
-        -- one area with its buttons: field = the name of the text in the saved data
-        local BOX_H = 150
-        local areas = {}
-        local function Area(title, field, help)
-            local ar = {}
-            local h = sk:Text(bl.frame, 13, "accent")
-            h:SetPoint("TOPLEFT", 6, bl.y)
-            h:SetText(title)
-            bl.y = bl.y - 22
-            if help then
-                local t = sk:Text(bl.frame, 12, "muted")
-                t:SetPoint("TOPLEFT", 6, bl.y)
-                t:SetWidth(PAGE_W - 12)
-                t:SetWordWrap(true)
-                t:SetJustifyV("TOP")
-                t:SetText(help)
-                bl.y = bl.y - 34
-            end
-            local top = bl.y
-            local box = sk:Panel(bl.frame)
-            box:SetPoint("TOPLEFT", 6, top)
-            box:SetSize(PAGE_W - 12, BOX_H)
-            local sc = CreateFrame("ScrollFrame", nil, box, "UIPanelScrollFrameTemplate")
-            sc:SetPoint("TOPLEFT", 8, -8)
-            sc:SetPoint("BOTTOMRIGHT", -28, 8)
-            local edit = CreateFrame("EditBox", nil, sc)
-            edit:SetMultiLine(true)
-            edit:SetFontObject(ChatFontNormal)
-            edit:SetWidth(PAGE_W - 60)
-            edit:SetMaxLetters(600000)
-            edit:SetAutoFocus(false)
-            edit:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
-            sc:SetScrollChild(edit)
-            ar.edit = edit
-            ar.status = sk:Text(bl.frame, 12, "muted")
-            ar.status:SetPoint("TOPLEFT", 6, top - BOX_H - 38)
-            ar.status:SetWidth(PAGE_W - 12)
-            ar.Status = function()
-                local text = Store()[field] or ""
-                local line = string.format(L["Saved on this computer: %d names."], ns.Blacklist.CountText(text))
-                if field == "community" then
-                    line = line .. "   " .. string.format(L["Last update: %s"], ns.Blacklist.CommunityDate() or L["unknown"])
-                end
-                ar.status:SetText(line)
-            end
-            local function After()
-                edit:ClearFocus()
-                ar.Status()
-                if ns.RefreshWindow then pcall(ns.RefreshWindow) end
-                if ns.CheckGroup then ns.CheckGroup() end
-            end
-            local save = sk:Button(bl.frame, 140, 24, L["Save"])
-            save:SetPoint("TOPLEFT", 6, top - BOX_H - 8)
-            save:SetScript("OnClick", function()
-                Store()[field] = edit:GetText() or ""
-                After()
-            end)
-            local clear = sk:Button(bl.frame, 180, 24, L["Empty the list"])
-            clear:SetPoint("LEFT", save, "RIGHT", 8, 0)
-            clear:SetScript("OnClick", function()
-                Store()[field] = ""
-                edit:SetText("")
-                After()
-            end)
-            bl.y = top - BOX_H - 66
-            areas[#areas + 1] = ar
-            return ar
+        local BOX_H = 300
+        local top = bl.y
+        local box = sk:Panel(bl.frame)
+        box:SetPoint("TOPLEFT", 6, top)
+        box:SetSize(PAGE_W - 12, BOX_H)
+        local sc = CreateFrame("ScrollFrame", nil, box, "UIPanelScrollFrameTemplate")
+        sc:SetPoint("TOPLEFT", 8, -8)
+        sc:SetPoint("BOTTOMRIGHT", -28, 8)
+        local edit = CreateFrame("EditBox", nil, sc)
+        edit:SetMultiLine(true)
+        edit:SetFontObject(ChatFontNormal)
+        edit:SetWidth(PAGE_W - 60)
+        edit:SetMaxLetters(600000)
+        edit:SetAutoFocus(false)
+        edit:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+        sc:SetScrollChild(edit)
+        bl.edit = edit
+        local status = sk:Text(bl.frame, 12, "muted")
+        status:SetPoint("TOPLEFT", 6, top - BOX_H - 40)
+        status:SetWidth(PAGE_W - 12)
+        local function Status()
+            local line = string.format(L["Saved on this computer: %d names."], ns.Blacklist.CountText(Store().text or ""))
+            local date = ns.Blacklist.UpdateDate()
+            if date then line = line .. "   " .. string.format(L["Last update: %s"], date) end
+            status:SetText(line)
         end
-        bl.own = Area(L["Your list"], "text")
-        bl.community = Area(L["Community list"], "community",
-            L["Paste here the list published by a community. A new list replaces the previous one."])
-        bl.height = -bl.y + 10
+        local function After()
+            edit:ClearFocus()
+            Status()
+            if ns.RefreshWindow then pcall(ns.RefreshWindow) end
+            if ns.CheckGroup then ns.CheckGroup() end
+        end
+        local save = sk:Button(bl.frame, 140, 24, L["Save"])
+        save:SetPoint("TOPLEFT", 6, top - BOX_H - 10)
+        save:SetScript("OnClick", function()
+            Store().text = edit:GetText() or ""
+            After()
+        end)
+        local clear = sk:Button(bl.frame, 180, 24, L["Empty the list"])
+        clear:SetPoint("LEFT", save, "RIGHT", 8, 0)
+        clear:SetScript("OnClick", function()
+            Store().text = ""
+            edit:SetText("")
+            After()
+        end)
+        bl.height = -top + BOX_H + 70
         bl.rebuild = function()
-            bl.own.edit:SetText(Store().text or "")
-            bl.community.edit:SetText(Store().community or "")
-            for _, ar in ipairs(areas) do ar.Status() end
+            ns.Blacklist.Count()                     -- joins an old second text, if there is one
+            edit:SetText(Store().text or "")
+            Status()
         end
     end
 

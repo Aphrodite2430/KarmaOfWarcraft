@@ -3,10 +3,11 @@
 ## 0.40.0 (branch `claude/community-blacklist`, not released)
 
 ### Added
-- **Blacklist** (options, new category), with two areas. *Your list*: the people you do not want to play with, written by
-  you, one name per line ("Name Surname"). *Community list*: a list published by a community, pasted as it is; a new paste
-  replaces the previous one (a name removed by the community disappears), and a comment line such as `# Last update: 2026-12-31`
-  gives the date shown under the area. Both lists stay on this computer: never sent, removed by *Delete my data*.
+- **Blacklist** (options, new category): the people you do not want to play with, one name per line ("Name Surname"), in one
+  text. A line that starts with `#` is a comment; a comment with a date (`# Last update: 2026-12-31`) is shown under the
+  text as the date of the last update. The text stays on this computer: never sent, removed by *Delete my data*. A list
+  published by a community can be pasted as it is.
+- Right-click on a player (menu "Karma of Warcraft"): **Add to blacklist**, or **Remove from blacklist** when he is listed.
 - A listed player is shown as **Blacklist** (red) instead of the karma everywhere the karma would be shown: tooltip, player
   window, recent players (and the group average), search, Group Finder (a group with a listed member shows "Avg Blacklist"),
   `/karma info`. The karma and the reports are not changed and nothing is stored about the player.

@@ -34,16 +34,17 @@ local function Parse(text, set, n)
     return set, n
 end
 
--- Two texts: the player's own list (text) and the list of a community that he pastes (community); a new one replaces the
--- previous one. The names of both count the same.
+-- One text. (A test version kept a second text for a community list: it is joined to the first one here.)
 local function Set()
     local s = Store()
-    local own, com = s and s.text or "", s and s.community or ""
-    local key = own .. "\0" .. com
-    if key ~= cacheKey then
-        local set, n = Parse(own, {}, 0)
-        set, n = Parse(com, set, n)
-        cacheKey, cacheSet, cacheCount = key, set, n
+    if s and type(s.community) == "string" then
+        if s.community ~= "" then s.text = (s.text and s.text ~= "" and (s.text .. "\n") or "") .. s.community end
+        s.community = nil
+    end
+    local text = s and s.text or ""
+    if text ~= cacheKey then
+        local set, n = Parse(text, {}, 0)
+        cacheKey, cacheSet, cacheCount = text, set, n
     end
     return cacheSet
 end
@@ -54,10 +55,10 @@ function Blacklist.CountText(text)
     return n
 end
 
--- the date written in the comment lines of the community list ("# Last update: 2026-12-31"), or nil
-function Blacklist.CommunityDate()
+-- the date written in a comment line of the text ("# Last update: 2026-12-31"), or nil
+function Blacklist.UpdateDate()
     local s = Store()
-    for line in string.gmatch(((s and s.community) or ""):gsub("\r", "") .. "\n", "([^\n]*)\n") do
+    for line in string.gmatch(((s and s.text) or ""):gsub("\r", "") .. "\n", "([^\n]*)\n") do
         if line:match("^%s*#") then
             local y, m, d = line:match("(%d%d%d%d)%-(%d%d)%-(%d%d)")
             if y then return y .. "-" .. m .. "-" .. d end
@@ -164,3 +165,35 @@ function Blacklist.Alert(names)
 end
 
 function Blacklist.AlertFrame() return alertFrame end
+
+-- Adds a player to the text (from the menu of a player). Returns true, or false when he is already there.
+function Blacklist.Add(key)
+    if type(key) ~= "string" or not ns.db then return false end
+    if Blacklist.Listed(key) then return false end
+    ns.db.blacklist = ns.db.blacklist or { text = "" }
+    local text = ns.db.blacklist.text or ""
+    if text ~= "" and not text:find("\n$") then text = text .. "\n" end
+    if #text + 70 > 600000 then return false end
+    ns.db.blacklist.text = text .. ns.ShortName(key)
+    return true
+end
+
+-- Removes a player from the text: every line with his name, and with the other name he had when the match was through the
+-- identifier. Returns how many lines were removed.
+function Blacklist.Remove(key)
+    local ok, via = Blacklist.Listed(key)
+    if not ok then return 0 end
+    local out, removed = {}, 0
+    local drop = { [key:lower()] = true }
+    if via then drop[via:lower()] = true end
+    for line in string.gmatch((ns.db.blacklist.text or ""):gsub("\r", "") .. "\n", "([^\n]*)\n") do
+        local name = (line:gsub("^%s+", "")):gsub("%s+$", "")
+        local k = name ~= "" and name:sub(1, 1) ~= "#" and name:find("%s") and ns.FullName(name)
+        if k and drop[k:lower()] then removed = removed + 1 else out[#out + 1] = line end
+    end
+    if removed > 0 then
+        while #out > 0 and out[#out] == "" do out[#out] = nil end
+        ns.db.blacklist.text = table.concat(out, "\n")
+    end
+    return removed
+end

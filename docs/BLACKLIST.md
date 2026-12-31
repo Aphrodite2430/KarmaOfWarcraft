@@ -10,12 +10,12 @@ variables, on this computer only, up to 600000 characters. Nothing else is neede
 identifier (GUID) of a character is already kept by the addon (`Guids.lua`), so a listed character that changes name is still
 recognized when the addon has seen both names.
 
-## The two lists
-- *Your list* (`db.blacklist.text`): written by the player, never touched by the addon.
-- *Community list* (`db.blacklist.community`): the text published by a community, pasted whole. A new paste replaces the old
-  one, so a name removed upstream disappears. Comment lines (`#`) are skipped; a comment with a date `YYYY-MM-DD`
-  (for example `# Last update: 2026-12-31`) is shown as the date of the last update.
-- Both count the same; a name in both is one.
+## The text
+One text (`db.blacklist.text`), written by the player or pasted from a list published elsewhere. Comment lines (`#`) are skipped; a
+comment with a date `YYYY-MM-DD` (for example `# Last update: 2026-12-31`) is shown as the date of the last update. A list
+pasted again does not replace the names of the old one by itself: the player removes the old lines first. (A test version had two
+areas, one for the player and one for a community: it was dropped as too separated; a second text found in the saved data is
+joined to the first.) The menu of a player (right click) has *Add to blacklist* and *Remove from blacklist*.
 
 ## What a listed player gets
 - The word **Blacklist** (red) instead of the karma, everywhere: tooltip, player window, recent players (a group with a listed

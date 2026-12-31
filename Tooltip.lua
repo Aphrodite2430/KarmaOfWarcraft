@@ -89,6 +89,24 @@ local function SetupMenus()
                 if gname then ns.OpenGuild(gname) end
             end)
             if not gname and gbtn and gbtn.SetEnabled then pcall(gbtn.SetEnabled, gbtn, false) end
+            if ns.Blacklist then
+                if ns.Blacklist.Listed(key) then
+                    sub:CreateButton(L["Remove from blacklist"], function()
+                        if ns.Blacklist.Remove(key) > 0 then
+                            ns.Print(string.format(L["%s was removed from your blacklist."], ns.ShortName(key)))
+                            if ns.RefreshWindow then pcall(ns.RefreshWindow) end
+                        end
+                    end)
+                else
+                    sub:CreateButton(L["Add to blacklist"], function()
+                        if ns.Blacklist.Add(key) then
+                            ns.Print(string.format(L["%s was added to your blacklist."], ns.ShortName(key)))
+                            if ns.RefreshWindow then pcall(ns.RefreshWindow) end
+                            if ns.CheckGroup then ns.CheckGroup() end
+                        end
+                    end)
+                end
+            end
         end)
     end
 end

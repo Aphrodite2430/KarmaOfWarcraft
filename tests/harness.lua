@@ -2340,14 +2340,21 @@ do  -- blacklist
     check("blacklist: spaces and case do not matter", B.Listed("grevus-mini") == true)
     check("blacklist: somebody else is not listed", B.Listed("Nobody-Here") == nil and B.Listed("Onlyone") == nil)
     check("blacklist: the text for the tooltip", B.Describe("Nestea-Forever") == "Blacklist" and B.Describe("Nobody-Here") == nil)
-    -- the community list: its own text, comment lines skipped, a date, a new one replaces the old one
-    ns.db.blacklist = { text = "My Enemy", community = "# Last update: 2026-12-31\nCom Person\n#Not Aname\nOther Person\nMy Enemy" }
-    check("blacklist: both lists count, a name in both once", B.Count() == 3, B.Count())
-    check("blacklist: a name of the community list", B.Listed("Com-Person") == true and B.Listed("Not-Aname") == nil and B.Listed("My-Enemy") == true)
-    check("blacklist: the date of the community list", B.CommunityDate() == "2026-12-31")
-    check("blacklist: names of a text", B.CountText(ns.db.blacklist.community) == 3 and B.CountText(ns.db.blacklist.text) == 1)
-    ns.db.blacklist.community = "New Person"
-    check("blacklist: a new community list replaces the old one", B.Listed("Com-Person") == nil and B.Listed("New-Person") == true and B.Listed("My-Enemy") == true and B.CommunityDate() == nil)
+    -- comment lines and the date of the update
+    ns.db.blacklist = { text = "# Last update: 2026-12-31\nCom Person\n#Not Aname\nOther Person" }
+    check("blacklist: comment lines are skipped", B.Count() == 2 and B.Listed("Not-Aname") == nil and B.Listed("Com-Person") == true)
+    check("blacklist: the date of the update", B.UpdateDate() == "2026-12-31")
+    -- a second text of a test version is joined to the first one
+    ns.db.blacklist = { text = "My Enemy", community = "Old Com\nMy Enemy" }
+    check("blacklist: an old second text is joined", B.Count() == 2 and B.Listed("Old-Com") == true and ns.db.blacklist.community == nil)
+    -- add and remove from the menu
+    ns.db.blacklist = { text = "First One\n# note\nSecond Two" }
+    check("blacklist: add a player", B.Add("Third-Three") == true and B.Listed("Third-Three") == true and B.Count() == 3)
+    check("blacklist: add twice does nothing", B.Add("Third-Three") == false and B.Count() == 3)
+    check("blacklist: remove a player and keep the rest", B.Remove("Second-Two") == 1 and B.Listed("Second-Two") == nil and B.Listed("First-One") == true and ns.db.blacklist.text:find("# note") ~= nil)
+    check("blacklist: remove somebody not listed", B.Remove("Nobody-Here") == 0)
+    ns.db.blacklist = { text = "" }
+    check("blacklist: add to an empty list", B.Add("Only-One") == true and ns.db.blacklist.text == "Only One")
     ns.db.blacklist = { text = "Nestea Forever\n  Grevus Mini  \n\nOnlyOne\nCaïus Mortikus\nbad;line Here\nNestea Forever" }
     -- no report, no change of the karma
     local sc, cnt = ns.GetScore("Nestea-Forever")
