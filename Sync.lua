@@ -172,6 +172,7 @@ local function Pump()
         if stats.failStreak == FAIL_STREAK_WARN then Problem("throttled", "messages refused, result " .. stats.lastSendResult) end
     else
         stats.failStreak = 0
+        retried[msg] = nil                  -- sent: a later refusal of the same text gets its retry again
     end
     stats.sent = stats.sent + 1
 end

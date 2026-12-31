@@ -510,20 +510,24 @@ function ns.BuildOptionsView(f, sk)
         end
         local save = sk:Button(bl.frame, 140, 24, L["Save"])
         save:SetPoint("TOPLEFT", 6, top - BOX_H - 10)
-        save:SetScript("OnClick", function()
+        local function DoSave()
             local text, changed = ns.Blacklist.Normalize(edit:GetText() or "", Store().text)
             Store().text = text
             edit:SetText(text)
             After()
             ns.Blacklist.ExplainChanged(changed)
-        end)
+        end
+        save:SetScript("OnClick", DoSave)
+        p.blacklistSave, p.blacklistEdit = DoSave, edit                   -- for the tests
         local clear = sk:Button(bl.frame, 180, 24, L["Empty the list"])
         clear:SetPoint("LEFT", save, "RIGHT", 8, 0)
-        clear:SetScript("OnClick", function()
+        local function DoClear()
             Store().text = ""
             edit:SetText("")
             After()
-        end)
+        end
+        clear:SetScript("OnClick", DoClear)
+        p.blacklistClear = DoClear
         -- offering the list: only when the player presses a button, and the other side has to accept
         local sy = top - BOX_H - 72
         local offerHead = sk:Text(bl.frame, 13, "accent")

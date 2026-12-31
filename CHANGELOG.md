@@ -35,6 +35,10 @@
 - The window of a shared blacklist is also shown when you are dead (before, the offer was refused for you and the sender was
   muted for 10 minutes).
 - The Blacklist page: the help text and the offer area no longer overlap the controls next to them.
+- Loading the saved data: a damaged piece of data (the language, the cleanup of old data, the data steps) no longer stops the
+  rest of the addon from loading; the error goes to the debug report instead.
+- Sharing: a message that the game refused once could never be retried again in the same session if the same text came
+  up later; it gets its retry again after it was sent.
 
 ## 0.40.0
 

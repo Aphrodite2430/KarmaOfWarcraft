@@ -961,21 +961,25 @@ frame:SetScript("OnEvent", function(_, event, arg1)
         ns.db.played = ns.db.played or {}
         local now = time()
         for k, t in pairs(ns.db.lastRated) do   -- drop expired windows
-            if t > now or now - t >= ns.REVIEW_COOLDOWN then ns.db.lastRated[k] = nil end
+            if type(t) ~= "number" or t > now or now - t >= ns.REVIEW_COOLDOWN then ns.db.lastRated[k] = nil end
         end
         ns.db.settings = ns.db.settings or {}
         if ns.db.settings.warn == nil then ns.db.settings.warn = true end
         if ns.db.settings.remind == nil then ns.db.settings.remind = true end
         if ns.db.settings.showNotes == nil then ns.db.settings.showNotes = true end
         if ns.db.settings.marks == nil then ns.db.settings.marks = true end
-        ns.CheckConsentVersion()
+        local function Safe(what, fn, ...)                 -- a damaged piece of saved data must not stop the rest from loading
+            local ok, err = pcall(fn, ...)
+            if not ok then ns.LogError("load: " .. what, err) end
+        end
+        Safe("consent", ns.CheckConsentVersion)
         if ns.db.settings.askDebug == nil then ns.db.settings.askDebug = true end
         -- settings v2: karma now starts at 1000, so the old threshold (-1) is reset
         if not ns.THEME_BY_ID[ns.db.settings.theme or ""] then ns.db.settings.theme = "modern-gold" end
         if type(ns.db.settings.language) ~= "string" then ns.db.settings.language = "auto" end
-        ns.ApplyLanguage(ns.db.settings.language)
-        ns.PruneOld()
-        ns.RunMigrations()
+        Safe("language", ns.ApplyLanguage, ns.db.settings.language)
+        Safe("prune", ns.PruneOld)
+        Safe("migrations", ns.RunMigrations)
     elseif event == "PLAYER_LOGIN" then
         if ns.db and ns.db.settings then ns.db.settings.senderSuffix = nil end   -- left by 0.19.9
         ns.me = ns.UnitKey("player")

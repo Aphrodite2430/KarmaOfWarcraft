@@ -2642,4 +2642,118 @@ do  -- blacklist: the source of every name
     check("source: remove finds the name before the hyphen", B.Remove("Bb-Two") == 1 and B.Listed("Bb-Two") == nil and B.Listed("Aa-One") == true)
     ns.db.blacklist = saved
 end
+do  -- damaged saved data does not stop the addon from loading
+    local keep = ns.db
+    local before = #ns.errors
+    KarmaOfWarcraftDB = { votes = { Bad = 5 }, gvotes = "x", played = { Foo = "bar" }, profiles = 7, guids = "oops", settings = { theme = 5, language = 9 }, lastRated = { A = "x" } }
+    local ok, err = pcall(coreFrame.scripts.OnEvent, coreFrame, "ADDON_LOADED", "KarmaOfWarcraft")
+    check("damaged data: loading does not raise an error", ok, err)
+    ns.db = keep; KarmaOfWarcraftDB = keep
+    ns.ApplyLanguage(keep.settings.language or "en")
+end
+do  -- the Save and Empty buttons of the blacklist page
+    local win3 = ns.BuildOptionsView(CreateFrame(), ns.NewSkin("modern-gold"))
+    win3:ShowCategory("blacklist")
+    local saved = ns.db.blacklist
+    ns.db.blacklist = { text = "Old Person-Somebody Else" }
+    local popups = {}
+    local oldShow, oldDialogs = StaticPopup_Show, StaticPopupDialogs
+    StaticPopupDialogs = {}
+    StaticPopup_Show = function(which, text) popups[#popups + 1] = which .. ": " .. tostring(text) end
+    local edit = win3.blacklistEdit
+    local setText
+    edit.GetText = function() return "Old Person-Somebody Else\nNew Person\nFake Person-Somebody Else\nTrue Person-Discord Community Server" end
+    edit.SetText = function(_, t) setText = t end
+    local okSave, errSave = pcall(win3.blacklistSave)
+    local me3 = ns.ShortName(ns.me)
+    local txt = ns.db.blacklist.text
+    check("blacklist page: Save runs", okSave, errSave)
+    check("blacklist page: Save keeps old lines, signs new ones, replaces a foreign source", txt:find("Old Person-Somebody Else", 1, true) and txt:find("New Person-" .. me3, 1, true) and txt:find("Fake Person-" .. me3, 1, true) and txt:find("True Person-Discord Community Server", 1, true) and setText == txt, txt)
+    check("blacklist page: the explaining window opens for the replaced source", #popups == 1 and popups[1]:find("BLACKLISTSOURCE", 1, true) and popups[1]:find("Fake Person", 1, true) ~= nil, popups[1])
+    local okClear, errClear = pcall(win3.blacklistClear)
+    check("blacklist page: Empty runs and empties", okClear and ns.db.blacklist.text == "", errClear)
+    StaticPopup_Show, StaticPopupDialogs = oldShow, oldDialogs
+    ns.db.blacklist = saved
+end
+do  -- the tooltip of a unit and the right-click menu (the code the other tests do not reach)
+    local mod
+    for _, m in ipairs(ns.modules) do
+        local info = m.OnLogin and debug.getinfo(m.OnLogin, "S")
+        if info and info.source:find("Tooltip.lua", 1, true) then mod = m end
+    end
+    check("tooltip: the module is there", mod ~= nil)
+    local oTDP, oEnum, oMenu, oUIP, oUFN, oUG = TooltipDataProcessor, Enum, Menu, UnitIsPlayer, UnitFullName, ns.UnitGuild
+    local post, menus = nil, {}
+    TooltipDataProcessor = { AddTooltipPostCall = function(_, f) post = f end }
+    Enum = Enum or {}; Enum.TooltipDataType = { Unit = 1 }
+    Menu = { ModifyMenu = function(tag, f) menus[#menus + 1] = f end }
+    mod.OnLogin()
+    check("tooltip: hooked, and the menus", post ~= nil and #menus > 0)
+    UnitIsPlayer = function() return true end
+    UnitFullName = function() return "Toolt", "Ip" end
+    ns.UnitGuild = function() return "Some Guild" end
+    local lines = {}
+    local tt = GameTooltip
+    tt.GetUnit = function() return "Toolt", "mouseover" end
+    tt.AddLine = function(_, text) lines[#lines + 1] = tostring(text) end
+    tt.Show = function() end
+    local key = ns.UnitKey("mouseover")
+    local saved = ns.db.blacklist
+    ns.db.blacklist = { text = "" }
+    post(tt)
+    check("tooltip: a player with no reports", table.concat(lines, "|"):find("Karma", 1, true) ~= nil, table.concat(lines, "|"))
+    lines = {}
+    ns.db.blacklist = { text = ns.ShortName(key) .. "-Some Sender" }
+    post(tt)
+    local blob = table.concat(lines, "|")
+    check("tooltip: a listed player shows Blacklist and its source, not the karma", blob:find("Blacklist (Some Sender)", 1, true) and not blob:find("Karma: ", 1, true), blob)
+    ns.db.votes[key] = { ["Rev-One"] = { cat = "toxic", t = os.time(), c = os.time() } }
+    ns.db.blacklist = { text = "" }
+    lines = {}
+    post(tt)
+    check("tooltip: a player with a report", table.concat(lines, "|"):find("Karma", 1, true) ~= nil)
+    ns.db.votes[key] = nil
+    -- the menu
+    local added = {}
+    local function Root()
+        local r = {}
+        r.CreateDivider = function() end
+        r.CreateButton = function(_, label)
+            local sub = { label = label }
+            sub.CreateButton = function(_, l, cb) added[l] = cb; return { SetEnabled = function() end } end
+            added["_sub"] = sub
+            return sub
+        end
+        return r
+    end
+    ns.db.blacklist = { text = "" }
+    menus[1](nil, Root(), { name = "Menu", server = "Guy" })
+    local mk = ns.FullName("Menu", "Guy")
+    check("menu: add, offer and rate entries", added["Add to blacklist"] and added["Rate character"] and added["Offer my blacklist to this player"] and not added["Remove from blacklist"])
+    added["Add to blacklist"]()
+    check("menu: Add puts the player on the list with myself as the source", ns.Blacklist.Listed(mk) == true and ns.Blacklist.Source(mk) == ns.ShortName(ns.me))
+    added = {}
+    menus[1](nil, Root(), { name = "Menu", server = "Guy" })
+    check("menu: a listed player offers Remove", added["Remove from blacklist"] ~= nil and not added["Add to blacklist"])
+    added["Remove from blacklist"]()
+    check("menu: Remove takes the player off", ns.Blacklist.Listed(mk) == nil)
+    check("menu: the offer entry runs", pcall(added["Offer my blacklist to this player"]))
+    ns.db.blacklist = saved
+    TooltipDataProcessor, Enum, Menu, UnitIsPlayer, UnitFullName, ns.UnitGuild = oTDP, oEnum, oMenu, oUIP, oUFN, oUG
+end
+do  -- every slash command runs without a Lua error (smoke test of what the other tests do not reach)
+    local cmds = { "", "help", "recent", "remind", "remind off", "remind on", "language", "language auto", "language it", "language xx",
+        "window", "window reset", "window scale 1.2", "window scale x", "window foo", "words", "words on", "words off", "group", "party",
+        "options", "config", "search Nestea", "search", "minimap", "notes", "notes on", "notes off", "sync", "sync now", "sync off", "sync on",
+        "theme", "theme dark", "theme nope", "info", "info Nestea Forever", "guild", "guild Foo", "remove", "remove Nestea Forever",
+        "data", "list", "lfg", "lfg status", "warnings off", "warnings on", "threshold", "threshold 800", "threshold abc",
+        "debug consent", "calendar", "report", "reportlink", "xyzzy" }
+    local bad = {}
+    local realTarget = UnitExists
+    for _, c in ipairs(cmds) do
+        local ok, err = pcall(SlashCmdList["KARMAOFWARCRAFT"], c)
+        if not ok then bad[#bad + 1] = c .. " -> " .. tostring(err) end
+    end
+    check("slash commands: none fails", #bad == 0, table.concat(bad, " | "))
+end
 print(string.format("%d checks passed, %d failed", pass, fail))
