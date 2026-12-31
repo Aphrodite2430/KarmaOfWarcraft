@@ -25,7 +25,7 @@ A player and guild reputation addon for **World of Warcraft: Forever**. Leave a 
 
 ## Features
 
-- **Karma score.** Every player and guild starts at 1000. Each report adds or removes points depending on its category. Reports about the same event count once: reports of the same kind within 24 hours are one episode, each witness adds a quarter, up to twice the weight (a raid that saw a ninja loot costs the player 150 points, not 675). Episodes on different days add up in full, so repeating a behaviour keeps costing points.
+- **Karma score.** Every player and guild starts at 1000. Each report adds or removes points depending on its category. Reports about the same event count once: reports of the same kind within 24 hours are one episode, each witness adds a quarter, up to twice the weight (a raid that saw a ninja loot costs the player 200 points, not 900). Episodes on different days add up in full, so repeating a behaviour keeps costing points.
 - **Report window.** Player summary (name, class, guild, karma), report history and a panel to leave a new report. Open it from the right-click menu on a player's portrait, with `/karma rate`, or from the minimap button (left-click: your own karma, right-click: options).
 - **Search.** Look up any player or guild that has at least one report. Unknown names show "Not found" with a hint on how the search works.
 - **Tooltip and group warning.** The tooltip shows a player's karma (and, if you like, a word of the scale such as *Trusted* or *Risky*); you get an alert when someone at or below the warning threshold joins your group. Karma also shows in the Group Finder (experimental).
@@ -53,25 +53,24 @@ A player and guild reputation addon for **World of Warcraft: Forever**. Leave a 
 | Player category | Effect |
 |---|---|
 | Reliable | +15 |
+| Team player | +10 |
 | Helpful | +10 |
 | Skilled player | +10 |
-| AFK / inactive | -15 |
 | Ignores mechanics | -20 |
-| Leaves the group | -25 |
+| AFK / leaves the group | -25 |
 | Toxic / abusive | -40 |
-| Ninja looting | -75 |
-| Scam | -100 |
+| Ninja looting / scam | -100 |
 
 | Guild category | Effect |
 |---|---|
 | Well organized | +15 |
 | Friendly and welcoming | +10 |
 | Fair loot rules | +10 |
+| Helps new players | +10 |
 | Constant drama | -15 |
 | Toxic community | -40 |
 | Abusive leadership | -40 |
-| Unfair loot rules | -75 |
-| Scam (gold / loot) | -100 |
+| Scam / unfair loot rules | -100 |
 
 Negative weights are larger than positive ones on purpose: trust is slower to earn than to lose.
 

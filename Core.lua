@@ -86,13 +86,12 @@ ns.CATEGORIES = {
     { id = "helpful",  weight =   10, key = "Helpful" },
     { id = "skilled",  weight =   10, key = "Skilled player" },
     { id = "reliable", weight =   15, key = "Reliable" },
-    -- negative, from mildest to most severe
-    { id = "afk",      weight =  -15, key = "AFK / inactive" },
+    { id = "teamplayer", weight = 10, key = "Team player" },
+    -- negative, from mildest to most severe (four and four: the two sides offer the same number of choices)
     { id = "mechanics", weight = -20, key = "Ignores mechanics" },
-    { id = "leaver",   weight =  -25, key = "Leaves the group" },
+    { id = "leaver",   weight =  -25, key = "AFK / leaves the group" },
     { id = "toxic",    weight =  -40, key = "Toxic / abusive" },
-    { id = "ninja",    weight =  -75, key = "Ninja looting" },
-    { id = "scam",     weight = -100, key = "Scam" },
+    { id = "scam",     weight = -100, key = "Ninja looting / scam" },
 }
 -- Guild categories: same scale and same weights logic as players.
 ns.GUILD_CATEGORIES = {
@@ -100,18 +99,22 @@ ns.GUILD_CATEGORIES = {
     { id = "g_org",    weight =   15, key = "Well organized" },
     { id = "g_friend", weight =   10, key = "Friendly and welcoming" },
     { id = "g_fair",   weight =   10, key = "Fair loot rules" },
+    { id = "g_help",   weight =   10, key = "Helps new players" },
     -- negative, from mildest to most severe
     { id = "g_drama",  weight =  -15, key = "Constant drama" },
     { id = "g_toxic",  weight =  -40, key = "Toxic community" },
     { id = "g_leader", weight =  -40, key = "Abusive leadership" },
-    { id = "g_loot",   weight =  -75, key = "Unfair loot rules" },
-    { id = "g_scam",   weight = -100, key = "Scam (gold / loot)" },
+    { id = "g_scam",   weight = -100, key = "Scam / unfair loot rules" },
 }
 ns.CAT_BY_ID = {}
 -- the label follows the active language (it is looked up each time, not stored)
 local CatMeta = { __index = function(t, k) if k == "label" then return L[t.key] end end }
 for _, c in ipairs(ns.CATEGORIES) do c.scope = "player"; ns.CAT_BY_ID[c.id] = c; setmetatable(c, CatMeta) end
 for _, c in ipairs(ns.GUILD_CATEGORIES) do c.scope = "guild"; ns.CAT_BY_ID[c.id] = c; setmetatable(c, CatMeta) end
+-- Categories that were merged into another one (0.41.0): the old ids are still read, from the saved data and from the
+-- other users, and mean the merged category. Only the ids of ns.CATEGORIES are written and sent.
+ns.CAT_ALIAS = { afk = "leaver", ninja = "scam", g_loot = "g_scam" }
+for old, new in pairs(ns.CAT_ALIAS) do ns.CAT_BY_ID[old] = ns.CAT_BY_ID[new] end
 
 ---------------------------------------------------------------- utilities
 function ns.Print(msg) print(ns.PREFIX .. msg) end

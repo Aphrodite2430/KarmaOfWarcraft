@@ -179,12 +179,13 @@ db.votes["Dora"] = nil
 local c0 = now - 100
 local function R(target, cat, c, t, lvl, g, tg, note, token, tl) return table.concat({ "3", "R", target, cat, c, t, lvl, tl or 60, g, tg, note, token }, ";") end
 recv("Dave", R("Bob", "ninja", c0, c0, 60, "", "", "took my bow", "deadbeef"))
-check("remote report stored", db.votes.Bob and db.votes.Bob.Dave and db.votes.Bob.Dave.cat == "ninja")
+check("remote report stored", db.votes.Bob and db.votes.Bob.Dave and db.votes.Bob.Dave.cat == "scam")      -- "ninja" is the old id of the merged category: it is stored as the current one
 check("token stored", db.votes.Bob.Dave.a == "deadbeef")
 recv("Erin", R("Bob", "toxic", c0, c0, 60, "", "", "", "deadbeef"))
 check("same token, other reviewer -> ignored", not (db.votes.Bob.Erin))
 recv("Frank", R("Bob", "afk", c0, c0, 60, "", "", "", "cafebabe"))
 check("different token -> accepted", db.votes.Bob.Frank ~= nil)
+check("the old id afk is stored as the merged category", db.votes.Bob.Frank.cat == "leaver")
 recv("Gina", R("Bob", "afk", c0, c0, 14, "", "", "", "11111111", 14))
 check("reviewer level 14 -> rejected", not db.votes.Bob.Gina)
 recv("Gina", R("Bob", "afk", c0, c0, 15, "", "", "", "11111111", 15))
@@ -206,10 +207,10 @@ recv("Ivan", R("Bob", "afk", now + 99999, now + 99999, 60, "", "", "", ""))
 check("future timestamp -> rejected", not db.votes.Bob.Ivan)
 recv("Jack", "3;R;Bob;afk;" .. c0 .. ";" .. c0 .. ";60;60;;;no token field at all")
 check("message without token (old client) -> accepted", db.votes.Bob.Jack ~= nil)
-recv("Dave", R("Bob", "scam", now - 50, now - 50, 60, "", "", "", "deadbeef"))
-check("new report within the hour -> ignored", db.votes.Bob.Dave.cat == "ninja")
-recv("Dave", R("Bob", "scam", c0, c0 + 30, 60, "", "", "", "deadbeef"))
-check("edit within the hour -> applied", db.votes.Bob.Dave.cat == "scam")
+recv("Dave", R("Bob", "toxic", now - 50, now - 50, 60, "", "", "", "deadbeef"))
+check("new report within the hour -> ignored", db.votes.Bob.Dave.cat == "scam")
+recv("Dave", R("Bob", "toxic", c0, c0 + 30, 60, "", "", "", "deadbeef"))
+check("edit within the hour -> applied", db.votes.Bob.Dave.cat == "toxic")
 recv("Dave", "3;D;Bob;" .. c0 .. ";" .. (c0 + 40))
 check("removal applied", db.votes.Bob.Dave == nil)
 
@@ -218,9 +219,9 @@ db.profiles.Bob = { guild = "Nightwatch", class = "WARRIOR", className = "Warrio
 local gh = ns.GuildHash("Nightwatch")
 recv("Kate", R("Bob", "helpful", c0, c0, 60, gh, "", "", "22222222"))
 local score, count, top, same, outside = ns.GetScore("Bob")
--- Alice toxic(-40) + Frank and Jack afk (one episode of two: 15 x 1.25 = 18.75) + Kate helpful(+10, same guild)
-check("total score", score == 1000 - 40 - 18.75 + 10, score)
-check("score without same guild", outside == 1000 - 18.75, outside)
+-- Alice toxic(-40) + Frank and Jack afk (one episode of two: 25 x 1.25 = 31.25) + Kate helpful(+10, same guild)
+check("total score", score == 1000 - 40 - 31.25 + 10, score)
+check("score without same guild", outside == 1000 - 31.25, outside)
 check("same-guild count", same == 2, same)
 check("report count", count == 4, count)
 -- ruleset-qualified: same guild name in another ruleset is NOT the same guild
@@ -231,10 +232,10 @@ check("hash depends on ruleset", ns.GuildHash("Nightwatch", "pvp") ~= ns.GuildHa
 ---------------------------------------------------------------- the "ignores mechanics" category
 do
     local c = ns.CAT_BY_ID.mechanics
-    check("category 'mechanics' exists and is negative, between AFK and leaver", c and c.weight == -20 and ns.CAT_BY_ID.afk.weight > c.weight and c.weight > ns.CAT_BY_ID.leaver.weight)
+    check("category 'mechanics' exists and is negative, milder than the leavers", c and c.weight == -20 and c.weight > ns.CAT_BY_ID.leaver.weight)
     local order = {}
     for i, k in ipairs(ns.CATEGORIES) do order[k.id] = i end
-    check("it sits between afk and leaver in the list", order.afk < order.mechanics and order.mechanics < order.leaver)
+    check("it sits before leaver in the list", order.mechanics < order.leaver)
     ns.db.votes.Mx = { R1 = { cat = "mechanics", t = os.time() - 100, c = os.time() - 100 } }
     check("one report costs 20", (ns.GetScore("Mx")) == 980)
     ns.db.votes.Mx = nil
@@ -293,38 +294,38 @@ do
     local t0 = os.time() - 5 * DAY
     ns.db.profiles.Ep = nil
     ns.db.votes.Ep = nil
-    Fill("Ep", "ninja", 1, t0);  check("episode: 1 report = its weight", Score("Ep") == 925, Score("Ep"))
-    ns.db.votes.Ep = nil; Fill("Ep", "ninja", 3, t0);  check("episode: 3 witnesses = x1.5", Score("Ep") == 887.5, Score("Ep"))
-    ns.db.votes.Ep = nil; Fill("Ep", "ninja", 9, t0);  check("episode: 9 witnesses = capped at x2", Score("Ep") == 850, Score("Ep"))
-    ns.db.votes.Ep = nil; Fill("Ep", "ninja", 19, t0); check("episode: 19 witnesses = still x2, not zero", Score("Ep") == 850, Score("Ep"))
-    ns.db.votes.Ep = nil; Fill("Ep", "ninja", 9, t0); Fill("Ep", "ninja", 9, t0 + 2 * DAY)
-    check("two events on different days add up in full", Score("Ep") == 700, Score("Ep"))
+    Fill("Ep", "scam", 1, t0);  check("episode: 1 report = its weight", Score("Ep") == 900, Score("Ep"))
+    ns.db.votes.Ep = nil; Fill("Ep", "scam", 3, t0);  check("episode: 3 witnesses = x1.5", Score("Ep") == 850, Score("Ep"))
+    ns.db.votes.Ep = nil; Fill("Ep", "scam", 9, t0);  check("episode: 9 witnesses = capped at x2", Score("Ep") == 800, Score("Ep"))
+    ns.db.votes.Ep = nil; Fill("Ep", "scam", 19, t0); check("episode: 19 witnesses = still x2, not zero", Score("Ep") == 800, Score("Ep"))
+    ns.db.votes.Ep = nil; Fill("Ep", "scam", 9, t0); Fill("Ep", "scam", 9, t0 + 2 * DAY)
+    check("two events on different days add up in full", Score("Ep") == 600, Score("Ep"))
     ns.db.votes.Ep = nil
-    for d = 0, 3 do Fill("Ep", "ninja", 9, t0 - d * 3 * DAY / 2 * 2) end
-    check("four events: 400", Score("Ep") == 400, Score("Ep"))
+    for d = 0, 3 do Fill("Ep", "scam", 9, t0 - d * 3 * DAY / 2 * 2) end
+    check("four events: 200", Score("Ep") == 200, Score("Ep"))
     ns.db.votes.Ep = nil
-    for d = 0, 6 do Fill("Ep", "ninja", 9, t0 - d * 2 * DAY) end
+    for d = 0, 6 do Fill("Ep", "scam", 9, t0 - d * 2 * DAY) end
     check("seven events: clamped at 0", Score("Ep") == 0, Score("Ep"))
     -- the window: 24 hours from the first report of the episode
-    ns.db.votes.Ep = nil; Fill("Ep", "ninja", 1, t0); Fill("Ep", "ninja", 1, t0 + DAY, 0, "X")
-    check("exactly 24 h apart: the same episode", Score("Ep") == 1000 - 75 * 1.25, Score("Ep"))
-    ns.db.votes.Ep = nil; Fill("Ep", "ninja", 1, t0); Fill("Ep", "ninja", 1, t0 + DAY + 1, 0, "X")
-    check("24 h and 1 s apart: two episodes", Score("Ep") == 1000 - 150, Score("Ep"))
+    ns.db.votes.Ep = nil; Fill("Ep", "scam", 1, t0); Fill("Ep", "scam", 1, t0 + DAY, 0, "X")
+    check("exactly 24 h apart: the same episode", Score("Ep") == 1000 - 100 * 1.25, Score("Ep"))
+    ns.db.votes.Ep = nil; Fill("Ep", "scam", 1, t0); Fill("Ep", "scam", 1, t0 + DAY + 1, 0, "X")
+    check("24 h and 1 s apart: two episodes", Score("Ep") == 1000 - 200, Score("Ep"))
     -- the window starts at the FIRST report, it does not slide
-    ns.db.votes.Ep = nil; Fill("Ep", "ninja", 1, t0); Fill("Ep", "ninja", 1, t0 + DAY - 10, 0, "B"); Fill("Ep", "ninja", 1, t0 + DAY + 100, 0, "C")
-    check("the window does not slide along a chain of reports", Score("Ep") == 1000 - 75 * 1.25 - 75, Score("Ep"))
+    ns.db.votes.Ep = nil; Fill("Ep", "scam", 1, t0); Fill("Ep", "scam", 1, t0 + DAY - 10, 0, "B"); Fill("Ep", "scam", 1, t0 + DAY + 100, 0, "C")
+    check("the window does not slide along a chain of reports", Score("Ep") == 1000 - 100 * 1.25 - 100, Score("Ep"))
     -- other categories are separate episodes
-    ns.db.votes.Ep = nil; Fill("Ep", "ninja", 9, t0); Fill("Ep", "scam", 9, t0)
-    check("different categories do not merge", Score("Ep") == 1000 - 150 - 200, Score("Ep"))
+    ns.db.votes.Ep = nil; Fill("Ep", "scam", 9, t0); Fill("Ep", "toxic", 9, t0)
+    check("different categories do not merge", Score("Ep") == 1000 - 200 - 80, Score("Ep"))
     -- positives follow the same rule
     ns.db.votes.Ep = nil; Fill("Ep", "reliable", 5, t0)
     check("positive episode: 5 witnesses = x2 (15 -> 30)", Score("Ep") == 1030, Score("Ep"))
     -- aging applies to the episode
-    ns.db.votes.Ep = nil; Fill("Ep", "ninja", 1, os.time() - 120 * DAY)
-    check("a 4-month-old report counts half", Score("Ep") == 1000 - 37.5, Score("Ep"))
-    ns.db.votes.Ep = nil; Fill("Ep", "ninja", 3, os.time() - 120 * DAY)
-    check("an old episode keeps its witnesses", Score("Ep") == 1000 - 75 * 0.5 * 1.5, Score("Ep"))
-    ns.db.votes.Ep = nil; Fill("Ep", "ninja", 2, os.time() - 400 * DAY)
+    ns.db.votes.Ep = nil; Fill("Ep", "scam", 1, os.time() - 120 * DAY)
+    check("a 4-month-old report counts half", Score("Ep") == 1000 - 50, Score("Ep"))
+    ns.db.votes.Ep = nil; Fill("Ep", "scam", 3, os.time() - 120 * DAY)
+    check("an old episode keeps its witnesses", Score("Ep") == 1000 - 100 * 0.5 * 1.5, Score("Ep"))
+    ns.db.votes.Ep = nil; Fill("Ep", "scam", 2, os.time() - 400 * DAY)
     check("reports over a year old do not count", Score("Ep") == 1000)
     -- the rows of the history add up to the score
     ns.db.votes.Ep = nil; Fill("Ep", "ninja", 4, t0); Fill("Ep", "toxic", 2, t0 + 3 * DAY); Fill("Ep", "reliable", 1, t0)
@@ -343,12 +344,12 @@ do
     -- the most impactful category does not depend on the table order either
     ns.db.votes.Ep = nil; Fill("Ep", "afk", 1, t0); Fill("Ep", "helpful", 1, t0, 0, "Y"); Fill("Ep", "reliable", 1, t0, 0, "Z")
     local _, _, top = ns.GetScore("Ep")
-    check("top category is the largest, ties by id", top == "afk" or top == "reliable", top)
+    check("top category is the largest, ties by id", top == "leaver", top)
     ns.db.votes.Ep = nil
     -- guild reports follow the same rules
     ns.db.gvotes["Guildy#normal"] = nil
     for i = 1, 9 do ns.db.gvotes["Guildy#normal"] = ns.db.gvotes["Guildy#normal"] or {}; ns.db.gvotes["Guildy#normal"]["G" .. i] = { cat = "g_loot", t = t0, c = t0 } end
-    check("guild episode: 9 witnesses = x2", Score("Guildy#normal") == 850, Score("Guildy#normal"))
+    check("guild episode: 9 witnesses = x2", Score("Guildy#normal") == 800, Score("Guildy#normal"))
     ns.db.gvotes["Guildy#normal"] = nil
     check("the guild hash is stable (cached)", ns.GuildHash("Nightwatch") == ns.GuildHash("Nightwatch") and ns.GuildHash("Nightwatch") ~= ns.GuildHash("Other"))
 end
@@ -557,8 +558,8 @@ db.votes.OnlyOld = { A = { cat = "scam", t = now - 500 * D, c = now - 500 * D, l
 local os_, oc = ns.GetScore("OnlyOld"); check("only expired -> back to base", os_ == 1000 and oc == 0)
 db.votes.Rounding = { A = { cat = "helpful", t = now - 100 * D, c = now - 100 * D, lvl = 60, g = "", tg = "" } }  -- +5
 check("half of +10", ns.GetScore("Rounding") == 1005)
-db.votes.Rounding2 = { A = { cat = "afk", t = now - 200 * D, c = now - 200 * D, lvl = 60, g = "", tg = "" } }    -- -3.75
-check("fractions are kept (2 decimals)", ns.GetScore("Rounding2") == 996.25, ns.GetScore("Rounding2"))
+db.votes.Rounding2 = { A = { cat = "afk", t = now - 200 * D, c = now - 200 * D, lvl = 60, g = "", tg = "" } }    -- -6.25
+check("fractions are kept (2 decimals)", ns.GetScore("Rounding2") == 993.75, ns.GetScore("Rounding2"))
 local F = ns.FormatNumber
 check("format integer", F(1000) == "1000" and F(0) == "0" and F(-40) == "-40")
 check("format decimals", F(996.25) == "996.25" and F(1003.5) == "1003.5" and F(10.05) == "10.05")
@@ -2650,6 +2651,24 @@ do  -- damaged saved data does not stop the addon from loading
     check("damaged data: loading does not raise an error", ok, err)
     ns.db = keep; KarmaOfWarcraftDB = keep
     ns.ApplyLanguage(keep.settings.language or "en")
+end
+do  -- four and four: the merged categories and the old ids
+    local pos, neg = 0, 0
+    for _, c in ipairs(ns.CATEGORIES) do if c.weight > 0 then pos = pos + 1 else neg = neg + 1 end end
+    local gpos, gneg = 0, 0
+    for _, c in ipairs(ns.GUILD_CATEGORIES) do if c.weight > 0 then gpos = gpos + 1 else gneg = gneg + 1 end end
+    check("players: four good and four bad categories", pos == 4 and neg == 4, pos .. "/" .. neg)
+    check("guilds: four good and four bad categories", gpos == 4 and gneg == 4, gpos .. "/" .. gneg)
+    check("old ids mean the merged categories", ns.CAT_BY_ID.afk == ns.CAT_BY_ID.leaver and ns.CAT_BY_ID.ninja == ns.CAT_BY_ID.scam and ns.CAT_BY_ID.g_loot == ns.CAT_BY_ID.g_scam)
+    check("merged weights", ns.CAT_BY_ID.leaver.weight == -25 and ns.CAT_BY_ID.scam.weight == -100 and ns.CAT_BY_ID.g_scam.weight == -100)
+    check("the new ones", ns.CAT_BY_ID.teamplayer.weight == 10 and ns.CAT_BY_ID.teamplayer.scope == "player" and ns.CAT_BY_ID.g_help.weight == 10 and ns.CAT_BY_ID.g_help.scope == "guild")
+    -- an old report (saved before the merge) counts as the merged category, and is sent with its current id
+    ns.db.votes.Old = { ["Rv-One"] = { cat = "afk", t = os.time(), c = os.time(), token = "o1" }, ["Rv-Two"] = { cat = "leaver", t = os.time(), c = os.time(), token = "o2" } }
+    check("an old afk and a leaver are one episode of the merged category", select(1, ns.GetScore("Old")) == 1000 - 25 * 1.25, select(1, ns.GetScore("Old")))
+    ns.db.votes.Old = nil
+    ns.db.votes.Teamy = nil
+    check("the new categories are accepted when received", (function() recv("Tm", R("Teamy", "teamplayer", c0, c0, 60, "", "", "", "t1t1t1t1")); return db.votes.Teamy and db.votes.Teamy.Tm and db.votes.Teamy.Tm.cat == "teamplayer" end)())
+    db.votes.Teamy = nil
 end
 do  -- the Save and Empty buttons of the blacklist page
     local win3 = ns.BuildOptionsView(CreateFrame(), ns.NewSkin("modern-gold"))

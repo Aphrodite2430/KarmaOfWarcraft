@@ -3,7 +3,7 @@
 Made with `tools/simulate_episodes.py` (31/12), before there is data of the testers. It replays the rule of `Core.lua`
 (`AssignShares`) on made-up situations and compares the constants in use (24 hours, +25% for every other witness, cap x2) with
 other choices. Nothing in the addon was changed. The numbers are multipliers of the weight of the category: for a ninja
-(-75), x2 is -150 points.
+(-75 when this was written; the merged category *Ninja looting / scam* is now -100), x2 is -150 points (now -200).
 
 The model of the delays is an assumption: 70% of the witnesses report within a few hours (mean 2 h), 30% later, up to 3 days
 (they log in after the reset, after the raid night). The data of the testers will replace it.

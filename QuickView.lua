@@ -5,7 +5,7 @@ local _, ns = ...
 local L = ns.L
 
 local TICK = "|TInterface\\Buttons\\UI-CheckBox-Check:14|t"
-local COLS, BTN_W, BTN_H, GAP = 3, 262, 30, 8
+local ROWS, BTN_W, BTN_H, GAP = 4, 397, 30, 8          -- two columns of four: the good ones on the left, the bad ones on the right
 
 local function ClassHex(class)
     local cc = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class]
@@ -49,7 +49,7 @@ function ns.BuildQuickView(f, sk)
     p.buttons = {}
     for i, cat in ipairs(ns.CATEGORIES) do
         local b = sk:Button(p, BTN_W, BTN_H, "", { align = "LEFT" })
-        local col, row = (i - 1) % COLS, math.floor((i - 1) / COLS)
+        local col, row = math.floor((i - 1) / ROWS), (i - 1) % ROWS
         b:SetPoint("TOPLEFT", 16 + col * (BTN_W + GAP), -138 - row * (BTN_H + GAP))
         b.cat = cat
         b:SetScript("OnClick", function() p.selected = cat.id; p:Paint() end)
@@ -58,7 +58,7 @@ function ns.BuildQuickView(f, sk)
     end
 
     ---------------------------------------------------------------- note
-    local noteY = -138 - 3 * (BTN_H + GAP) - 10
+    local noteY = -138 - ROWS * (BTN_H + GAP) - 10
     p.edit = sk:EditBox(p, 420, 26)
     p.edit:SetPoint("TOPLEFT", 16, noteY)
     p.edit:SetMaxLetters(ns.NOTE_MAX_CHARS)

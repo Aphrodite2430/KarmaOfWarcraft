@@ -29,9 +29,13 @@ What the addons say to each other, and the rules for changing it. The code is `S
   about the same target needs an hour; receivers tolerate 15 minutes of clock difference.
 - `token`: the first 8 hex characters of `SHA-256(accountSecret|target)`: one voice per account and target; tokens of
   different targets cannot be linked.
-- Category ids today: players `helpful skilled reliable afk mechanics leaver toxic ninja scam`; guilds
-  `g_org g_friend g_fair g_drama g_toxic g_leader g_loot g_scam`. **Weights, decay and episode rules are not in the
-  protocol**: each client computes the scores from the raw reports.
+- Category ids today: players `helpful skilled reliable teamplayer mechanics leaver toxic scam`; guilds
+  `g_org g_friend g_fair g_help g_drama g_toxic g_leader g_scam`. Four good and four bad ones on each side. Three pairs were
+  merged: `afk` into `leaver`, `ninja` into `scam`, `g_loot` into `g_scam` (the ids that stay keep the weight that older
+  versions gave them: -25, -100, -100). The old ids are still accepted and read as the merged category, and are stored and
+  sent with the current id. A version that does not know `teamplayer` or `g_help` stores the report and does not count it
+  (see the rule on unknown categories). **Weights, decay and episode rules are not in the protocol**: each client computes
+  the scores from the raw reports.
 - Limits on the receiver: 1000 stored reports per sender (at the limit the oldest report of that sender is replaced by
   the new one and the chat says so once per session, asking to report it), an incoming bucket per sender (burst 40, 2 per second), levels
   checked (reviewer minimum, similar to the target), no self reports.

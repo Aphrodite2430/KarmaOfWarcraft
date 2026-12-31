@@ -2,6 +2,15 @@
 
 ## 0.41.0
 
+### Changed
+- **Four good and four bad categories** for players and for guilds: before there were three good and six bad ones (and three
+  and five for the guilds), which pushed towards the negative reports. *AFK / inactive* and *Leaves the group* are now one
+  category, *AFK / leaves the group* (-25); *Ninja looting* and *Scam* are one, *Ninja looting / scam* (-100); the guilds'
+  *Unfair loot rules* and *Scam (gold / loot)* are one, *Scam / unfair loot rules* (-100). New: *Team player* (+10) for
+  players and *Helps new players* (+10) for guilds. The window of the quick rating shows the good ones on the left and the bad
+  ones on the right. Reports already saved or received with the old names count as the merged category. A report of the
+  merged category now costs what the heavier of the two cost, so a ninja report is -100 instead of -75.
+
 ### Added
 - **Offer your blacklist.** In the Blacklist page (and in the right-click menu of a player) you can offer your list to one
   player, your group, your raid or your guild. It is never automatic, on either side: the one who receives it sees a window
