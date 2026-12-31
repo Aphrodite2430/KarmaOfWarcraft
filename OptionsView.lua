@@ -462,6 +462,26 @@ function ns.BuildOptionsView(f, sk)
         edit:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
         sc:SetScrollChild(edit)
         bl.edit = edit
+        -- a click anywhere in the box (also below the last line, or when it is empty) writes at the end of the text
+        local function FocusEnd()
+            edit:SetFocus()
+            edit:SetCursorPosition(tonumber(edit:GetNumLetters()) or 0)
+        end
+        box:EnableMouse(true)
+        box:SetScript("OnMouseDown", FocusEnd)
+        sc:EnableMouse(true)
+        sc:SetScript("OnMouseDown", FocusEnd)
+        bl.focusEnd = FocusEnd
+        p.blacklistFocusEnd = FocusEnd
+        -- the cursor stays in view when the text is longer than the box
+        edit:SetScript("OnCursorChanged", function(self, x, y, w, h)
+            pcall(function()
+                local off, view = sc:GetVerticalScroll(), sc:GetHeight()
+                y = -y
+                if y < off then sc:SetVerticalScroll(y)
+                elseif y + h > off + view then sc:SetVerticalScroll(y + h - view) end
+            end)
+        end)
         local status = sk:Text(bl.frame, 12, "muted")
         status:SetPoint("TOPLEFT", 6, top - BOX_H - 40)
         status:SetWidth(PAGE_W - 12)

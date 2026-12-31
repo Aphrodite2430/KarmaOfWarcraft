@@ -7,6 +7,7 @@
   text. A line that starts with `#` is a comment; a comment with a date (`# Last update: 2026-12-31`) is shown under the
   text as the date of the last update. The text stays on this computer: never sent, removed by *Delete my data*. A list
   published by a community can be pasted as it is.
+- The Blacklist box: a click anywhere in it (also when it is empty) puts the cursor at the end of the text.
 - Right-click on a player (menu "Karma of Warcraft"): **Add to blacklist**, or **Remove from blacklist** when he is listed.
 - A listed player is shown as **Blacklist** (red) instead of the karma everywhere the karma would be shown: tooltip, player
   window, recent players (and the group average), search, Group Finder (a group with a listed member shows "Avg Blacklist"),

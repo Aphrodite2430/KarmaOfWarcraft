@@ -2331,7 +2331,15 @@ do  -- blacklist
     check("blacklist page opens", okb, errb)
     check("blacklist menu entry exists and has no switch", win2.menu.blacklist ~= nil and win2.controls.blacklistOn == nil)
     local okp, errp = xpcall(function() win2:ShowCategory("blacklist") end, debug.traceback)
-    check("blacklist page rebuilds with the two areas", okp, errp)
+    check("blacklist page rebuilds", okp, errp)
+    local bpage = rawget(win2, "pages") and win2.pages.blacklist
+    local focused = false
+    local fe = nil
+    for _, fr in ipairs(frames) do if type(rawget(fr, "scripts")) == "table" and rawget(fr, "scripts").OnCursorChanged then fe = fr end end
+    check("blacklist: the box has a cursor handler and a click that focuses the end", fe ~= nil)
+    if fe then fe.SetFocus = function() focused = true end; fe.GetNumLetters = function() return 12 end; local setpos; fe.SetCursorPosition = function(_, p) setpos = p end
+        win2.blacklistFocusEnd()
+        check("blacklist: a click in the box focuses the text at its end", focused == true and setpos == 12, tostring(setpos)) end
     local okl = pcall(function() win2:ShowCategory("blacklist"); local pg = win2 end)
     ns.db.blacklist = { text = "Nestea Forever\n  Grevus Mini  \n\nOnlyOne\nCaïus Mortikus\nbad;line Here\nNestea Forever" }
     check("blacklist: counts the names (blank, one-word, duplicate and ; lines skipped)", B.Count() == 3, B.Count())
