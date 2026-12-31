@@ -6,13 +6,22 @@ local warned = {}
 local function Check()
     if not IsInGroup() then wipe(warned); return end
     local prefix = IsInRaid() and "raid" or "party"
+    local newListed = {}                                    -- listed players that joined since the last check
     for i = 1, GetNumGroupMembers() do
         local unit = prefix .. i
         if UnitExists(unit) and not UnitIsUnit(unit, "player") then
             local ok, key = pcall(ns.UnitKey, unit)
             if ok and key then
                 if ns.Sync then ns.Sync.Query(key) end
-                if ns.db.settings.warn and not warned[key] then
+                local listed = ns.Blacklist and ns.Blacklist.Listed(key)
+                if listed then
+                    if not warned[key] then
+                        warned[key] = true
+                        local text = string.format(L["Blacklist warning: %s is in your group."], ns.ShortName(key))
+                        ns.Print("|cffff3333" .. text .. "|r")
+                        newListed[#newListed + 1] = key
+                    end
+                elseif ns.db.settings.warn and not warned[key] then
                     local score, count, top = ns.GetScore(key)
                     if count > 0 and score <= ns.db.settings.threshold then
                         warned[key] = true
@@ -31,6 +40,10 @@ local function Check()
                 end
             end
         end
+    end
+    if #newListed > 0 then                                  -- one message for everybody who joined together
+        ns.Blacklist.Alert(newListed)
+        if SOUNDKIT then PlaySound(SOUNDKIT.RAID_WARNING) end
     end
 end
 

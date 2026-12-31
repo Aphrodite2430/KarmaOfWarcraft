@@ -377,31 +377,20 @@ function Runs.Sections(byKey)
     return out
 end
 
--- Rows of the pages: { kind = "head", sec, cont } | { kind = "player", sec, p } | { kind = "more", sec, n }.
--- state.collapsed[id] hides the players of a section, state.expanded[id] shows all of them. A heading is never the last
--- row of a page, and a page that begins in the middle of a section repeats the heading (cont = true).
-function Runs.Pages(sections, state, per)
-    local pages = { {} }
-    local function Put(item)
-        local pg = pages[#pages]
-        if #pg >= per or (item.kind == "head" and not item.cont and #pg >= per - 1) then
-            pg = {}
-            pages[#pages + 1] = pg
-            if item.kind ~= "head" then pg[1] = { kind = "head", sec = item.sec, cont = true } end
-        end
-        pg[#pg + 1] = item
-    end
+-- The rows of the list: { kind = "head", sec } | { kind = "player", sec, p } | { kind = "more", sec, n }.
+-- state.collapsed[id] hides the players of a section, state.expanded[id] shows all of them.
+function Runs.Items(sections, state)
+    local items = {}
     for _, sec in ipairs(sections) do
-        Put({ kind = "head", sec = sec })
+        items[#items + 1] = { kind = "head", sec = sec }
         if not (state.collapsed and state.collapsed[sec.id]) then
             local shown = #sec.players
             if sec.kind ~= "other" and not (state.expanded and state.expanded[sec.id]) and shown > MEMBER_CAP then shown = MEMBER_CAP end
-            for i = 1, shown do Put({ kind = "player", sec = sec, p = sec.players[i] }) end
-            if shown < #sec.players then Put({ kind = "more", sec = sec, n = #sec.players - shown }) end
+            for i = 1, shown do items[#items + 1] = { kind = "player", sec = sec, p = sec.players[i] } end
+            if shown < #sec.players then items[#items + 1] = { kind = "more", sec = sec, n = #sec.players - shown } end
         end
     end
-    if #pages > 1 and #pages[#pages] == 0 then pages[#pages] = nil end
-    return pages
+    return items
 end
 
 -- "Today 21:10-22:05", "Yesterday 20:00-23:10", "28/12 19:30-20:10"

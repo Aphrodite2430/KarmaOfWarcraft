@@ -156,6 +156,10 @@ SlashCmdList["KARMAOFWARCRAFT"] = function(msg)
         local key = KeyFromArg(arg)
         if not key then ns.Print(L["Invalid player."]); return end
         local score, count, top, same, outside = ns.GetScore(key)
+        if ns.Blacklist and ns.Blacklist.Listed(key) then
+            ns.Print(string.format(L["%s: karma %s"], ns.ShortName(key), ns.Blacklist.Word()))
+            return
+        end
         if count == 0 then
             ns.Print(string.format(L["%s: karma %s (no ratings)"], ns.ShortName(key), ns.ColorScore(score)))
             return

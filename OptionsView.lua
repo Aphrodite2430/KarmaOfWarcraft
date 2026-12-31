@@ -30,6 +30,7 @@ function ns.BuildOptionsView(f, sk)
         { id = "theme", label = L["Theme"] },
         { id = "access", label = L["Accessibility"] },
         { id = "ignored", label = L["Ignored reviewers"] },
+        { id = "blacklist", label = L["Blacklist"] },
         { id = "experimental", label = L["Experimental"] },
         { id = "report", label = L["Links and reports"] },
     }
@@ -58,65 +59,8 @@ function ns.BuildOptionsView(f, sk)
     divider:SetPoint("BOTTOMLEFT", MENU_W + 22, 10)
 
     ---------------------------------------------------------------- scrolling area
-    local sf = CreateFrame("ScrollFrame", nil, p)
-    sf:SetPoint("TOPLEFT", MENU_W + 34, -8)
-    sf:SetPoint("BOTTOMRIGHT", -24, 8)
-    local child = CreateFrame("Frame", nil, sf)
-    child:SetSize(PAGE_W, 460)
-    sf:SetScrollChild(child)
-    sf:EnableMouseWheel(true)
-    child.contentH = 0
-
-    local bar = CreateFrame("Frame", nil, p)
-    bar:SetWidth(6)
-    bar:SetPoint("TOPRIGHT", -10, -8)
-    bar:SetPoint("BOTTOMRIGHT", -10, 8)
-    local track = bar:CreateTexture(nil, "BACKGROUND")
-    track:SetAllPoints()
-    track:SetColorTexture(sk.c.line[1], sk.c.line[2], sk.c.line[3], 0.5)
-    local thumb = CreateFrame("Button", nil, bar)
-    thumb:SetWidth(6)
-    local thumbTex = thumb:CreateTexture(nil, "OVERLAY")
-    thumbTex:SetAllPoints()
-    thumbTex:SetColorTexture(sk.c.accent[1], sk.c.accent[2], sk.c.accent[3], 0.9)
-
-    local function Num(v, fallback) v = tonumber(v); return (v and v > 0) and v or fallback end
-    local function ViewH() return Num(sf:GetHeight(), 460) end
-    local function MaxScroll() return math.max(0, (child.contentH or 0) - ViewH()) end
-    local function UpdateBar()
-        local max = MaxScroll()
-        if max <= 0 then bar:Hide(); return end
-        bar:Show()
-        local trackH = Num(bar:GetHeight(), ViewH())
-        local thumbH = math.max(24, trackH * ViewH() / (child.contentH or 1))
-        thumb:SetHeight(thumbH)
-        local pos = (math.max(0, tonumber(sf:GetVerticalScroll()) or 0) / max) * (trackH - thumbH)
-        thumb:ClearAllPoints()
-        thumb:SetPoint("TOP", bar, "TOP", 0, -pos)
-    end
-    local function SetScroll(v)
-        sf:SetVerticalScroll(math.max(0, math.min(MaxScroll(), v)))
-        UpdateBar()
-    end
-    sf:SetScript("OnMouseWheel", function(_, delta)
-        SetScroll((tonumber(sf:GetVerticalScroll()) or 0) - delta * 40)
-    end)
-    thumb:SetScript("OnMouseDown", function(self)
-        self.dragging = true
-        self.startY = select(2, GetCursorPosition())
-        self.startScroll = tonumber(sf:GetVerticalScroll()) or 0
-    end)
-    thumb:SetScript("OnMouseUp", function(self) self.dragging = false end)
-    thumb:SetScript("OnUpdate", function(self)
-        if not self.dragging then return end
-        local cy = select(2, GetCursorPosition())
-        if type(cy) ~= "number" or type(self.startY) ~= "number" then return end
-        local trackH = Num(bar:GetHeight(), ViewH())
-        local range = trackH - (tonumber(self:GetHeight()) or 24)
-        if range <= 0 then return end
-        local dy = (self.startY - cy) / Num(sf:GetEffectiveScale(), 1)
-        SetScroll(self.startScroll + dy * MaxScroll() / range)
-    end)
+    local scroll = ns.NewScroll(p, sk, { left = MENU_W + 34, top = 8, right = 24, bottom = 8, width = PAGE_W, step = 40, fallbackH = 460 })
+    local child = scroll.child
 
     ---------------------------------------------------------------- pages
     local pages = {}
@@ -458,6 +402,123 @@ function ns.BuildOptionsView(f, sk)
         ig.rebuild()
     end
 
+    ---------------------------------------------------------------- Blacklist
+    -- The text written here is only stored on this computer (in the saved variables). One name per line.
+    do
+        local bl = NewPage("blacklist")
+        local function Store()
+            ns.db.blacklist = ns.db.blacklist or { text = "" }
+            return ns.db.blacklist
+        end
+        local intro = sk:Text(bl.frame, 13, "text")
+        intro:SetPoint("TOPLEFT", 6, bl.y)
+        intro:SetWidth(PAGE_W - 12)
+        intro:SetWordWrap(true)
+        intro:SetJustifyV("TOP")
+        intro:SetText(L["You can write here the people you do not want to play with. You will be warned when you are in a group with them or when they are in the Group Finder."])
+        -- the last words of the sentence end with a link that opens the page of the links
+        local lineY = bl.y - 48
+        local before = sk:Text(bl.frame, 13, "text")
+        before:SetPoint("TOPLEFT", 6, lineY)
+        before:SetText(L["For a list of players known for bad behaviour visit"])
+        local link = CreateFrame("Button", nil, bl.frame)
+        link:SetHeight(18)
+        local linkText = sk:Text(link, 13, "accent")
+        linkText:SetPoint("LEFT", 0, 0)
+        linkText:SetText(L["Discord"])
+        link:SetWidth(math.max(40, (tonumber(linkText:GetStringWidth()) or 50) + 2))
+        link:SetPoint("LEFT", before, "RIGHT", 6, 0)
+        link:SetScript("OnClick", function() p:ShowCategory("report") end)
+        link:SetScript("OnEnter", function(self) linkText:SetText(sk.hex("text") .. L["Discord"] .. "|r") end)
+        link:SetScript("OnLeave", function(self) linkText:SetText(L["Discord"]) end)
+        Tip(link, L["Discord"], L["Opens the page with the links."])
+        bl.link = link
+        bl.y = lineY - 30
+        local hint = sk:Text(bl.frame, 12, "muted")
+        hint:SetPoint("TOPLEFT", 6, bl.y)
+        hint:SetWidth(PAGE_W - 12)
+        hint:SetWordWrap(true)
+        hint:SetText(L["One name per line, as Name Surname. A listed player is shown as Blacklist instead of the karma, everywhere. The karma and the reports do not change. The list stays on this computer and is never sent. A line that starts with # is a comment."])
+        bl.y = bl.y - 52
+        Check(bl, "blacklistIgnore", L["Also ignore them in the game"],
+            L["The listed players are put on the ignore list of the game, and taken off when they leave your list. Only the ones the addon added are taken off. The game has a limited number of places."],
+            function() return Store().ignoreOn == true end,
+            function(v) Store().ignoreOn = v and true or false; ns.Blacklist.SyncIgnore() end)
+        bl.y = bl.y - 6
+        local BOX_H = 300
+        local top = bl.y
+        local box = sk:Panel(bl.frame)
+        box:SetPoint("TOPLEFT", 6, top)
+        box:SetSize(PAGE_W - 12, BOX_H)
+        local sc = CreateFrame("ScrollFrame", nil, box, "UIPanelScrollFrameTemplate")
+        sc:SetPoint("TOPLEFT", 8, -8)
+        sc:SetPoint("BOTTOMRIGHT", -28, 8)
+        local edit = CreateFrame("EditBox", nil, sc)
+        edit:SetMultiLine(true)
+        edit:SetFontObject(ChatFontNormal)
+        edit:SetWidth(PAGE_W - 60)
+        edit:SetMaxLetters(600000)
+        edit:SetAutoFocus(false)
+        edit:SetScript("OnEscapePressed", function(self) self:ClearFocus() end)
+        sc:SetScrollChild(edit)
+        bl.edit = edit
+        -- a click anywhere in the box (also below the last line, or when it is empty) writes at the end of the text
+        local function FocusEnd()
+            edit:SetFocus()
+            edit:SetCursorPosition(tonumber(edit:GetNumLetters()) or 0)
+        end
+        box:EnableMouse(true)
+        box:SetScript("OnMouseDown", FocusEnd)
+        sc:EnableMouse(true)
+        sc:SetScript("OnMouseDown", FocusEnd)
+        bl.focusEnd = FocusEnd
+        p.blacklistFocusEnd = FocusEnd
+        -- the cursor stays in view when the text is longer than the box
+        edit:SetScript("OnCursorChanged", function(self, x, y, w, h)
+            pcall(function()
+                local off, view = sc:GetVerticalScroll(), sc:GetHeight()
+                y = -y
+                if y < off then sc:SetVerticalScroll(y)
+                elseif y + h > off + view then sc:SetVerticalScroll(y + h - view) end
+            end)
+        end)
+        local status = sk:Text(bl.frame, 12, "muted")
+        status:SetPoint("TOPLEFT", 6, top - BOX_H - 40)
+        status:SetWidth(PAGE_W - 12)
+        local function Status()
+            local line = string.format(L["Saved on this computer: %d names."], ns.Blacklist.CountText(Store().text or ""))
+            local date = ns.Blacklist.UpdateDate()
+            if date then line = line .. "   " .. string.format(L["Last update: %s"], date) end
+            status:SetText(line)
+        end
+        local function After()
+            edit:ClearFocus()
+            Status()
+            if ns.RefreshWindow then pcall(ns.RefreshWindow) end
+            if ns.CheckGroup then ns.CheckGroup() end
+            ns.Blacklist.SyncIgnore()
+        end
+        local save = sk:Button(bl.frame, 140, 24, L["Save"])
+        save:SetPoint("TOPLEFT", 6, top - BOX_H - 10)
+        save:SetScript("OnClick", function()
+            Store().text = edit:GetText() or ""
+            After()
+        end)
+        local clear = sk:Button(bl.frame, 180, 24, L["Empty the list"])
+        clear:SetPoint("LEFT", save, "RIGHT", 8, 0)
+        clear:SetScript("OnClick", function()
+            Store().text = ""
+            edit:SetText("")
+            After()
+        end)
+        bl.height = -top + BOX_H + 70
+        bl.rebuild = function()
+            ns.Blacklist.Count()                     -- joins an old second text, if there is one
+            edit:SetText(Store().text or "")
+            Status()
+        end
+    end
+
     ---------------------------------------------------------------- Links and reports
     do
         local r = NewPage("report")
@@ -479,14 +540,13 @@ function ns.BuildOptionsView(f, sk)
             p.menu[cat.id]:SetText((on and (sk.hex("accent") .. "> |r") or "") .. cat.label)
         end
         if pages[id].rebuild then pages[id].rebuild() end        -- the report is made when its page opens
-        child.contentH = pages[id].height or 0
-        child:SetHeight(math.max(child.contentH, ViewH()))
-        SetScroll(0)
+        scroll:SetContentH(pages[id].height or 0)
+        scroll:Set(0)
     end
 
     function p:Refresh()
         for _, fn in ipairs(refreshers) do fn() end
-        UpdateBar()
+        scroll:Update()
     end
     p:SetScript("OnShow", function() p:ShowCategory(p.category or "general") end)
     p:ShowCategory(ns.optionsCategory or "general")

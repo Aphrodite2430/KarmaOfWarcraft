@@ -11,12 +11,15 @@ local function Decorate(tooltip)
         local touched = false
         local NONE = ns.NoKarma()                            -- nobody has written a report (yet)
 
+        local listed = ns.Blacklist and ns.Blacklist.Describe(key)
+        if listed then tooltip:AddLine("|cffff3333" .. listed .. "|r"); touched = true end   -- instead of the karma
+
         local score, count, top, same, outside = ns.GetScore(key)
-        if count == 0 then
+        if not listed and count == 0 then
             tooltip:AddLine(string.format(L["Karma: %s"], NONE))
             touched = true
         end
-        if count > 0 then
+        if not listed and count > 0 then
             ns.CacheProfile(key, unit)
             local words, numbers = ns.TooltipKarma(score, count, top, same, outside)
             if words then tooltip:AddLine(words) end
@@ -86,6 +89,26 @@ local function SetupMenus()
                 if gname then ns.OpenGuild(gname) end
             end)
             if not gname and gbtn and gbtn.SetEnabled then pcall(gbtn.SetEnabled, gbtn, false) end
+            if ns.Blacklist then
+                if ns.Blacklist.Listed(key) then
+                    sub:CreateButton(L["Remove from blacklist"], function()
+                        if ns.Blacklist.Remove(key) > 0 then
+                            ns.Print(string.format(L["%s was removed from your blacklist."], ns.ShortName(key)))
+                            if ns.RefreshWindow then pcall(ns.RefreshWindow) end
+                            ns.Blacklist.SyncIgnore()
+                        end
+                    end)
+                else
+                    sub:CreateButton(L["Add to blacklist"], function()
+                        if ns.Blacklist.Add(key) then
+                            ns.Print(string.format(L["%s was added to your blacklist."], ns.ShortName(key)))
+                            if ns.RefreshWindow then pcall(ns.RefreshWindow) end
+                            if ns.CheckGroup then ns.CheckGroup() end
+                            ns.Blacklist.SyncIgnore()
+                        end
+                    end)
+                end
+            end
         end)
     end
 end

@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.40.0
+
+### Added
+- **Blacklist** (options, new category): the people you do not want to play with, one name per line ("Name Surname"), in one
+  text. A line that starts with `#` is a comment; a comment with a date (`# Last update: 2026-12-31`) is shown under the
+  text as the date of the last update. The text stays on this computer: never sent, removed by *Delete my data*. A list
+  published by a community can be pasted as it is.
+- The Blacklist box: a click anywhere in it (also when it is empty) puts the cursor at the end of the text.
+- Right-click on a player (menu "Karma of Warcraft"): **Add to blacklist**, or **Remove from blacklist** when he is listed.
+- A listed player is shown as **Blacklist** (red) instead of the karma everywhere the karma would be shown: tooltip, player
+  window, recent players (and the group average), search, Group Finder (a group with a listed member shows "Avg Blacklist"),
+  `/karma info`. The karma and the reports are not changed and nothing is stored about the player.
+- A warning when a listed player is in your group, once, whatever the karma warning setting: a chat line, a sound and a big
+  message in the middle of the screen (red band, "BLACKLIST", the names; several players who join together share one message;
+  it stays 7 seconds, a click closes it).
+- Option **Also ignore them in the game** (off by default): the listed players are put on the ignore list of the game and
+  taken off when they leave the list (name removed, list emptied, option turned off, data deleted). Only the names that the
+  addon added are ever taken off; what you ignored by hand stays. Names go in small steps; when the list of the game is
+  full (50 places) the rest is skipped and a chat line says how many.
+- A listed character that was renamed is still recognized through the game's own identifier kept on this computer.
+- The options page says where to find lists of players known for bad behaviour: the word Discord opens the links page.
+
+## 0.39.1
+
+### Changed
+- **The search results scroll** too (mouse wheel and bar), like the recent players: no more pages. A new search starts
+  at the top.
+
+### Cleaned up
+- **One scrolling area for everything.** The options, the recent players and the search use the same code now
+  (`Scroll.lua`): wheel, bar that can be dragged, position kept inside the content. The copy that was in the options is
+  gone.
+- The rows of the list by activity are one list (`Runs.Items`): the pages and the repeated heading *(continued)* are
+  gone, with the strings *Previous*, *Next*, *Page %d of %d* and *continued* in the four translations (424
+  strings per language remain).
+- The tests cover the scrolling of the three lists.
+
 ## 0.39.0
 
 ### Changed
