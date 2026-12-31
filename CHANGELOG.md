@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.40.0 (branch `claude/community-blacklist`, not released)
+## 0.40.0
 
 ### Added
 - **Blacklist** (options, new category): the people you do not want to play with, one name per line ("Name Surname"), in one

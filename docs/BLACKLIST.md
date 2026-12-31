@@ -1,7 +1,6 @@
 # Blacklist
 
-**Branch `claude/community-blacklist`. It stays separate from `main` until the developer says otherwise: do not open a
-pull request from it.** (Merging a pull request that changes the version in the `.toc` publishes a release.)
+Released as 0.40.0 (beta). The branch was kept apart until the developer said it could go.
 
 ## What it is
 A list of people the player does not want to play with, written by him in the options (*Blacklist*): one name per line,
