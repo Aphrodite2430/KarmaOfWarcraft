@@ -116,6 +116,25 @@ local function SetupMenus()
                         end
                     end)
                 end
+                if gname then                               -- the guild of the player, when we know it
+                    local shown = "<" .. gname .. ">"
+                    if ns.Blacklist.GuildListed(gname) then
+                        sub:CreateButton(L["Remove guild from blacklist"], function()
+                            if ns.Blacklist.RemoveGuild(gname) > 0 then
+                                ns.Print(string.format(L["%s was removed from your blacklist."], shown))
+                                if ns.RefreshWindow then pcall(ns.RefreshWindow) end
+                            end
+                        end)
+                    else
+                        sub:CreateButton(L["Add guild to blacklist"], function()
+                            if ns.Blacklist.AddGuild(gname) then
+                                ns.Print(string.format(L["%s was added to your blacklist."], shown))
+                                if ns.RefreshWindow then pcall(ns.RefreshWindow) end
+                                if ns.CheckGroup then ns.CheckGroup() end
+                            end
+                        end)
+                    end
+                end
             end
         end)
     end

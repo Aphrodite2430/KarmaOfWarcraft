@@ -37,8 +37,7 @@ runs again as soon as `Played.lua` learns it (`ns.GroupGuildSeen`), not only whe
 The page of a player and the page of a guild have a button *Add to blacklist* / *Remove from blacklist* (not on your own
 page); a listed guild shows the word Blacklist instead of the guild karma, as a player does. The tooltip of a unit shows
 `Karma: Blacklist (source)` and, for a listed guild, `Guild karma: Blacklist (source)`. **Not shown yet:** nothing in Group
-Finder for a guild (the guild is not available there): open item until a workaround is found. The right-click menu has no entry
-for guilds.
+Finder for a guild (the guild is not available there): open item until a workaround is found. The right-click menu of a player has *Add guild to blacklist* / *Remove guild from blacklist* when his guild is known.
 
 ## The ignore list of the game (option, off by default)
 `Blacklist.SyncIgnore()` brings the ignore list of the game in line with the text: it adds the listed names and takes off the ones

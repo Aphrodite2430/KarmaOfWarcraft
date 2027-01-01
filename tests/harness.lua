@@ -2882,6 +2882,20 @@ do  -- the tooltip of a unit and the right-click menu (the code the other tests 
     added["Remove from blacklist"]()
     check("menu: Remove takes the player off", ns.Blacklist.Listed(mk) == nil)
     check("menu: the offer entry runs", pcall(added["Offer my blacklist to this player"]))
+    -- the guild entries: only when the guild is known
+    check("menu: no guild entry when the guild is unknown", added["Add guild to blacklist"] == nil and added["Remove guild from blacklist"] == nil)
+    ns.db.profiles[mk] = { guild = "Some Guild" }
+    added = {}
+    menus[1](nil, Root(), { name = "Menu", server = "Guy" })
+    check("menu: a guild entry to add", added["Add guild to blacklist"] ~= nil and added["Remove guild from blacklist"] == nil)
+    added["Add guild to blacklist"]()
+    check("menu: Add puts the guild on the list", ns.Blacklist.GuildListed("Some Guild") == true and ns.Blacklist.Listed(mk) == nil)
+    added = {}
+    menus[1](nil, Root(), { name = "Menu", server = "Guy" })
+    check("menu: a listed guild offers Remove", added["Remove guild from blacklist"] ~= nil and added["Add guild to blacklist"] == nil)
+    added["Remove guild from blacklist"]()
+    check("menu: Remove takes the guild off", ns.Blacklist.GuildListed("Some Guild") == nil)
+    ns.db.profiles[mk] = nil
     ns.db.blacklist = saved
     TooltipDataProcessor, Enum, Menu, UnitIsPlayer, UnitFullName, ns.UnitGuild = oTDP, oEnum, oMenu, oUIP, oUFN, oUG
 end

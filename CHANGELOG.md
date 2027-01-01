@@ -12,7 +12,7 @@
   merged category now costs what the heavier of the two cost, so a ninja report is -100 instead of -75.
 
 ### Added
-- **Blacklist: guilds.** Write a guild between braces, `{Guild Name}`, on a line of the blacklist (with the source like for a player; they are shared in offers too). You get the warning "<name> is a member of a blacklisted guild" as soon as the addon knows the guild of a member of your group, even after he joined. Guilds are not put on the game's ignore list and are not shown in Group Finder yet. The page of a player and of a guild has an *Add to blacklist* button, and the tooltip shows "Karma: Blacklist" (and "Guild karma: Blacklist").
+- **Blacklist: guilds.** Write a guild between braces, `{Guild Name}`, on a line of the blacklist (with the source like for a player; they are shared in offers too). You get the warning "<name> is a member of a blacklisted guild" as soon as the addon knows the guild of a member of your group, even after he joined. Guilds are not put on the game's ignore list and are not shown in Group Finder yet. The page of a player and of a guild has an *Add to blacklist* button (and the right-click menu of a player has one for his guild), and the tooltip shows "Karma: Blacklist" (and "Guild karma: Blacklist").
 - **Offer your blacklist.** In the Blacklist page (and in the right-click menu of a player) you can offer your list to one
   player, your group, your raid or your guild. It is never automatic, on either side: the one who receives it sees a window
   "<name> wants to share their blacklist with you" (with how many names, and how many are new to him) and accepts or

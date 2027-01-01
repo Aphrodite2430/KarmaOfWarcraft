@@ -513,3 +513,5 @@ L["A guild is written between braces, as {Guild Name}: you are warned when one o
 L["Blacklist warning: %s is a member of a blacklisted guild."] = "Avviso blacklist: %s è membro di una gilda in blacklist."
 L["Member of a blacklisted guild: %s"] = "Membro di una gilda in blacklist: %s"
 L["Your own list of the players and guilds you do not want to play with. It stays on your computer; the karma and the reports are not changed."] = "La tua lista personale dei giocatori e delle gilde con cui non vuoi giocare. Resta sul tuo computer; il karma e le segnalazioni non cambiano."
+L["Add guild to blacklist"] = "Aggiungi la gilda alla blacklist"
+L["Remove guild from blacklist"] = "Rimuovi la gilda dalla blacklist"
