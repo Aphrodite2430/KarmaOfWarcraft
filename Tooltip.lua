@@ -63,6 +63,9 @@ local function SetupTooltip()
     end
 end
 
+-- the title of our submenu: the icon of the addon and a short word, so that it is recognized at a glance
+local MENU_TITLE = "|TInterface\\AddOns\\KarmaOfWarcraft\\Media\\MinimapIcon:16:16:0:0|t Karma"
+
 local function SetupMenus()
     if not (Menu and Menu.ModifyMenu) then return end
     local tags = {
@@ -86,7 +89,7 @@ local function SetupMenus()
                 gname = prof and prof.guild ~= "" and prof.guild or nil
             end
             root:CreateDivider()
-            local sub = root:CreateButton("Karma of Warcraft")
+            local sub = root:CreateButton(MENU_TITLE)
             sub:CreateButton(L["Rate character"], function() ns.OpenDialog(key, unit) end)
             local gbtn = sub:CreateButton(L["Rate guild"], function()
                 if gname then ns.OpenGuild(gname) end

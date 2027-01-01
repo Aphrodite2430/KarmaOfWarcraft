@@ -487,7 +487,7 @@ local log = {}; local root = node(log, "root")
 ns.db.profiles.Zed = { guild = "Nightwatch" }
 menuFns[1](nil, root, { name = "Zed" })
 local names = {}; for _, n in ipairs(log) do names[#names + 1] = n.name end
-check("submenu entries", names[1] == "Karma of Warcraft" and names[2] == "Rate character" and names[3] == "Rate guild", table.concat(names, "|"))
+check("submenu entries", names[1]:find("MinimapIcon", 1, true) and names[1]:find("Karma$") and names[2] == "Rate character" and names[3] == "Rate guild", table.concat(names, "|"))
 check("guild entry enabled with known guild", log[3].enabled ~= false)
 log = {}; root = node(log, "root"); ns.db.profiles.Yan = {}
 menuFns[1](nil, root, { name = "Yan" })
@@ -2873,6 +2873,7 @@ do  -- the tooltip of a unit and the right-click menu (the code the other tests 
     ns.db.blacklist = { text = "" }
     menus[1](nil, Root(), { name = "Menu", server = "Guy" })
     local mk = ns.FullName("Menu", "Guy")
+    check("menu: the title has the icon of the addon and the word Karma", added["_sub"] and added["_sub"].label and added["_sub"].label:find("MinimapIcon", 1, true) and added["_sub"].label:find("Karma$") ~= nil, added["_sub"] and added["_sub"].label)
     check("menu: add, offer and rate entries", added["Add to blacklist"] and added["Rate character"] and added["Offer my blacklist to this player"] and not added["Remove from blacklist"])
     added["Add to blacklist"]()
     check("menu: Add puts the player on the list with myself as the source", ns.Blacklist.Listed(mk) == true and ns.Blacklist.Source(mk) == ns.ShortName(ns.me))
