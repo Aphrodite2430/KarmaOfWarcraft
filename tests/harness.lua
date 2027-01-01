@@ -2745,6 +2745,42 @@ do  -- a guild in the blacklist: {Guild Name}
     ns.db.settings.warn = oldWarn
     ns.db.blacklist = saved
 end
+do  -- add / remove from the page of a player and of a guild
+    local B = ns.Blacklist
+    local saved = ns.db.blacklist
+    ns.db.blacklist = { text = "" }
+    check("page: a guild is added", B.AddGuild("  Some   Guild ") == true and B.GuildListed("some guild") == true and B.GuildSource("Some Guild") == ns.ShortName(ns.me), B.GuildSource("Some Guild"))
+    check("page: not twice", B.AddGuild("Some Guild") == false and B.Count() == 1)
+    check("page: bad names are refused", B.AddGuild("") == false and B.AddGuild("A{b}") == false and B.AddGuild("a=b") == false and B.AddGuild(string.rep("x", 61)) == false and B.AddGuild(nil) == false)
+    B.Add("Pippo-Pluto")
+    check("page: a guild and a player side by side", B.Count() == 2 and B.Listed("Pippo-Pluto") == true)
+    check("page: a guild is taken off without touching the player", B.RemoveGuild("SOME guild") == 1 and B.GuildListed("Some Guild") == nil and B.Listed("Pippo-Pluto") == true)
+    check("page: removing a guild that is not there", B.RemoveGuild("Some Guild") == 0)
+    -- the window: the button and the word
+    local dlg = ns.OpenDialog and pcall(ns.OpenDialog, "Pippo-Pluto")
+    local okb, errb = pcall(function()
+        ns.OpenGuild("Some Guild"); ns.OpenGuild("Other Guild"); ns.OpenDialog("Pippo-Pluto"); ns.OpenDialog(ns.me)
+    end)
+    check("page: the windows open with the button", okb, errb)
+    -- the button itself
+    local realCG = ns.CheckGroup; local cg = 0; ns.CheckGroup = function() cg = cg + 1 end
+    ns.db.blacklist = { text = "" }
+    ns.OpenDialog("Pippo-Pluto")
+    local dlg = ns.DialogFrame()
+    click(dlg.blacklistBtn)
+    check("page: the button adds the player", B.Listed("Pippo-Pluto") == true and cg == 1)
+    ns.OpenDialog("Pippo-Pluto")
+    click(dlg.blacklistBtn)
+    check("page: the button takes the player off", B.Listed("Pippo-Pluto") == nil)
+    ns.OpenDialog(ns.GuildKey("Some Guild"))
+    click(dlg.blacklistBtn)
+    check("page: the button adds the guild", B.GuildListed("Some Guild") == true and B.Listed("Some-Guild") == nil and cg == 2)
+    ns.OpenDialog(ns.GuildKey("Some Guild"))
+    click(dlg.blacklistBtn)
+    check("page: the button takes the guild off", B.GuildListed("Some Guild") == nil)
+    ns.CheckGroup = realCG
+    ns.db.blacklist = saved
+end
 do  -- the Save and Empty buttons of the blacklist page
     local win3 = ns.BuildOptionsView(CreateFrame(), ns.NewSkin("modern-gold"))
     win3:ShowCategory("blacklist")
@@ -2800,7 +2836,21 @@ do  -- the tooltip of a unit and the right-click menu (the code the other tests 
     ns.db.blacklist = { text = ns.ShortName(key) .. "-Some Sender" }
     post(tt)
     local blob = table.concat(lines, "|")
-    check("tooltip: a listed player shows Blacklist and its source, not the karma", blob:find("Blacklist (Some Sender)", 1, true) and not blob:find("Karma: ", 1, true), blob)
+    check("tooltip: a listed player shows Karma: Blacklist and its source, not the number", blob:find("Karma: Blacklist (Some Sender)", 1, true) and not blob:find("Karma: -", 1, true) and not blob:find("Karma: %d"), blob)
+    -- a listed guild: "Guild karma: Blacklist"
+    local realUG = ns.UnitGuild
+    ns.UnitGuild = function(u) if u == "mouseover" then return "Bad Guild" end return realUG(u) end
+    ns.db.blacklist = { text = "{Bad Guild}-Some Sender" }
+    lines = {}
+    post(tt)
+    blob = table.concat(lines, "|")
+    check("tooltip: a listed guild shows Guild karma: Blacklist and its source", blob:find("Guild karma: Blacklist (Some Sender)", 1, true) ~= nil and blob:find("Karma: Blacklist", 1, true) == nil, blob)
+    ns.db.blacklist = { text = "" }
+    lines = {}
+    post(tt)
+    check("tooltip: a guild that is not listed keeps its karma line", table.concat(lines, "|"):find("Guild karma: Blacklist", 1, true) == nil)
+    ns.UnitGuild = realUG
+    ns.db.blacklist = { text = ns.ShortName(key) .. "-Some Sender" }
     ns.db.votes[key] = { ["Rev-One"] = { cat = "toxic", t = os.time(), c = os.time() } }
     ns.db.blacklist = { text = "" }
     lines = {}

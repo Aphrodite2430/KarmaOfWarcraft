@@ -177,6 +177,15 @@ function Blacklist.Describe(key)
     return text
 end
 
+-- the text shown instead of the guild karma, or nil
+function Blacklist.DescribeGuild(guild)
+    if not Blacklist.GuildListed(guild) then return nil end
+    local text = L["Blacklist"]
+    local source = Blacklist.GuildSource(guild)
+    if source then text = text .. " (" .. source .. ")" end
+    return text
+end
+
 -- the word shown instead of the karma, in red
 function Blacklist.Word()
     return "|cffff3333" .. L["Blacklist"] .. "|r"
@@ -426,6 +435,45 @@ function Blacklist.Add(key)
     ns.db.blacklist.text = text .. ns.ShortName(key) .. "-" .. ns.ShortName(ns.me)
     Changed()
     return true
+end
+
+-- The name of a guild as it is written in the list, or nil when it cannot be.
+local function GuildText(guild)
+    if type(guild) ~= "string" then return nil end
+    guild = Trim(guild):gsub("%s+", " ")
+    if guild == "" or #guild > 60 or guild:find("[{}=;|%c]") then return nil end
+    return guild
+end
+
+-- Adds a guild to the text (from its page). Returns true, or false when it is already there or cannot be written.
+function Blacklist.AddGuild(guild)
+    guild = GuildText(guild)
+    if not guild or not ns.db or Blacklist.GuildListed(guild) then return false end
+    ns.db.blacklist = ns.db.blacklist or { text = "" }
+    local text = ns.db.blacklist.text or ""
+    if text ~= "" and not text:find("\n$") then text = text .. "\n" end
+    if #text + 130 > 600000 then return false end
+    ns.db.blacklist.text = text .. "{" .. guild .. "}-" .. ns.ShortName(ns.me)
+    Changed()
+    return true
+end
+
+-- Removes a guild from the text: every line with its name. Returns how many lines were removed.
+function Blacklist.RemoveGuild(guild)
+    guild = GuildText(guild)
+    if not guild or not Blacklist.GuildListed(guild) then return 0 end
+    local want = GuildKey(guild)
+    local out, removed = {}, 0
+    for line in string.gmatch((ns.db.blacklist.text or ""):gsub("\r", "") .. "\n", "([^\n]*)\n") do
+        local name = Split(line)
+        if name and name:sub(1, 1) == "{" and name:lower() == want then removed = removed + 1 else out[#out + 1] = line end
+    end
+    if removed > 0 then
+        while #out > 0 and out[#out] == "" do out[#out] = nil end
+        ns.db.blacklist.text = table.concat(out, "\n")
+        Changed()
+    end
+    return removed
 end
 
 -- Removes a player from the text: every line with his name, and with the other name he had when the match was through the

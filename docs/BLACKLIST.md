@@ -34,8 +34,11 @@ put on the ignore list of the game and are skipped by `Remove`. **Warning:** whe
 (and is not listed himself), chat line "Blacklist warning: <name> is a member of a blacklisted guild." and the big message
 ("Member of a blacklisted guild: ..."). The guild of a player is known only when he is close to us (`ns.UnitGuild`), so the check
 runs again as soon as `Played.lua` learns it (`ns.GroupGuildSeen`), not only when the player joined; once per stay in the group.
-**Not shown yet:** nothing in Group Finder, tooltip or the player window for a guild (the guild is not available there): open item
-until a workaround is found.
+The page of a player and the page of a guild have a button *Add to blacklist* / *Remove from blacklist* (not on your own
+page); a listed guild shows the word Blacklist instead of the guild karma, as a player does. The tooltip of a unit shows
+`Karma: Blacklist (source)` and, for a listed guild, `Guild karma: Blacklist (source)`. **Not shown yet:** nothing in Group
+Finder for a guild (the guild is not available there): open item until a workaround is found. The right-click menu has no entry
+for guilds.
 
 ## The ignore list of the game (option, off by default)
 `Blacklist.SyncIgnore()` brings the ignore list of the game in line with the text: it adds the listed names and takes off the ones

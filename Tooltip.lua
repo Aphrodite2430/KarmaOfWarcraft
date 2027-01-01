@@ -12,7 +12,7 @@ local function Decorate(tooltip)
         local NONE = ns.NoKarma()                            -- nobody has written a report (yet)
 
         local listed = ns.Blacklist and ns.Blacklist.Describe(key)
-        if listed then tooltip:AddLine("|cffff3333" .. listed .. "|r"); touched = true end   -- instead of the karma
+        if listed then tooltip:AddLine("|cffff3333" .. string.format(L["Karma: %s"], listed) .. "|r"); touched = true end   -- instead of the karma
 
         local score, count, top, same, outside = ns.GetScore(key)
         if not listed and count == 0 then
@@ -37,7 +37,10 @@ local function Decorate(tooltip)
             local gkey = ns.GuildKey(gname)
             if ns.Sync then ns.Sync.Query(gkey) end
             local gs, gc, gtop, gsame, goutside = ns.GetScore(gkey)
-            if gc > 0 then
+            local glisted = ns.Blacklist and ns.Blacklist.DescribeGuild(gname)
+            if glisted then
+                tooltip:AddLine("|cffff3333" .. string.format(L["Guild karma: %s"], glisted) .. "|r")   -- instead of the guild karma
+            elseif gc > 0 then
                 local words, numbers = ns.TooltipKarma(gs, gc, gtop, gsame, goutside, true)
                 if words then tooltip:AddLine(words) end
                 tooltip:AddLine(string.format(L["Guild karma: %s"], numbers))

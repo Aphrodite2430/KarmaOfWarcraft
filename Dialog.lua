@@ -296,6 +296,33 @@ local function Build(sk, id)
     f.blacklistText:SetHeight(34)
     f.blacklistText:SetJustifyV("TOP")
     f.blacklistText:SetWordWrap(true)
+    -- add the character, or the guild, to the player's own blacklist (or take it off)
+    f.blacklistBtn = sk:Button(left, 168, 24, L["Add to blacklist"])
+    f.blacklistBtn:SetPoint("BOTTOMLEFT", 16, 14)
+    f.blacklistBtn:SetScript("OnClick", function()
+        local key = state.key
+        if not key or not ns.Blacklist then return end
+        local isGuild = ns.IsGuildKey(key)
+        if isGuild then
+            local g = ns.GuildName(key)
+            if ns.Blacklist.GuildListed(g) then
+                if ns.Blacklist.RemoveGuild(g) > 0 then ns.Print(string.format(L["%s was removed from your blacklist."], "<" .. g .. ">")) end
+            elseif ns.Blacklist.AddGuild(g) then
+                ns.Print(string.format(L["%s was added to your blacklist."], "<" .. g .. ">"))
+                if ns.CheckGroup then ns.CheckGroup() end
+            end
+        elseif ns.Blacklist.Listed(key) then
+            if ns.Blacklist.Remove(key) > 0 then ns.Print(string.format(L["%s was removed from your blacklist."], ns.ShortName(key))) end
+            ns.Blacklist.SyncIgnore()
+        elseif ns.Blacklist.Add(key) then
+            ns.Print(string.format(L["%s was added to your blacklist."], ns.ShortName(key)))
+            if ns.CheckGroup then ns.CheckGroup() end
+            ns.Blacklist.SyncIgnore()
+        end
+        if ns.RefreshWindow then pcall(ns.RefreshWindow) end
+    end)
+    Tip(f.blacklistBtn, function() return f.blacklistBtn:GetText() or "" end,
+        L["Your own list of the players and guilds you do not want to play with. It stays on your computer; the karma and the reports are not changed."])
     local tendHit = CreateFrame("Frame", nil, left)
     f.tendHit = tendHit
     tendHit:SetPoint("TOPLEFT", 12, -340)
@@ -512,7 +539,7 @@ local function Build(sk, id)
             local score, count = ns.GetScore(state.key)
             ns.Print(string.format(L["%s: %s saved. Karma %s."],
                 ns.ShortName(state.key), ns.CAT_BY_ID[f.selected].label,
-                ((ns.Blacklist and ns.Blacklist.Listed(state.key)) and ns.Blacklist.Word() or (ns.ColorScore(score, nil, count) .. " (" .. ns.Votes(count) .. ")"))))
+                ((ns.Blacklist and (ns.IsGuildKey(state.key) and ns.Blacklist.GuildListed(ns.GuildName(state.key)) or ns.Blacklist.Listed(state.key))) and ns.Blacklist.Word() or (ns.ColorScore(score, nil, count) .. " (" .. ns.Votes(count) .. ")"))))
             f:Flash(string.format(L["Saved: %s"], ns.CAT_BY_ID[f.selected].label))
         elseif reason == "level" then
             ns.Print(string.format(L["Only level %d characters can leave reports."], ns.MinReviewerLevel()))
@@ -634,6 +661,7 @@ local function Build(sk, id)
             self.reports:SetText("")
             self.sameGuild:SetText("")
             self.confidence:SetText("")
+            self.blacklistBtn:Hide()
             HideRows(self)
             self.empty:SetText(L["Not found. Search finds the players and guilds that have reports: type the exact name and surname."])
             self.empty:Show()
@@ -721,7 +749,12 @@ local function Build(sk, id)
         end
         local words = ns.WordScaleOn()
         local listed, via = false, nil
-        if not isGuild and ns.Blacklist then listed, via = ns.Blacklist.Listed(key) end
+        if ns.Blacklist then
+            if isGuild then listed = ns.Blacklist.GuildListed(ns.GuildName(key)) == true
+            else listed, via = ns.Blacklist.Listed(key) end
+        end
+        self.blacklistBtn:SetShown(key ~= ns.me)
+        self.blacklistBtn:SetText(listed and L["Remove from blacklist"] or L["Add to blacklist"])
         Big(self.score, 48, 14, score, count, 168)
         self.scoreNum:SetText((words and count > 0) and ns.FormatNumber(score) or "")
         Place(self.score, self.scoreMark, 16, -124, score, words and 22 or 34)
@@ -762,7 +795,7 @@ local function Build(sk, id)
         self.renameOther = rother
         self.renamed:SetText(rn or "")
         self.renameHit:SetShown(rn ~= nil)
-        self.blacklistText:SetText((not isGuild and ns.Blacklist and ns.Blacklist.Describe(key)) or "")
+        self.blacklistText:SetText((ns.Blacklist and (isGuild and ns.Blacklist.DescribeGuild(ns.GuildName(key)) or (not isGuild and ns.Blacklist.Describe(key)))) or "")
         self.sameGuild:SetText(same > 0
             and string.format(isGuild and L["%d from members"] or L["%d from same guild"], same) or "")
 
@@ -934,6 +967,8 @@ function ns.OpenDialog(key, unit)
     dialog:Refresh()
     dialog:Show()
 end
+
+function ns.DialogFrame() return dialog end                     -- (the tests use it)
 
 -- A guild of your own ruleset, by name.
 function ns.OpenGuild(name)
