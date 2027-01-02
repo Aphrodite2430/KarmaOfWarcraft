@@ -374,14 +374,21 @@ function Runs.Sections(byKey)
         table.sort(other, function(a, b) local ta, tb = a.e.t or 0, b.e.t or 0 if ta ~= tb then return ta > tb end return a.key < b.key end)
         out[#out + 1] = { id = "other", kind = "other", players = other }
     end
-    -- an activity stays in the list while somebody of it is still to be rated: the rated ones show what the group was like.
-    -- When all of them are rated (and the rating is not old enough to be asked again) the whole section goes.
+    -- Dungeons and raids stay in the list while somebody of them is still to be rated: the rated ones show what the group was
+    -- like. When all of them are rated (and the rating is not old enough to be asked again) the whole section goes.
+    -- Everything else (trades, battlegrounds, arenas, the open world, the other players) is about single people: a player
+    -- leaves it as soon as he is rated.
+    local function Done(pl) return pl.e and pl.e.rated and not pl.e.ratedAgo end
     local kept = {}
     for _, sec in ipairs(out) do
-        local open = false
-        for _, pl in ipairs(sec.players) do
-            if not (pl.e and pl.e.rated and not pl.e.ratedAgo) then open = true; break end
+        local remembers = sec.kind == "run" and sec.run and (sec.run.kind == "party" or sec.run.kind == "raid")
+        if not remembers then
+            local todo = {}
+            for _, pl in ipairs(sec.players) do if not Done(pl) then todo[#todo + 1] = pl end end
+            sec.players = todo
         end
+        local open = false
+        for _, pl in ipairs(sec.players) do if not Done(pl) then open = true; break end end
         if open then kept[#kept + 1] = sec end
     end
     return kept

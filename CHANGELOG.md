@@ -38,7 +38,7 @@
 - It uses its own addon prefix (`KoWB`), apart from the reports of the sync. The debug report counts offers and answers.
 
 ### Fixed
-- **Recent players by activity:** an activity disappears from the list when everybody in it has been rated; until then the rated players stay in it, marked "Rated: ...", so you can see how the group was made.
+- **Recent players by activity:** in dungeons and raids the rated players stay, marked "Rated: ...", until everybody in that activity is rated, so you can see how the group was made; then the whole activity goes. Trades and the other activities let a player go as soon as he is rated.
 - *Also ignore them in the game*: the game updates the size of its ignore list only after a moment, so five names added in
   one step could go over the 50 places. The count now includes the names just sent.
 - The warning for a listed player in the group is no longer hidden by a karma warning that came first for the same player

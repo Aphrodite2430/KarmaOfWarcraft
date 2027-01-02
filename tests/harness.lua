@@ -826,6 +826,33 @@ do
         check("sections: a rating old enough to be asked again keeps it", #One({ key = "Zed-Z", t = T0, secs = 900, rated = true, ratedAgo = 90000 }) == 1)
         check("sections: an unrated player keeps it", #One({ key = "Zed-Z", t = T0, secs = 900, rated = false }) == 1)
     end
+    do  -- only dungeons and raids remember the group; trades, battlegrounds and the rest let a rated player go at once
+        local R = ns.Runs
+        local T0 = time()
+        local savedList, savedTrades = ns.db.runs.list, ns.db.trades
+        local rated = { key = "Rt-R", t = T0, secs = 900, rated = true }
+        local todo = { key = "Td-T", t = T0, secs = 900, rated = false }
+        local function Count(kind, keep)
+            ns.db.runs.list = {}; ns.db.trades = {}
+            local members = { ["Rt-R"] = 900, ["Td-T"] = 900 }
+            local st = ns.db.runs; st.seq = st.seq + 1
+            st.list[1] = { id = st.seq, kind = kind, name = "X", map = 1, t0 = T0 - 3000, t1 = T0, inside = 3000, members = members, nmem = 2 }
+            local secs = R.Sections({ ["Rt-R"] = rated, ["Td-T"] = todo })
+            for _, sec in ipairs(secs) do if sec.kind == "run" then return #sec.players end end
+            return 0
+        end
+        check("sections: a dungeon keeps its rated player", Count("party") == 2)
+        check("sections: a raid keeps its rated player", Count("raid") == 2)
+        check("sections: a battleground does not", Count("pvp") == 1)
+        check("sections: an arena does not", Count("arena") == 1)
+        check("sections: the open world does not", Count("world") == 1)
+        ns.db.runs.list = {}
+        ns.db.trades = { { key = "Rt-R", t = T0 }, { key = "Td-T", t = T0 } }
+        local trades
+        for _, sec in ipairs(R.Sections({ ["Rt-R"] = rated, ["Td-T"] = todo })) do if sec.kind == "trades" then trades = sec end end
+        check("sections: a rated player leaves the trades at once", trades and #trades.players == 1 and trades.players[1].key == "Td-T")
+        ns.db.runs.list, ns.db.trades = savedList, savedTrades
+    end
     -- collapse and close from the heading
     local head = rv.qrows[1]
     head.hd.toggle.scripts.OnClick(head.hd.toggle)

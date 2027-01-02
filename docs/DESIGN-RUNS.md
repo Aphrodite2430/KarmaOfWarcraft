@@ -11,8 +11,10 @@ Goal: divide the recent players by activity ("run") so that they are easier to r
 - **Trades** are events kept in a section of their own (zone and time), not runs. A person who also played a run
   shows a small tag.
 - A person who appears in several sections has **one rating**: after rating, every appearance shows "Rated: X", so the list
-  remembers what the group was like. **A section goes when all its players are rated** (changed in 0.41.0, a middle way between
-  "always stay" and "leave at once"); a rating old enough to be asked again (1 day, 7 for guildmates) counts as to do. The
+  remembers what the group was like. This holds for **dungeons and raids only**: their section goes when all its
+  players are rated (changed in 0.41.0, a middle way between "always stay" and "leave at once"). In trades, battlegrounds,
+  arenas, the open world and "other players" a rated player leaves at once. A rating old enough to be asked again (1 day, 7 for
+  guildmates) counts as to do. The
   rated player is also in *Just rated* for an hour.
   The "x" of a row hides the person in that run only.
 - Raids with many players show the first ones and "+ N more", on request.
