@@ -566,7 +566,7 @@ function ns.BuildRecentView(f, sk)
         local runItems, nothing
         if tab == "recent" and self.byRun and ns.Runs then
             local byKey = {}
-            for _, e in ipairs(ns.Played.List({})) do byKey[e.key] = e end
+            for _, e in ipairs(ns.Played.List({ unrated = true })) do byKey[e.key] = e end   -- a rated player is in "Just rated", not here
             local sections = ns.Runs.Sections(byKey)
             runItems = ns.Runs.Items(sections, self)
             nothing = #sections == 0

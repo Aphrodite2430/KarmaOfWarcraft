@@ -10,7 +10,9 @@ Goal: divide the recent players by activity ("run") so that they are easier to r
   **collapsed**, and **closed** (clears that run).
 - **Trades** are events kept in a section of their own (zone and time), not runs. A person who also played a run
   shows a small tag.
-- A person who appears in several sections has **one rating**: after rating, every appearance shows "Rated: X".
+- A person who appears in several sections has **one rating**: after rating, she leaves the Recent list in every section and is
+  in *Just rated* for an hour (changed in 0.41.0: before, every appearance stayed with "Rated: X"). She comes back, as "rated N
+  ago", when the rating is old enough to be asked again.
   The "x" of a row hides the person in that run only.
 - Raids with many players show the first ones and "+ N more", on request.
 - **The part outside an instance does not count** (a group formed in a city that then enters a dungeon).

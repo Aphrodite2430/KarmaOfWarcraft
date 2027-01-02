@@ -786,18 +786,24 @@ do
     local h = rv.qrows[1]
     check("view: first row is the heading of the newest activity", h.item and h.item.kind == "head" and h.hd and h.e == false)
     check("view: second row is a player with chips", rv.qrows[2].e and rv.qrows[2].e.key == "Ann-A" and rv.qrows[2].e.sec.kind == "run")
-    -- rating Ann in the first activity marks her as rated in the second one too
-    db.lastRated["Ann-A"] = nil
-    local chip = rv.qrows[2].chips[1]
-    chip.scripts.OnClick(chip)
-    local annRows = {}
-    for i = 1, 9 do local r = rv.qrows[i]; if r.e and r.e.key == "Ann-A" then annRows[#annRows + 1] = r end end
-    check("view: the same rating shows in every activity", #annRows == 2 and annRows[1].e.rated and annRows[2].e.rated, #annRows)
     -- x on a row hides in that activity only
+    local function AnnRows()
+        local t = {}
+        for i = 1, 12 do local r = rv.qrows[i]; if r.e and r.e.key == "Ann-A" then t[#t + 1] = r end end
+        return t
+    end
+    local annRows = AnnRows()
+    check("view: the player is in both activities before the rating", #annRows == 2, #annRows)
     annRows[1].remove.scripts.OnClick(annRows[1].remove)
-    local annNow = 0
-    for i = 1, 9 do local r = rv.qrows[i]; if r.e and r.e.key == "Ann-A" then annNow = annNow + 1 end end
-    check("view: x hides the player in that activity only", annNow == 1, annNow)
+    check("view: x hides the player in that activity only", #AnnRows() == 1, #AnnRows())
+    -- rating Ann takes her out of the Recent list, in every activity: she is in "Just rated"
+    db.lastRated["Ann-A"] = nil
+    local chip = AnnRows()[1].chips[1]
+    chip.scripts.OnClick(chip)
+    check("view: a rated player leaves the Recent list", #AnnRows() == 0, #AnnRows())
+    local inJust = false
+    for _, j in ipairs(ns.Played.JustRated()) do if j.key == "Ann-A" then inJust = true end end
+    check("view: and is in Just rated", inJust)
     -- collapse and close from the heading
     local head = rv.qrows[1]
     head.hd.toggle.scripts.OnClick(head.hd.toggle)
