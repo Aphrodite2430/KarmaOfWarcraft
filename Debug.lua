@@ -126,6 +126,11 @@ function ns.DebugReport()
     end
     if ns.Blacklist then
         Add("Blacklist (written by the player, local only): %d names | game ignore: %s, added by the addon %d", ns.Blacklist.Count(), ns.Blacklist.IgnoreEnabled() and "on" or "off", ns.Blacklist.IgnoredByUs())
+        if ns.BlacklistShare then
+            local st, waiting, receiving = ns.BlacklistShare.Status()
+            Add("  blacklist sharing: receiving %s | messages sent %d | offers received %d, accepted %d, declined %d, dropped %d | waiting %d, being received %d | last send result %s",
+                ns.BlacklistShare.ReceiveEnabled() and "on" or "off", st.sent, st.offersIn, st.accepted, st.declined, st.dropped, waiting, receiving, tostring(st.lastResult))
+        end
         local r = ns.Blacklist.lastRun
         if r then Add("  last ignore run: added %d, removed %d, list full %d, skipped %d", r.added, r.removed, r.full, r.skipped) end
     end

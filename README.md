@@ -11,7 +11,7 @@ A player reputation addon for **World of Warcraft: Forever**. Leave a positive o
 
 ## Features
 
-- **Karma score.** Every player starts at **1000**. Each report adds or removes points depending on its category. Reports about the same event count once: reports of the same kind within 24 hours are one episode, each witness adds a quarter, up to twice the weight (a raid that saw a ninja loot costs the player 150 points, not 675). Episodes on different days add up in full, so repeating a behaviour keeps costing points.
+- **Karma score.** Every player starts at **1000**. Each report adds or removes points depending on its category. Reports about the same event count once: reports of the same kind within 24 hours are one episode, each witness adds a quarter, up to twice the weight (a raid that saw a ninja loot costs the player 200 points, not 900). Episodes on different days add up in full, so repeating a behaviour keeps costing points.
 - **Report window.** Player summary (name, class, guild, karma), report history and a panel to leave a new report. Open it from the right-click menu on a player's portrait, with `/karma rate`, or from the minimap button (left-click: your own karma, right-click: options).
 - **Search.** Look up any player that has at least one report. Unknown players show "Not found" with a hint on how the search works.
 - **Tooltip and group warning.** The tooltip shows a player's karma; you get an alert when someone at or below the warning threshold joins your group.
@@ -39,14 +39,13 @@ A player reputation addon for **World of Warcraft: Forever**. Leave a positive o
 | Category | Effect |
 |---|---|
 | Reliable | +15 |
+| Team player | +10 |
 | Helpful | +10 |
 | Skilled player | +10 |
-| AFK / inactive | -15 |
 | Ignores mechanics | -20 |
-| Leaves the group | -25 |
+| AFK / leaves the group | -25 |
 | Toxic / abusive | -40 |
-| Ninja looting | -75 |
-| Scam | -100 |
+| Ninja looting / scam | -100 |
 
 Negative weights are larger than positive ones on purpose: trust is slower to earn than to lose. Scores are computed from the categories, not stored, so the scale can change without migrating data. The scale lives at the top of `Core.lua`.
 
@@ -109,6 +108,7 @@ If the client reports the addon as out of date, enable "Load out of date AddOns"
 | `Update.lua` | the "newer version available" notice |
 | `Alias.lua` | pseudonyms of reviewers, their tendency, the ignored reviewers |
 | `Scroll.lua` | the scrolling area used by the options, the recent players and the search |
+| `BlacklistShare.lua` | offering the blacklist to other players, and receiving offers |
 | `Blacklist.lua` | the player's own blacklist (branch only) |
 | `Guids.lua` | recognises a renamed character from the game's own identifier (local only) |
 | `DebugAsk.lua` | the beta window that asks to send the debug report |

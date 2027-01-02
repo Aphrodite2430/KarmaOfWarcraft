@@ -63,7 +63,10 @@ function Played.Tick()
                 e.t = now
                 if ns.Runs then ns.Runs.Member(key, dt) end
                 local g = ns.UnitGuild(unit)
-                if g then e.guild = g end
+                if g then
+                    e.guild = g
+                    if ns.GroupGuildSeen then ns.GroupGuildSeen(key, g) end
+                end
                 local okL, lvl = pcall(UnitLevel, unit)
                 if okL and type(lvl) == "number" and lvl > 0 and not ns.issecret(lvl) then e.lvl = lvl end   -- level when we met
                 ns.CacheProfile(key, unit)

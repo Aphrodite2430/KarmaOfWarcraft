@@ -33,6 +33,12 @@ local PREFIX = "KoW"
 local CHANNEL = "KoWSync"
 local PROTO = "3"
 
+-- The id of a category as it is sent: the current one (an old id of a merged category becomes the id that replaced it).
+local function CatId(id)
+    local c = ns.CAT_BY_ID[id]
+    return c and c.id or id
+end
+
 local SEND_INTERVAL = 1.0      -- seconds between outgoing messages
 local QUERY_COOLDOWN = 600     -- don't ask about the same target more than every 10 min
 local REPLY_COOLDOWN = 60      -- don't answer queries about the same target more than every minute
@@ -172,6 +178,7 @@ local function Pump()
         if stats.failStreak == FAIL_STREAK_WARN then Problem("throttled", "messages refused, result " .. stats.lastSendResult) end
     else
         stats.failStreak = 0
+        retried[msg] = nil                  -- sent: a later refusal of the same text gets its retry again
     end
     stats.sent = stats.sent + 1
 end
@@ -188,12 +195,12 @@ local function ReportMsg(target, v)
     local head
     if ns.IsGuildKey(target) then
         head = table.concat({
-            PROTO, "GR", target, v.cat, v.c or v.t, v.t, v.lvl or UnitLevel("player"), v.g or "",
+            PROTO, "GR", target, CatId(v.cat), v.c or v.t, v.t, v.lvl or UnitLevel("player"), v.g or "",
         }, ";")
     else
         if not v.tl then return nil end                       -- older reports without the target's level can't be shared
         head = table.concat({
-            PROTO, "R", target, v.cat, v.c or v.t, v.t, v.lvl or UnitLevel("player"), v.tl, v.g or "", v.tg or "",
+            PROTO, "R", target, CatId(v.cat), v.c or v.t, v.t, v.lvl or UnitLevel("player"), v.tl, v.g or "", v.tg or "",
         }, ";")
     end
     local tail = ";" .. (v.a or ns.AccountToken(target))
@@ -477,7 +484,7 @@ local function HandleReport(guild, from, target, catId, c, t, lvl, tl, g, tg, no
 
     store[target] = byTarget or {}
     store[target][from] = {
-        cat = catId, note = ns.CleanNote(note, nil, ns.NOTE_SHORT), t = t, c = c, lvl = lvl, tl = tl,
+        cat = cat and cat.id or catId, note = ns.CleanNote(note, nil, ns.NOTE_SHORT), t = t, c = c, lvl = lvl, tl = tl,
         g = g, tg = tg, a = (token ~= "") and token or nil, remote = true,
     }
     local waiting = pendingNotes[NoteKey(from, target, c, t)]       -- the whole note came first

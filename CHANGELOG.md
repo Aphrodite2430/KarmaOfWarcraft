@@ -1,5 +1,55 @@
 # Changelog
 
+## 0.41.0
+
+### Changed
+- **Four good and four bad categories** for players and for guilds: before there were three good and six bad ones (and three
+  and five for the guilds), which pushed towards the negative reports. *AFK / inactive* and *Leaves the group* are now one
+  category, *AFK / leaves the group* (-25); *Ninja looting* and *Scam* are one, *Ninja looting / scam* (-100); the guilds'
+  *Unfair loot rules* and *Scam (gold / loot)* are one, *Scam / unfair loot rules* (-100). New: *Team player* (+10) for
+  players and *Helps new players* (+10) for guilds. The window of the quick rating shows the good ones on the left and the bad
+  ones on the right. Reports already saved or received with the old names count as the merged category. A report of the
+  merged category now costs what the heavier of the two cost, so a ninja report is -100 instead of -75.
+
+### Added
+- **Blacklist: guilds.** Write a guild between braces, `{Guild Name}`, on a line of the blacklist (with the source like for a player; they are shared in offers too). You get the warning "<name> is a member of a blacklisted guild" as soon as the addon knows the guild of a member of your group, even after he joined. Guilds are not put on the game's ignore list and are not shown in Group Finder yet. The page of a player and of a guild has an *Add to blacklist* button (and the right-click menu of a player has one for his guild). The submenu of the right-click menu is now titled with the icon of the addon and the word *Karma*, and the tooltip shows "Karma: Blacklist" (and "Guild karma: Blacklist").
+- **Offer your blacklist.** In the Blacklist page (and in the right-click menu of a player) you can offer your list to one
+  player, your group, your raid or your guild. It is never automatic, on either side: the one who receives it sees a window
+  "<name> wants to share their blacklist with you" (with how many names, and how many are new to him) and accepts or
+  declines. The names he accepts are added at the end of his own list, marked with the sender as its source; the ones he
+  already has are left alone. Nothing is added before he answers.
+- **The source of every name.** A line of the blacklist is now `Name Surname-Source`: the player who shared the name with you,
+  you (names you add yourself, from the menu of a player or by hand), or `Discord Community Server` (the public list). The
+  source is shown in the tooltip and in the player window: "Blacklist (Source)". When you save the text by hand, a new line
+  without a source gets your own character name, and a source that is neither one of your characters nor
+  `Discord Community Server` is replaced by your name, with a window that says why: nobody can make a list or a name look as
+  if it came from somebody else. Lines that were already saved keep what they had (older lines without a source stay without
+  one). Names that arrive through an offer always get the sender as the source.
+- **The offer carries the source.** Every name travels with where it came from in the first place (Discord Community Server, or the
+  character that first listed it; nothing when it was the sender himself). The receiver writes `Name Surname-Sender, via Origin`:
+  the sender is always the one who vouches, the origin is what he says about it. An origin that does not look like a character
+  name is dropped. Offers are version 2 of the message format (`KoWB`): the first test builds of 0.41.0 do not understand them.
+  Up to 300 names in an offer.
+- An option, *Let others offer me their blacklist* (on by default, it is only an offer), turns the windows off.
+- Safeguards on the receiving side: no window from yourself, from somebody on your own blacklist or ignored in the game, or
+  when nothing in the offer is new; at most 3 offers wait for an answer; after a decline the same player is quiet for 10
+  minutes; the window waits for the end of a fight; names are checked like the lines of the list (no escape codes, no
+  comments, a surname is needed). Up to 300 names in an offer, 20 seconds between two offers.
+- It uses its own addon prefix (`KoWB`), apart from the reports of the sync. The debug report counts offers and answers.
+
+### Fixed
+- *Also ignore them in the game*: the game updates the size of its ignore list only after a moment, so five names added in
+  one step could go over the 50 places. The count now includes the names just sent.
+- The warning for a listed player in the group is no longer hidden by a karma warning that came first for the same player
+  (for example when you add him to the blacklist while he is already in the group).
+- The window of a shared blacklist is also shown when you are dead (before, the offer was refused for you and the sender was
+  muted for 10 minutes).
+- The Blacklist page: the help text and the offer area no longer overlap the controls next to them.
+- Loading the saved data: a damaged piece of data (the language, the cleanup of old data, the data steps) no longer stops the
+  rest of the addon from loading; the error goes to the debug report instead.
+- Sharing: a message that the game refused once could never be retried again in the same session if the same text came
+  up later; it gets its retry again after it was sent.
+
 ## 0.40.0
 
 ### Added

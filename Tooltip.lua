@@ -12,7 +12,7 @@ local function Decorate(tooltip)
         local NONE = ns.NoKarma()                            -- nobody has written a report (yet)
 
         local listed = ns.Blacklist and ns.Blacklist.Describe(key)
-        if listed then tooltip:AddLine("|cffff3333" .. listed .. "|r"); touched = true end   -- instead of the karma
+        if listed then tooltip:AddLine("|cffff3333" .. string.format(L["Karma: %s"], listed) .. "|r"); touched = true end   -- instead of the karma
 
         local score, count, top, same, outside = ns.GetScore(key)
         if not listed and count == 0 then
@@ -37,7 +37,10 @@ local function Decorate(tooltip)
             local gkey = ns.GuildKey(gname)
             if ns.Sync then ns.Sync.Query(gkey) end
             local gs, gc, gtop, gsame, goutside = ns.GetScore(gkey)
-            if gc > 0 then
+            local glisted = ns.Blacklist and ns.Blacklist.DescribeGuild(gname)
+            if glisted then
+                tooltip:AddLine("|cffff3333" .. string.format(L["Guild karma: %s"], glisted) .. "|r")   -- instead of the guild karma
+            elseif gc > 0 then
                 local words, numbers = ns.TooltipKarma(gs, gc, gtop, gsame, goutside, true)
                 if words then tooltip:AddLine(words) end
                 tooltip:AddLine(string.format(L["Guild karma: %s"], numbers))
@@ -59,6 +62,9 @@ local function SetupTooltip()
         GameTooltip:HookScript("OnTooltipSetUnit", Decorate)
     end
 end
+
+-- the title of our submenu: the icon of the addon and a short word, so that it is recognized at a glance
+local MENU_TITLE = "|TInterface\\AddOns\\KarmaOfWarcraft\\Media\\MinimapIcon:16:16:0:0|t Karma"
 
 local function SetupMenus()
     if not (Menu and Menu.ModifyMenu) then return end
@@ -83,12 +89,17 @@ local function SetupMenus()
                 gname = prof and prof.guild ~= "" and prof.guild or nil
             end
             root:CreateDivider()
-            local sub = root:CreateButton("Karma of Warcraft")
+            local sub = root:CreateButton(MENU_TITLE)
             sub:CreateButton(L["Rate character"], function() ns.OpenDialog(key, unit) end)
             local gbtn = sub:CreateButton(L["Rate guild"], function()
                 if gname then ns.OpenGuild(gname) end
             end)
             if not gname and gbtn and gbtn.SetEnabled then pcall(gbtn.SetEnabled, gbtn, false) end
+            if ns.BlacklistShare then
+                sub:CreateButton(L["Offer my blacklist to this player"], function()
+                    ns.BlacklistShare.OfferTo("player", ns.ShortName(key))
+                end)
+            end
             if ns.Blacklist then
                 if ns.Blacklist.Listed(key) then
                     sub:CreateButton(L["Remove from blacklist"], function()
@@ -107,6 +118,25 @@ local function SetupMenus()
                             ns.Blacklist.SyncIgnore()
                         end
                     end)
+                end
+                if gname then                               -- the guild of the player, when we know it
+                    local shown = "<" .. gname .. ">"
+                    if ns.Blacklist.GuildListed(gname) then
+                        sub:CreateButton(L["Remove guild from blacklist"], function()
+                            if ns.Blacklist.RemoveGuild(gname) > 0 then
+                                ns.Print(string.format(L["%s was removed from your blacklist."], shown))
+                                if ns.RefreshWindow then pcall(ns.RefreshWindow) end
+                            end
+                        end)
+                    else
+                        sub:CreateButton(L["Add guild to blacklist"], function()
+                            if ns.Blacklist.AddGuild(gname) then
+                                ns.Print(string.format(L["%s was added to your blacklist."], shown))
+                                if ns.RefreshWindow then pcall(ns.RefreshWindow) end
+                                if ns.CheckGroup then ns.CheckGroup() end
+                            end
+                        end)
+                    end
                 end
             end
         end)

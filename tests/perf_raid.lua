@@ -79,7 +79,7 @@ Minimap = nil
 local ns = {}
 local function load(name) assert(loadfile(A .. name))("KarmaOfWarcraft", ns) end
 load("Locales/Locales.lua"); load("Locales/itIT.lua"); load("Locales/frFR.lua"); load("Locales/deDE.lua"); load("Locales/ruRU.lua"); load("Hash.lua"); load("Core.lua"); local coreFrame = frames[#frames]
-load("Censor.lua"); load("Theme.lua"); load("Scroll.lua"); load("Group.lua"); load("Tooltip.lua"); load("Played.lua"); load("Trade.lua"); load("Place.lua"); load("Runs.lua"); load("RecentView.lua"); load("SearchView.lua"); load("QuickView.lua"); load("Debug.lua"); load("Data.lua"); load("Alias.lua"); load("Update.lua"); load("Guids.lua"); load("DebugAsk.lua"); load("Consent.lua"); load("Notice.lua"); load("Holiday.lua"); local preLfg=#frames; load("Lfg.lua"); local lfgFrame=frames[#frames]; load("Minimap.lua"); load("OptionsView.lua"); load("Options.lua"); load("Sync.lua"); local syncFrame = frames[#frames]
+load("Censor.lua"); load("Theme.lua"); load("Scroll.lua"); load("Group.lua"); load("Tooltip.lua"); load("Played.lua"); load("Trade.lua"); load("Place.lua"); load("Runs.lua"); load("RecentView.lua"); load("SearchView.lua"); load("QuickView.lua"); load("Debug.lua"); load("Data.lua"); load("Alias.lua"); load("Update.lua"); load("Guids.lua"); load("Blacklist.lua"); load("BlacklistShare.lua"); load("DebugAsk.lua"); load("Consent.lua"); load("Notice.lua"); load("Holiday.lua"); local preLfg=#frames; load("Lfg.lua"); local lfgFrame=frames[#frames]; load("Minimap.lua"); load("OptionsView.lua"); load("Options.lua"); load("Sync.lua"); local syncFrame = frames[#frames]
 load("Commands.lua")
 local registered
 local menuFns = {}
@@ -239,4 +239,17 @@ rv.tab = "group"
 Row("recent players, my group tab: refresh %.1f ms", Timed(function() rv:Refresh() end, 10))
 ns.OpenDialog("Raider5")
 Row("a player's page: refresh %.1f ms", Timed(function() ns.OpenDialog("Raider5") end, 10))
+Report("a big blacklist (3000 names): the cost in the busy places")
+do
+    local lines = {}
+    for i = 1, 3000 do lines[i] = string.format("Bad%d Person-Discord Community Server", i) end
+    ns.db.blacklist = { text = table.concat(lines, "\n") }
+    Row("first parse of the text (once, when it changes): %.1f ms", Timed(function() ns.Blacklist.Count() end, 1))
+    Row("is a player listed (not listed): %.4f ms", Timed(function() for i = 1, 1000 do ns.Blacklist.Listed("Raider" .. (i % 40) .. "-Sur") end end, 5) / 1000)
+    Row("is a player listed (listed): %.4f ms", Timed(function() for i = 1, 1000 do ns.Blacklist.Listed("Bad" .. (i % 3000 + 1) .. "-Person") end end, 5) / 1000)
+    Row("text shown in a tooltip (Describe): %.4f ms", Timed(function() for i = 1, 1000 do ns.Blacklist.Describe("Bad" .. (i % 3000 + 1) .. "-Person") end end, 5) / 1000)
+    Row("the list to offer (300 names): %.1f ms", Timed(function() ns.Blacklist.ShareList(300) end, 10))
+    Row("a player's page with the list: refresh %.1f ms", Timed(function() ns.OpenDialog("Raider5") end, 10))
+    ns.db.blacklist = nil
+end
 print("")

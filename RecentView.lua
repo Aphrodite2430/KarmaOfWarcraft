@@ -26,8 +26,8 @@ end
 function ns.BuildRecentView(f, sk)
     -- read now, not when the file loads: the language is set after loading
     local SHORT = {
-        helpful = L["Helpful"], skilled = L["Skilled"], reliable = L["Reliable"],
-        afk = L["AFK"], mechanics = L["Mechanics"], leaver = L["Leaver"], toxic = L["Toxic"], ninja = L["Ninja"], scam = L["Scam"],
+        helpful = L["Helpful"], skilled = L["Skilled"], reliable = L["Reliable"], teamplayer = L["Team"],
+        mechanics = L["Mechanics"], leaver = L["AFK / Leaver"], toxic = L["Toxic"], scam = L["Ninja / Scam"],
     }
     local p = sk:Panel(f)
     p:SetPoint("TOPLEFT", 12, -66)

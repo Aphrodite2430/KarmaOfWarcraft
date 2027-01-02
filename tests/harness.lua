@@ -79,7 +79,7 @@ Minimap = nil
 local ns = {}
 local function load(name) assert(loadfile(A .. name))("KarmaOfWarcraft", ns) end
 load("Locales/Locales.lua"); load("Locales/itIT.lua"); load("Locales/frFR.lua"); load("Locales/deDE.lua"); load("Locales/ruRU.lua"); load("Hash.lua"); load("Core.lua"); local coreFrame = frames[#frames]
-load("Censor.lua"); load("Theme.lua"); load("Scroll.lua"); load("Group.lua"); load("Tooltip.lua"); load("Played.lua"); load("Trade.lua"); load("Place.lua"); load("Runs.lua"); load("RecentView.lua"); load("SearchView.lua"); load("QuickView.lua"); load("Debug.lua"); load("Data.lua"); load("Alias.lua"); load("Update.lua"); load("Guids.lua"); load("Blacklist.lua"); load("DebugAsk.lua"); load("Consent.lua"); load("Notice.lua"); load("Holiday.lua"); local preLfg=#frames; load("Lfg.lua"); local lfgFrame=frames[#frames]; load("Minimap.lua"); load("OptionsView.lua"); load("Options.lua"); load("Sync.lua"); local syncFrame = frames[#frames]
+load("Censor.lua"); load("Theme.lua"); load("Scroll.lua"); load("Group.lua"); load("Tooltip.lua"); load("Played.lua"); load("Trade.lua"); load("Place.lua"); load("Runs.lua"); load("RecentView.lua"); load("SearchView.lua"); load("QuickView.lua"); load("Debug.lua"); load("Data.lua"); load("Alias.lua"); load("Update.lua"); load("Guids.lua"); load("Blacklist.lua"); load("BlacklistShare.lua"); shareFrame = frames[#frames]; load("DebugAsk.lua"); load("Consent.lua"); load("Notice.lua"); load("Holiday.lua"); local preLfg=#frames; load("Lfg.lua"); local lfgFrame=frames[#frames]; load("Minimap.lua"); load("OptionsView.lua"); load("Options.lua"); load("Sync.lua"); local syncFrame = frames[#frames]
 load("Commands.lua")
 local registered
 local menuFns = {}
@@ -179,12 +179,13 @@ db.votes["Dora"] = nil
 local c0 = now - 100
 local function R(target, cat, c, t, lvl, g, tg, note, token, tl) return table.concat({ "3", "R", target, cat, c, t, lvl, tl or 60, g, tg, note, token }, ";") end
 recv("Dave", R("Bob", "ninja", c0, c0, 60, "", "", "took my bow", "deadbeef"))
-check("remote report stored", db.votes.Bob and db.votes.Bob.Dave and db.votes.Bob.Dave.cat == "ninja")
+check("remote report stored", db.votes.Bob and db.votes.Bob.Dave and db.votes.Bob.Dave.cat == "scam")      -- "ninja" is the old id of the merged category: it is stored as the current one
 check("token stored", db.votes.Bob.Dave.a == "deadbeef")
 recv("Erin", R("Bob", "toxic", c0, c0, 60, "", "", "", "deadbeef"))
 check("same token, other reviewer -> ignored", not (db.votes.Bob.Erin))
 recv("Frank", R("Bob", "afk", c0, c0, 60, "", "", "", "cafebabe"))
 check("different token -> accepted", db.votes.Bob.Frank ~= nil)
+check("the old id afk is stored as the merged category", db.votes.Bob.Frank.cat == "leaver")
 recv("Gina", R("Bob", "afk", c0, c0, 14, "", "", "", "11111111", 14))
 check("reviewer level 14 -> rejected", not db.votes.Bob.Gina)
 recv("Gina", R("Bob", "afk", c0, c0, 15, "", "", "", "11111111", 15))
@@ -206,10 +207,10 @@ recv("Ivan", R("Bob", "afk", now + 99999, now + 99999, 60, "", "", "", ""))
 check("future timestamp -> rejected", not db.votes.Bob.Ivan)
 recv("Jack", "3;R;Bob;afk;" .. c0 .. ";" .. c0 .. ";60;60;;;no token field at all")
 check("message without token (old client) -> accepted", db.votes.Bob.Jack ~= nil)
-recv("Dave", R("Bob", "scam", now - 50, now - 50, 60, "", "", "", "deadbeef"))
-check("new report within the hour -> ignored", db.votes.Bob.Dave.cat == "ninja")
-recv("Dave", R("Bob", "scam", c0, c0 + 30, 60, "", "", "", "deadbeef"))
-check("edit within the hour -> applied", db.votes.Bob.Dave.cat == "scam")
+recv("Dave", R("Bob", "toxic", now - 50, now - 50, 60, "", "", "", "deadbeef"))
+check("new report within the hour -> ignored", db.votes.Bob.Dave.cat == "scam")
+recv("Dave", R("Bob", "toxic", c0, c0 + 30, 60, "", "", "", "deadbeef"))
+check("edit within the hour -> applied", db.votes.Bob.Dave.cat == "toxic")
 recv("Dave", "3;D;Bob;" .. c0 .. ";" .. (c0 + 40))
 check("removal applied", db.votes.Bob.Dave == nil)
 
@@ -218,9 +219,9 @@ db.profiles.Bob = { guild = "Nightwatch", class = "WARRIOR", className = "Warrio
 local gh = ns.GuildHash("Nightwatch")
 recv("Kate", R("Bob", "helpful", c0, c0, 60, gh, "", "", "22222222"))
 local score, count, top, same, outside = ns.GetScore("Bob")
--- Alice toxic(-40) + Frank and Jack afk (one episode of two: 15 x 1.25 = 18.75) + Kate helpful(+10, same guild)
-check("total score", score == 1000 - 40 - 18.75 + 10, score)
-check("score without same guild", outside == 1000 - 18.75, outside)
+-- Alice toxic(-40) + Frank and Jack afk (one episode of two: 25 x 1.25 = 31.25) + Kate helpful(+10, same guild)
+check("total score", score == 1000 - 40 - 31.25 + 10, score)
+check("score without same guild", outside == 1000 - 31.25, outside)
 check("same-guild count", same == 2, same)
 check("report count", count == 4, count)
 -- ruleset-qualified: same guild name in another ruleset is NOT the same guild
@@ -231,10 +232,10 @@ check("hash depends on ruleset", ns.GuildHash("Nightwatch", "pvp") ~= ns.GuildHa
 ---------------------------------------------------------------- the "ignores mechanics" category
 do
     local c = ns.CAT_BY_ID.mechanics
-    check("category 'mechanics' exists and is negative, between AFK and leaver", c and c.weight == -20 and ns.CAT_BY_ID.afk.weight > c.weight and c.weight > ns.CAT_BY_ID.leaver.weight)
+    check("category 'mechanics' exists and is negative, milder than the leavers", c and c.weight == -20 and c.weight > ns.CAT_BY_ID.leaver.weight)
     local order = {}
     for i, k in ipairs(ns.CATEGORIES) do order[k.id] = i end
-    check("it sits between afk and leaver in the list", order.afk < order.mechanics and order.mechanics < order.leaver)
+    check("it sits before leaver in the list", order.mechanics < order.leaver)
     ns.db.votes.Mx = { R1 = { cat = "mechanics", t = os.time() - 100, c = os.time() - 100 } }
     check("one report costs 20", (ns.GetScore("Mx")) == 980)
     ns.db.votes.Mx = nil
@@ -293,38 +294,38 @@ do
     local t0 = os.time() - 5 * DAY
     ns.db.profiles.Ep = nil
     ns.db.votes.Ep = nil
-    Fill("Ep", "ninja", 1, t0);  check("episode: 1 report = its weight", Score("Ep") == 925, Score("Ep"))
-    ns.db.votes.Ep = nil; Fill("Ep", "ninja", 3, t0);  check("episode: 3 witnesses = x1.5", Score("Ep") == 887.5, Score("Ep"))
-    ns.db.votes.Ep = nil; Fill("Ep", "ninja", 9, t0);  check("episode: 9 witnesses = capped at x2", Score("Ep") == 850, Score("Ep"))
-    ns.db.votes.Ep = nil; Fill("Ep", "ninja", 19, t0); check("episode: 19 witnesses = still x2, not zero", Score("Ep") == 850, Score("Ep"))
-    ns.db.votes.Ep = nil; Fill("Ep", "ninja", 9, t0); Fill("Ep", "ninja", 9, t0 + 2 * DAY)
-    check("two events on different days add up in full", Score("Ep") == 700, Score("Ep"))
+    Fill("Ep", "scam", 1, t0);  check("episode: 1 report = its weight", Score("Ep") == 900, Score("Ep"))
+    ns.db.votes.Ep = nil; Fill("Ep", "scam", 3, t0);  check("episode: 3 witnesses = x1.5", Score("Ep") == 850, Score("Ep"))
+    ns.db.votes.Ep = nil; Fill("Ep", "scam", 9, t0);  check("episode: 9 witnesses = capped at x2", Score("Ep") == 800, Score("Ep"))
+    ns.db.votes.Ep = nil; Fill("Ep", "scam", 19, t0); check("episode: 19 witnesses = still x2, not zero", Score("Ep") == 800, Score("Ep"))
+    ns.db.votes.Ep = nil; Fill("Ep", "scam", 9, t0); Fill("Ep", "scam", 9, t0 + 2 * DAY)
+    check("two events on different days add up in full", Score("Ep") == 600, Score("Ep"))
     ns.db.votes.Ep = nil
-    for d = 0, 3 do Fill("Ep", "ninja", 9, t0 - d * 3 * DAY / 2 * 2) end
-    check("four events: 400", Score("Ep") == 400, Score("Ep"))
+    for d = 0, 3 do Fill("Ep", "scam", 9, t0 - d * 3 * DAY / 2 * 2) end
+    check("four events: 200", Score("Ep") == 200, Score("Ep"))
     ns.db.votes.Ep = nil
-    for d = 0, 6 do Fill("Ep", "ninja", 9, t0 - d * 2 * DAY) end
+    for d = 0, 6 do Fill("Ep", "scam", 9, t0 - d * 2 * DAY) end
     check("seven events: clamped at 0", Score("Ep") == 0, Score("Ep"))
     -- the window: 24 hours from the first report of the episode
-    ns.db.votes.Ep = nil; Fill("Ep", "ninja", 1, t0); Fill("Ep", "ninja", 1, t0 + DAY, 0, "X")
-    check("exactly 24 h apart: the same episode", Score("Ep") == 1000 - 75 * 1.25, Score("Ep"))
-    ns.db.votes.Ep = nil; Fill("Ep", "ninja", 1, t0); Fill("Ep", "ninja", 1, t0 + DAY + 1, 0, "X")
-    check("24 h and 1 s apart: two episodes", Score("Ep") == 1000 - 150, Score("Ep"))
+    ns.db.votes.Ep = nil; Fill("Ep", "scam", 1, t0); Fill("Ep", "scam", 1, t0 + DAY, 0, "X")
+    check("exactly 24 h apart: the same episode", Score("Ep") == 1000 - 100 * 1.25, Score("Ep"))
+    ns.db.votes.Ep = nil; Fill("Ep", "scam", 1, t0); Fill("Ep", "scam", 1, t0 + DAY + 1, 0, "X")
+    check("24 h and 1 s apart: two episodes", Score("Ep") == 1000 - 200, Score("Ep"))
     -- the window starts at the FIRST report, it does not slide
-    ns.db.votes.Ep = nil; Fill("Ep", "ninja", 1, t0); Fill("Ep", "ninja", 1, t0 + DAY - 10, 0, "B"); Fill("Ep", "ninja", 1, t0 + DAY + 100, 0, "C")
-    check("the window does not slide along a chain of reports", Score("Ep") == 1000 - 75 * 1.25 - 75, Score("Ep"))
+    ns.db.votes.Ep = nil; Fill("Ep", "scam", 1, t0); Fill("Ep", "scam", 1, t0 + DAY - 10, 0, "B"); Fill("Ep", "scam", 1, t0 + DAY + 100, 0, "C")
+    check("the window does not slide along a chain of reports", Score("Ep") == 1000 - 100 * 1.25 - 100, Score("Ep"))
     -- other categories are separate episodes
-    ns.db.votes.Ep = nil; Fill("Ep", "ninja", 9, t0); Fill("Ep", "scam", 9, t0)
-    check("different categories do not merge", Score("Ep") == 1000 - 150 - 200, Score("Ep"))
+    ns.db.votes.Ep = nil; Fill("Ep", "scam", 9, t0); Fill("Ep", "toxic", 9, t0)
+    check("different categories do not merge", Score("Ep") == 1000 - 200 - 80, Score("Ep"))
     -- positives follow the same rule
     ns.db.votes.Ep = nil; Fill("Ep", "reliable", 5, t0)
     check("positive episode: 5 witnesses = x2 (15 -> 30)", Score("Ep") == 1030, Score("Ep"))
     -- aging applies to the episode
-    ns.db.votes.Ep = nil; Fill("Ep", "ninja", 1, os.time() - 120 * DAY)
-    check("a 4-month-old report counts half", Score("Ep") == 1000 - 37.5, Score("Ep"))
-    ns.db.votes.Ep = nil; Fill("Ep", "ninja", 3, os.time() - 120 * DAY)
-    check("an old episode keeps its witnesses", Score("Ep") == 1000 - 75 * 0.5 * 1.5, Score("Ep"))
-    ns.db.votes.Ep = nil; Fill("Ep", "ninja", 2, os.time() - 400 * DAY)
+    ns.db.votes.Ep = nil; Fill("Ep", "scam", 1, os.time() - 120 * DAY)
+    check("a 4-month-old report counts half", Score("Ep") == 1000 - 50, Score("Ep"))
+    ns.db.votes.Ep = nil; Fill("Ep", "scam", 3, os.time() - 120 * DAY)
+    check("an old episode keeps its witnesses", Score("Ep") == 1000 - 100 * 0.5 * 1.5, Score("Ep"))
+    ns.db.votes.Ep = nil; Fill("Ep", "scam", 2, os.time() - 400 * DAY)
     check("reports over a year old do not count", Score("Ep") == 1000)
     -- the rows of the history add up to the score
     ns.db.votes.Ep = nil; Fill("Ep", "ninja", 4, t0); Fill("Ep", "toxic", 2, t0 + 3 * DAY); Fill("Ep", "reliable", 1, t0)
@@ -343,12 +344,12 @@ do
     -- the most impactful category does not depend on the table order either
     ns.db.votes.Ep = nil; Fill("Ep", "afk", 1, t0); Fill("Ep", "helpful", 1, t0, 0, "Y"); Fill("Ep", "reliable", 1, t0, 0, "Z")
     local _, _, top = ns.GetScore("Ep")
-    check("top category is the largest, ties by id", top == "afk" or top == "reliable", top)
+    check("top category is the largest, ties by id", top == "leaver", top)
     ns.db.votes.Ep = nil
     -- guild reports follow the same rules
     ns.db.gvotes["Guildy#normal"] = nil
     for i = 1, 9 do ns.db.gvotes["Guildy#normal"] = ns.db.gvotes["Guildy#normal"] or {}; ns.db.gvotes["Guildy#normal"]["G" .. i] = { cat = "g_loot", t = t0, c = t0 } end
-    check("guild episode: 9 witnesses = x2", Score("Guildy#normal") == 850, Score("Guildy#normal"))
+    check("guild episode: 9 witnesses = x2", Score("Guildy#normal") == 800, Score("Guildy#normal"))
     ns.db.gvotes["Guildy#normal"] = nil
     check("the guild hash is stable (cached)", ns.GuildHash("Nightwatch") == ns.GuildHash("Nightwatch") and ns.GuildHash("Nightwatch") ~= ns.GuildHash("Other"))
 end
@@ -486,7 +487,7 @@ local log = {}; local root = node(log, "root")
 ns.db.profiles.Zed = { guild = "Nightwatch" }
 menuFns[1](nil, root, { name = "Zed" })
 local names = {}; for _, n in ipairs(log) do names[#names + 1] = n.name end
-check("submenu entries", names[1] == "Karma of Warcraft" and names[2] == "Rate character" and names[3] == "Rate guild", table.concat(names, "|"))
+check("submenu entries", names[1]:find("MinimapIcon", 1, true) and names[1]:find("Karma$") and names[2] == "Rate character" and names[3] == "Rate guild", table.concat(names, "|"))
 check("guild entry enabled with known guild", log[3].enabled ~= false)
 log = {}; root = node(log, "root"); ns.db.profiles.Yan = {}
 menuFns[1](nil, root, { name = "Yan" })
@@ -557,8 +558,8 @@ db.votes.OnlyOld = { A = { cat = "scam", t = now - 500 * D, c = now - 500 * D, l
 local os_, oc = ns.GetScore("OnlyOld"); check("only expired -> back to base", os_ == 1000 and oc == 0)
 db.votes.Rounding = { A = { cat = "helpful", t = now - 100 * D, c = now - 100 * D, lvl = 60, g = "", tg = "" } }  -- +5
 check("half of +10", ns.GetScore("Rounding") == 1005)
-db.votes.Rounding2 = { A = { cat = "afk", t = now - 200 * D, c = now - 200 * D, lvl = 60, g = "", tg = "" } }    -- -3.75
-check("fractions are kept (2 decimals)", ns.GetScore("Rounding2") == 996.25, ns.GetScore("Rounding2"))
+db.votes.Rounding2 = { A = { cat = "afk", t = now - 200 * D, c = now - 200 * D, lvl = 60, g = "", tg = "" } }    -- -6.25
+check("fractions are kept (2 decimals)", ns.GetScore("Rounding2") == 993.75, ns.GetScore("Rounding2"))
 local F = ns.FormatNumber
 check("format integer", F(1000) == "1000" and F(0) == "0" and F(-40) == "-40")
 check("format decimals", F(996.25) == "996.25" and F(1003.5) == "1003.5" and F(10.05) == "10.05")
@@ -2357,12 +2358,13 @@ do  -- blacklist
     check("blacklist: an old second text is joined", B.Count() == 2 and B.Listed("Old-Com") == true and ns.db.blacklist.community == nil)
     -- add and remove from the menu
     ns.db.blacklist = { text = "First One\n# note\nSecond Two" }
-    check("blacklist: add a player", B.Add("Third-Three") == true and B.Listed("Third-Three") == true and B.Count() == 3)
+    local meName = ns.ShortName(ns.me)
+    check("blacklist: add a player, with myself as the source", B.Add("Third-Three") == true and B.Listed("Third-Three") == true and B.Count() == 3 and ns.db.blacklist.text:find("Third Three-" .. meName, 1, true) ~= nil and B.Source("Third-Three") == meName)
     check("blacklist: add twice does nothing", B.Add("Third-Three") == false and B.Count() == 3)
     check("blacklist: remove a player and keep the rest", B.Remove("Second-Two") == 1 and B.Listed("Second-Two") == nil and B.Listed("First-One") == true and ns.db.blacklist.text:find("# note") ~= nil)
     check("blacklist: remove somebody not listed", B.Remove("Nobody-Here") == 0)
     ns.db.blacklist = { text = "" }
-    check("blacklist: add to an empty list", B.Add("Only-One") == true and ns.db.blacklist.text == "Only One")
+    check("blacklist: add to an empty list", B.Add("Only-One") == true and ns.db.blacklist.text == "Only One-" .. ns.ShortName(ns.me))
     ns.db.blacklist = { text = "Nestea Forever\n  Grevus Mini  \n\nOnlyOne\nCaïus Mortikus\nbad;line Here\nNestea Forever" }
     -- no report, no change of the karma
     local sc, cnt = ns.GetScore("Nestea-Forever")
@@ -2404,6 +2406,25 @@ do  -- blacklist
     check("blacklist: a warning, once, when a listed player is in the group", n == 1, n)
     local other = 0; for _, m in ipairs(seen) do if m:find("Good") then other = other + 1 end end
     check("blacklist: nobody else is warned about", other == 0)
+    -- a karma warning that came first does not hide the blacklist one
+    ns.db.blacklist.text = "Bad Guy"
+    ns.db.settings.warn = true
+    local realGS = ns.GetScore
+    ns.GetScore = function(k, ...) if k == "Late-Guy" then return 100, 5, nil, 0, 100 end return realGS(k, ...) end
+    ns.db.blacklist.text = ""
+    seen = {}
+    IsInGroup, IsInRaid, GetNumGroupMembers = function() return true end, function() return false end, function() return 3 end
+    grp.in_group, grp.members = true, { "Late Guy", "Good Guy" }
+    ns.CheckGroup()
+    ns.db.blacklist.text = "Late Guy"
+    ns.CheckGroup()
+    IsInGroup, IsInRaid, GetNumGroupMembers = oldIn, oldRaid, oldNum
+    ns.GetScore = realGS
+    local karmaFirst = 0; for _, m in ipairs(seen) do if m:find("Karma warning") and m:find("Late") then karmaFirst = karmaFirst + 1 end end
+    check("blacklist: (the karma warning did come first)", karmaFirst == 1, karmaFirst)
+    local late = 0; for _, m in ipairs(seen) do if m:find("Blacklist warning") and m:find("Late") then late = late + 1 end end
+    check("blacklist: listed after a karma warning, the group is still told", late == 1, late)
+    ns.db.blacklist.text = "Bad Guy"
     check("blacklist: the message in the middle of the screen is built", ns.Blacklist.AlertFrame() ~= nil)
     local okAlert, errAlert = pcall(ns.Blacklist.Alert, { "A-One", "B-Two", "C-Three", "D-Four", "E-Five", "F-Six" })
     check("blacklist: the message takes many names", okAlert, errAlert)
@@ -2451,6 +2472,19 @@ do  -- blacklist: the ignore list of the game
     ns.db.blacklist.text = "Aa One\nBb Two\nCc Three"
     B.SyncIgnore()
     check("ignore: stops when the list of the game is full", count() == 50 and B.lastRun.full >= 2 and B.IgnoredByUs() == 0 + (game["Aa One"] and 1 or 0) + (game["Bb Two"] and 1 or 0) + (game["Cc Three"] and 1 or 0))
+    -- the game updates its count only after a while: five names in one step must not go over the limit
+    for k in pairs(game) do game[k] = nil end
+    for i = 1, 48 do game["Filler" .. i .. " X"] = true end
+    local lag, realAfter = count(), C_Timer.After
+    C_FriendList.GetNumIgnores = function() return lag end
+    C_Timer.After = function(t, f) lag = count(); return realAfter(t, f) end
+    local lines8 = {}; for i = 1, 8 do lines8[i] = "Nm" .. i .. " Sur" end
+    ns.db.blacklist = { text = table.concat(lines8, "\n"), ignoreOn = true }
+    B.SyncIgnore()
+    C_Timer.After = realAfter
+    C_FriendList.GetNumIgnores = function() return count() end
+    check("ignore: the limit holds inside a step too", count() == 50 and B.lastRun.added == 2 and B.lastRun.full == 6, count() .. " added " .. B.lastRun.added .. " full " .. B.lastRun.full)
+    ns.db.blacklist = { text = "Aa One\n" .. ns.ShortName(ns.me), ignoreOn = true }
     -- myself is never ignored; delete my data takes off ours
     for k in pairs(game) do game[k] = nil end
     ns.db.blacklist.text = "Aa One\n" .. ns.ShortName(ns.me)
@@ -2460,5 +2494,425 @@ do  -- blacklist: the ignore list of the game
     check("ignore: delete my data takes off what the addon added", game["Aa One"] == nil and ns.db.blacklist == nil)
     C_FriendList = oldFL
     ns.db.blacklist = saved
+end
+
+do  -- blacklist: sharing, only by choice on both sides
+    local B, S = ns.Blacklist, ns.BlacklistShare
+    local savedBl, savedShown = ns.db.blacklist, StaticPopup_Show
+    local oldDialogs, oldCombat, oldGuild = StaticPopupDialogs, UnitAffectingCombat, IsInGuild
+    StaticPopupDialogs = {}
+    local shownText
+    StaticPopup_Show = function(which, text) shownText = text; shownWhich = which end
+    UnitAffectingCombat = function() return false end
+    IsInGuild = function() return true end
+    local function recv(text, dist, sender) shareFrame.scripts.OnEvent(shareFrame, "CHAT_MSG_ADDON", "KoWB", text, dist or "WHISPER", sender or "Sender One") end
+    local function offer(id, names, sender, dist)
+        recv("2;H;" .. id .. ";" .. #names .. ";1", dist, sender)
+        recv("2;D;" .. id .. ";1;" .. table.concat(names, ";"), dist, sender)
+    end
+    local function dlg() return StaticPopupDialogs["KARMAOFWARCRAFT_BLACKLISTSHARE"] end
+    S.Reset()
+    -- sending
+    ns.db.blacklist = { text = "Aa One\n# c\nBb Two\nCc Three" }
+    for i = #sent, 1, -1 do sent[i] = nil end
+    local okS, n = S.Offer("GUILD")
+    check("share: an offer goes out as a header and the names", okS == true and n == 3 and #sent == 2 and sent[1]:match("^2;H;%x%x%x%x%x%x;3;1$") ~= nil and sent[2]:match("^2;D;%x%x%x%x%x%x;1;Aa One;Bb Two;Cc Three$") ~= nil, tostring(sent[1]) .. " / " .. tostring(sent[2]))
+    check("share: a second offer right away has to wait", select(2, S.Offer("GUILD")) == "wait")
+    S.Reset()
+    ns.db.blacklist = { text = "" }
+    check("share: an empty list is not offered", select(2, S.Offer("GUILD")) == "empty")
+    S.Reset()
+    local big = {}
+    for i = 1, 450 do big[#big + 1] = string.format("Name%d Surname", i) end
+    ns.db.blacklist = { text = table.concat(big, "\n") }
+    for i = #sent, 1, -1 do sent[i] = nil end
+    local okB, nB = S.Offer("RAID")
+    local longest = 0; for _, m in ipairs(sent) do if #m > longest then longest = #m end end
+    check("share: a long list goes in messages under 255 bytes, 300 names at most", okB and nB == 300 and #sent > 5 and longest <= 255, nB .. " msgs " .. #sent .. " longest " .. longest)
+    S.Reset()
+    -- receiving: the window comes only when the whole offer is in, and nothing is added before the answer
+    ns.db.blacklist = { text = "Mine One" }
+    shownText = nil
+    offer("a1b2c3", { "Aa One", "Bb Two", "Mine One" })
+    check("share: a window asks, the text says who and how many", shownText and shownText:find("Sender One", 1, true) and shownText:find("3 names, 2", 1, true), tostring(shownText))
+    check("share: nothing is added before the answer", B.Listed("Aa-One") == nil and ns.db.blacklist.text == "Mine One")
+    dlg().OnAccept()
+    check("share: accepted: the new names are added, the old ones left alone", B.Listed("Aa-One") == true and B.Listed("Bb-Two") == true and B.Count() == 3 and ns.db.blacklist.text:find("Aa One-Sender One", 1, true) ~= nil and B.Source("Aa-One") == "Sender One")
+    -- declining
+    S.Reset()
+    ns.db.blacklist = { text = "Mine One" }
+    shownText = nil
+    offer("d4e5f6", { "Xx Nine" })
+    dlg().OnCancel(nil, nil, "clicked")
+    check("share: declined: nothing added", B.Listed("Xx-Nine") == nil)
+    shownText = nil
+    offer("0a0b0c", { "Yy Ten" })
+    check("share: after a decline the same player is quiet for a while", shownText == nil)
+    -- things that must not ask
+    S.Reset(); shownText = nil
+    offer("111111", { "Zz One" }, "Alice")                                  -- myself (echo)
+    local me = ns.ShortName(ns.me)
+    offer("222222", { "Zz Two" }, me)
+    check("share: my own messages do not ask", shownText == nil)
+    ns.db.blacklist = { text = "Bad Sender" }
+    offer("333333", { "Zz Three" }, "Bad Sender")
+    check("share: somebody on my blacklist does not get to ask", shownText == nil)
+    ns.db.blacklist = { text = "Mine One", receive = false }
+    offer("444444", { "Zz Four" })
+    check("share: nothing asks when receiving is turned off", shownText == nil)
+    ns.db.blacklist = { text = "Mine One" }
+    offer("555555", { "Mine One" })
+    check("share: nothing new, nothing to ask", shownText == nil)
+    offer("66", { "Zz Five" })
+    recv("2;H;zzzzzz;1;1"); recv("2;D;zzzzzz;1;Zz Six")
+    recv("1;H;777777;1;1"); recv("1;D;777777;1;Zz Seven")
+    recv("2;H;888888;1;99"); recv("2;D;888888;1;Zz Eight")
+    shareFrame.scripts.OnEvent(shareFrame, "CHAT_MSG_ADDON", "Other", "2;H;999999;1;1", "WHISPER", "Sender One")
+    shareFrame.scripts.OnEvent(shareFrame, "CHAT_MSG_ADDON", "KoWB", "2;H;aaaaaa;1;1", "CHANNEL", "Sender One")
+    check("share: wrong version, id, size, prefix or channel are dropped", shownText == nil)
+    S.Reset()
+    recv("2;H;bbbbbb;2;2"); recv("2;D;bbbbbb;1;Only Chunk")
+    check("share: an offer that is not whole does not ask", shownText == nil)
+    -- what is added is clean
+    S.Reset()
+    shownText = nil
+    offer("cccccc", { "Good Name", "|cffff0000Red Name|r", "NoSurname", "#Comment Name", string.rep("x", 70) .. " y", "Good Name", "Hy-phen Name" })
+    local added = S.Status and select(1, S.Status())
+    check("share: only the good names count", shownText and shownText:find("1 names, 1", 1, true) ~= nil, tostring(shownText))
+    if dlg() then dlg().OnAccept() end
+    check("share: nothing odd reaches the list", B.Listed("Good-Name") == true and not ns.db.blacklist.text:find("|", 1, true) and B.Listed("NoSurname") == nil)
+
+    -- the source travels with the name
+    S.Reset()
+    local me2 = ns.ShortName(ns.me)
+    ns.db.blacklist = { text = "Aa One-Discord Community Server\nBb Two-Third Person\nCc Three-" .. me2 .. "\nDd Four-Sender One, via Fourth Person\nEe Five\nFf Six-Sender One, via Discord Community Server" }
+    local sl = B.ShareList()
+    check("share: the list carries where each name came from", table.concat(sl, ";") == "Aa One=D;Bb Two=Third Person;Cc Three;Dd Four=Fourth Person;Ee Five;Ff Six=D", table.concat(sl, ";"))
+    ns.db.blacklist = { text = "Mine One" }
+    shownText = nil
+    offer("dddddd", { "Aa One=D", "Bb Two=Third Person", "Cc Three", "Dd Four=Evil|Origin", "Ee Five=Sender One" })
+    dlg().OnAccept()
+    local txt = ns.db.blacklist.text
+    check("share: the sender is the source, and the origin is kept as via", txt:find("Aa One-Sender One, via Discord Community Server", 1, true) and txt:find("Bb Two-Sender One, via Third Person", 1, true) and txt:find("Cc Three-Sender One\n", 1, true) ~= nil or txt:find("Cc Three-Sender One", 1, true) ~= nil, txt)
+    check("share: a bad origin is dropped, the sender stays", txt:find("Dd Four-Sender One", 1, true) and not txt:find("Evil", 1, true), txt)
+    check("share: an origin that is the sender is not repeated", txt:find("Ee Five-Sender One", 1, true) and not txt:find("Ee Five-Sender One, via", 1, true), txt)
+    check("share: the source can be read back", B.Source("Aa-One") == "Sender One, via Discord Community Server" and B.Describe("Aa-One") == "Blacklist (Sender One, via Discord Community Server)")
+    check("share: the text with the chain is accepted when saved again unchanged", select(1, B.Normalize(ns.db.blacklist.text, ns.db.blacklist.text)) == ns.db.blacklist.text)
+    local t3, c3 = B.Normalize(ns.db.blacklist.text .. "\nNew Guy-Sender One, via Discord Community Server", ns.db.blacklist.text)
+    check("share: nobody can type a chain by hand", #c3 == 1 and t3:find("New Guy-" .. me2, 1, true) ~= nil)
+    check("share: the other side of the page: the options page opens", pcall(function() ns.BuildOptionsView(CreateFrame(), ns.NewSkin("modern-gold")):ShowCategory("blacklist") end))
+    StaticPopupDialogs, StaticPopup_Show, UnitAffectingCombat, IsInGuild = oldDialogs, savedShown, oldCombat, oldGuild
+    ns.db.blacklist = savedBl
+    S.Reset()
+end
+
+do  -- blacklist: the source of every name
+    local B = ns.Blacklist
+    local saved = ns.db.blacklist
+    local me = ns.ShortName(ns.me)
+    ns.db.blacklist = { text = "Aa One-Discord Community Server\nBb Two-Sender One\nCc Three\n# c\nDd Four-" .. me }
+    check("source: the names count, with or without a source", B.Count() == 4)
+    check("source: a source is read after the hyphen", B.Source("Aa-One") == "Discord Community Server" and B.Source("Bb-Two") == "Sender One" and B.Source("Cc-Three") == nil)
+    check("source: the tooltip text has it", B.Describe("Aa-One") == "Blacklist (Discord Community Server)" and B.Describe("Cc-Three") == "Blacklist")
+    check("source: the name is the part before the hyphen", B.NameList()[1] == "Aa One" and B.Listed("Aa-One-Discord-Community-Server") == nil)
+    -- saving by hand
+    local old = ns.db.blacklist.text
+    local text, changed = B.Normalize(old .. "\nNew Person\nMine Two-" .. me .. "\nDisc Name-discord community server\nFake Name-Somebody Else\n", old)
+    check("source: what was already there stays as it was", text:find("Bb Two-Sender One", 1, true) and text:find("Cc Three\n", 1, true) ~= nil)
+    check("source: a new line without a source gets mine", text:find("New Person-" .. me, 1, true) ~= nil)
+    check("source: mine and Discord Community Server are allowed", text:find("Mine Two-" .. me, 1, true) and text:find("Disc Name-" .. B.DISCORD, 1, true) ~= nil)
+    check("source: another player is replaced by me, and told", text:find("Fake Name-" .. me, 1, true) and not text:find("Somebody Else", 1, true) and #changed == 1 and changed[1].name == "Fake Name" and changed[1].from == "Somebody Else")
+    local shown, dialogs = nil, StaticPopupDialogs
+    StaticPopupDialogs = {}
+    StaticPopup_Show = function(which, t) shown = t end
+    B.ExplainChanged(changed)
+    check("source: a window explains it, with a button to close it", shown and shown:find("Fake Name", 1, true) and shown:find("Somebody Else", 1, true) and StaticPopupDialogs["KARMAOFWARCRAFT_BLACKLISTSOURCE"].button1 ~= nil and StaticPopupDialogs["KARMAOFWARCRAFT_BLACKLISTSOURCE"].button2 == nil, tostring(shown))
+    shown = nil; B.ExplainChanged({})
+    check("source: nothing changed, no window", shown == nil)
+    StaticPopupDialogs = dialogs
+    -- one of my other characters
+    ns.db.myChars["Alt-Character"] = true
+    local t2, c2 = B.Normalize("Xx Yy-Alt Character", "")
+    check("source: one of my own characters is allowed", t2 == "Xx Yy-Alt Character" and #c2 == 0)
+    ns.db.myChars["Alt-Character"] = nil
+    -- the sources do not travel and cannot be forged by sharing
+    check("source: the names offered", table.concat(B.NameList(), ";") == "Aa One;Bb Two;Cc Three;Dd Four")
+    check("source: a name that comes with a hyphen is not accepted from outside", #B.Clean({ "Good Name", "Evil Name-Somebody Else" }) == 1)
+    check("source: Clean gives the name and the origin", B.Clean({ "Good Name=D", "Other Name=Some Player" })[1].origin == B.DISCORD and B.Clean({ "Other Name=Some Player" })[1].origin == "Some Player")
+    -- removing keeps working with sources
+    check("source: remove finds the name before the hyphen", B.Remove("Bb-Two") == 1 and B.Listed("Bb-Two") == nil and B.Listed("Aa-One") == true)
+    ns.db.blacklist = saved
+end
+do  -- damaged saved data does not stop the addon from loading
+    local keep = ns.db
+    local before = #ns.errors
+    KarmaOfWarcraftDB = { votes = { Bad = 5 }, gvotes = "x", played = { Foo = "bar" }, profiles = 7, guids = "oops", settings = { theme = 5, language = 9 }, lastRated = { A = "x" } }
+    local ok, err = pcall(coreFrame.scripts.OnEvent, coreFrame, "ADDON_LOADED", "KarmaOfWarcraft")
+    check("damaged data: loading does not raise an error", ok, err)
+    ns.db = keep; KarmaOfWarcraftDB = keep
+    ns.ApplyLanguage(keep.settings.language or "en")
+end
+do  -- four and four: the merged categories and the old ids
+    local pos, neg = 0, 0
+    for _, c in ipairs(ns.CATEGORIES) do if c.weight > 0 then pos = pos + 1 else neg = neg + 1 end end
+    local gpos, gneg = 0, 0
+    for _, c in ipairs(ns.GUILD_CATEGORIES) do if c.weight > 0 then gpos = gpos + 1 else gneg = gneg + 1 end end
+    check("players: four good and four bad categories", pos == 4 and neg == 4, pos .. "/" .. neg)
+    check("guilds: four good and four bad categories", gpos == 4 and gneg == 4, gpos .. "/" .. gneg)
+    check("old ids mean the merged categories", ns.CAT_BY_ID.afk == ns.CAT_BY_ID.leaver and ns.CAT_BY_ID.ninja == ns.CAT_BY_ID.scam and ns.CAT_BY_ID.g_loot == ns.CAT_BY_ID.g_scam)
+    check("merged weights", ns.CAT_BY_ID.leaver.weight == -25 and ns.CAT_BY_ID.scam.weight == -100 and ns.CAT_BY_ID.g_scam.weight == -100)
+    check("the new ones", ns.CAT_BY_ID.teamplayer.weight == 10 and ns.CAT_BY_ID.teamplayer.scope == "player" and ns.CAT_BY_ID.g_help.weight == 10 and ns.CAT_BY_ID.g_help.scope == "guild")
+    -- an old report (saved before the merge) counts as the merged category, and is sent with its current id
+    ns.db.votes.Old = { ["Rv-One"] = { cat = "afk", t = os.time(), c = os.time(), token = "o1" }, ["Rv-Two"] = { cat = "leaver", t = os.time(), c = os.time(), token = "o2" } }
+    check("an old afk and a leaver are one episode of the merged category", select(1, ns.GetScore("Old")) == 1000 - 25 * 1.25, select(1, ns.GetScore("Old")))
+    ns.db.votes.Old = nil
+    ns.db.votes.Teamy = nil
+    check("the new categories are accepted when received", (function() recv("Tm", R("Teamy", "teamplayer", c0, c0, 60, "", "", "", "t1t1t1t1")); return db.votes.Teamy and db.votes.Teamy.Tm and db.votes.Teamy.Tm.cat == "teamplayer" end)())
+    db.votes.Teamy = nil
+end
+do  -- a guild in the blacklist: {Guild Name}
+    local B = ns.Blacklist
+    local saved = ns.db.blacklist
+    local me4 = ns.ShortName(ns.me)
+    ns.db.blacklist = { text = "Plain Player\n{Bad Guild}-Discord Community Server\n{ Spaced   Out }\n{Mine Too}-" .. me4 .. "\n{Broken\n{}\n{A;B}\nBad Guild" }
+    check("guild: listed by its name, in any case", B.GuildListed("Bad Guild") == true and B.GuildListed("bad guild") == true and B.GuildListed("BAD  GUILD") == true)
+    check("guild: spaces are tidied", B.GuildListed("Spaced Out") == true)
+    check("guild: broken lines are not entries", B.GuildListed("Broken") == nil and B.GuildListed("") == nil and B.GuildListed("A;B") == nil)
+    check("guild: the source is read like the one of a player", B.GuildSource("Bad Guild") == "Discord Community Server" and B.GuildSource("Mine Too") == me4 and B.GuildSource("Spaced Out") == nil)
+    check("guild: a guild is not a player and a player is not a guild", B.GuildListed("Plain Player") == nil and B.Listed("Plain-Player") == true and B.Listed("{Bad Guild}") == nil and B.Listed("Spaced-Out") == nil)
+    check("guild: counted with the other names", B.Count() == 5, B.Count())
+    -- sources of a text written by hand
+    local out, changed = B.Normalize("{New Guild}\n{Forged Guild}-Somebody Else\n{Real Guild}-Discord Community Server\n{Own Guild}-" .. me4, "")
+    check("guild: Normalize signs the guilds like the players", out:find("{New Guild}-" .. me4, 1, true) and out:find("{Forged Guild}-" .. me4, 1, true) and out:find("{Real Guild}-Discord Community Server", 1, true) and out:find("{Own Guild}-" .. me4, 1, true) and #changed == 1 and changed[1].name == "{Forged Guild}", out)
+    -- the ignore list never gets a guild
+    local added = {}
+    local oldC = C_FriendList
+    C_FriendList = { GetNumIgnores = function() return 0 end, IsIgnored = function() return false end, AddIgnore = function(n) added[#added + 1] = n end, DelIgnore = function() end }
+    ns.db.blacklist.ignoreOn = true
+    B.SyncIgnore()
+    C_FriendList = oldC
+    local anyGuild = false; for _, n in ipairs(added) do if n:find("{", 1, true) then anyGuild = true end end
+    check("guild: not put on the ignore list of the game", #added == 2 and not anyGuild, table.concat(added, ","))
+    ns.db.blacklist.ignoreOn = nil
+    -- sharing
+    local list = B.ShareList()
+    local joined = ";" .. table.concat(list, ";") .. ";"
+    check("guild: offered like the other names", joined:find(";{Bad Guild}=D;", 1, true) and joined:find(";{Spaced Out};", 1, true) and joined:find(";{Mine Too};", 1, true), joined)
+    local cl = B.Clean({ "{Good Guild}", "{Good Guild}=D", "{x;y}", "{}", "{a}=Evil|Origin", "{Other Guild}=Some Player", "{Bad Guild}", "{With=Equal}" })
+    check("guild: Clean keeps the good ones and drops the bad ones", #cl == 4 and cl[1].name == "{Good Guild}" and cl[2].name == "{a}" and cl[2].origin == nil and cl[3].origin == "Some Player", #cl)
+    local a2, h2 = B.AddMany({ "{Good Guild}=D", "{Bad Guild}", "New Person" }, "Sender One")
+    check("guild: AddMany adds a guild with the sender as the source", a2 == 2 and h2 == 1 and ns.db.blacklist.text:find("{Good Guild}-Sender One, via Discord Community Server", 1, true) ~= nil, a2 .. "/" .. h2)
+    check("guild: the line can be read back", B.GuildSource("Good Guild") == "Sender One, via Discord Community Server")
+    -- removing a player does not touch the guild lines
+    local before = ns.db.blacklist.text
+    B.Remove("Plain-Player")
+    check("guild: removing a player keeps the guilds", B.GuildListed("Bad Guild") == true and B.Listed("Plain-Player") == nil)
+    -- the group: warned when the guild is known, once, even if it is known late
+    ns.db.blacklist = { text = "{Bad Guild}" }
+    local realPrint3, seen = ns.Print, {}
+    ns.Print = function(m) seen[#seen + 1] = m end
+    local oldWarn = ns.db.settings.warn
+    ns.db.settings.warn = false
+    local oldIn, oldRaid, oldNum, oldGI = IsInGroup, IsInRaid, GetNumGroupMembers, GetGuildInfo
+    local guildOf = {}
+    IsInGroup, IsInRaid, GetNumGroupMembers = function() return true end, function() return false end, function() return 3 end
+    GetGuildInfo = function(unit) return guildOf[unit] end
+    grp.in_group, grp.members = true, { "Gm One", "Gm Two" }
+    ns.CheckGroup()
+    local function Count(word) local n = 0; for _, m in ipairs(seen) do if m:find(word, 1, true) then n = n + 1 end end return n end
+    check("guild: nothing while the guild is not known", Count("blacklisted guild") == 0)
+    guildOf.party1 = "Some Other Guild"
+    ns.CheckGroup()
+    check("guild: another guild is not announced", Count("blacklisted guild") == 0)
+    guildOf.party1 = "Bad Guild"
+    local realAlert, alerted = B.Alert, nil
+    B.Alert = function(n, m) alerted = { n, m }; return realAlert(n, m) end
+    ns.GroupGuildSeen("Gm-One", "Bad Guild")                         -- what Played.lua does when it learns the guild
+    ns.CheckGroup()
+    check("guild: announced as soon as the guild is known", Count("Gm One is a member of a blacklisted guild") == 1, Count("blacklisted guild"))
+    check("guild: the big message is given the player", alerted and #alerted[1] == 0 and alerted[2] and alerted[2][1] == "Gm-One" and B.AlertFrame() ~= nil)
+    ns.GroupGuildSeen("Gm-One", "Bad Guild"); ns.CheckGroup(); ns.CheckGroup()
+    check("guild: once for a stay in the group", Count("blacklisted guild") == 1, Count("blacklisted guild"))
+    B.Alert = realAlert
+    -- a listed player who is also in a listed guild: only the player warning
+    seen = {}
+    ns.db.blacklist = { text = "{Bad Guild}\nGm Two" }
+    guildOf.party2 = "Bad Guild"
+    ns.CheckGroup()
+    check("guild: a listed player gets the player warning only", Count("Gm Two is in your group") == 1 and Count("Gm Two is a member") == 0, Count("Gm Two"))
+    IsInGroup, IsInRaid, GetNumGroupMembers, GetGuildInfo = oldIn, oldRaid, oldNum, oldGI
+    ns.Print = realPrint3
+    ns.db.settings.warn = oldWarn
+    ns.db.blacklist = saved
+end
+do  -- add / remove from the page of a player and of a guild
+    local B = ns.Blacklist
+    local saved = ns.db.blacklist
+    ns.db.blacklist = { text = "" }
+    check("page: a guild is added", B.AddGuild("  Some   Guild ") == true and B.GuildListed("some guild") == true and B.GuildSource("Some Guild") == ns.ShortName(ns.me), B.GuildSource("Some Guild"))
+    check("page: not twice", B.AddGuild("Some Guild") == false and B.Count() == 1)
+    check("page: bad names are refused", B.AddGuild("") == false and B.AddGuild("A{b}") == false and B.AddGuild("a=b") == false and B.AddGuild(string.rep("x", 61)) == false and B.AddGuild(nil) == false)
+    B.Add("Pippo-Pluto")
+    check("page: a guild and a player side by side", B.Count() == 2 and B.Listed("Pippo-Pluto") == true)
+    check("page: a guild is taken off without touching the player", B.RemoveGuild("SOME guild") == 1 and B.GuildListed("Some Guild") == nil and B.Listed("Pippo-Pluto") == true)
+    check("page: removing a guild that is not there", B.RemoveGuild("Some Guild") == 0)
+    -- the window: the button and the word
+    local dlg = ns.OpenDialog and pcall(ns.OpenDialog, "Pippo-Pluto")
+    local okb, errb = pcall(function()
+        ns.OpenGuild("Some Guild"); ns.OpenGuild("Other Guild"); ns.OpenDialog("Pippo-Pluto"); ns.OpenDialog(ns.me)
+    end)
+    check("page: the windows open with the button", okb, errb)
+    -- the button itself
+    local realCG = ns.CheckGroup; local cg = 0; ns.CheckGroup = function() cg = cg + 1 end
+    ns.db.blacklist = { text = "" }
+    ns.OpenDialog("Pippo-Pluto")
+    local dlg = ns.DialogFrame()
+    click(dlg.blacklistBtn)
+    check("page: the button adds the player", B.Listed("Pippo-Pluto") == true and cg == 1)
+    ns.OpenDialog("Pippo-Pluto")
+    click(dlg.blacklistBtn)
+    check("page: the button takes the player off", B.Listed("Pippo-Pluto") == nil)
+    ns.OpenDialog(ns.GuildKey("Some Guild"))
+    click(dlg.blacklistBtn)
+    check("page: the button adds the guild", B.GuildListed("Some Guild") == true and B.Listed("Some-Guild") == nil and cg == 2)
+    ns.OpenDialog(ns.GuildKey("Some Guild"))
+    click(dlg.blacklistBtn)
+    check("page: the button takes the guild off", B.GuildListed("Some Guild") == nil)
+    ns.CheckGroup = realCG
+    ns.db.blacklist = saved
+end
+do  -- the Save and Empty buttons of the blacklist page
+    local win3 = ns.BuildOptionsView(CreateFrame(), ns.NewSkin("modern-gold"))
+    win3:ShowCategory("blacklist")
+    local saved = ns.db.blacklist
+    ns.db.blacklist = { text = "Old Person-Somebody Else" }
+    local popups = {}
+    local oldShow, oldDialogs = StaticPopup_Show, StaticPopupDialogs
+    StaticPopupDialogs = {}
+    StaticPopup_Show = function(which, text) popups[#popups + 1] = which .. ": " .. tostring(text) end
+    local edit = win3.blacklistEdit
+    local setText
+    edit.GetText = function() return "Old Person-Somebody Else\nNew Person\nFake Person-Somebody Else\nTrue Person-Discord Community Server" end
+    edit.SetText = function(_, t) setText = t end
+    local okSave, errSave = pcall(win3.blacklistSave)
+    local me3 = ns.ShortName(ns.me)
+    local txt = ns.db.blacklist.text
+    check("blacklist page: Save runs", okSave, errSave)
+    check("blacklist page: Save keeps old lines, signs new ones, replaces a foreign source", txt:find("Old Person-Somebody Else", 1, true) and txt:find("New Person-" .. me3, 1, true) and txt:find("Fake Person-" .. me3, 1, true) and txt:find("True Person-Discord Community Server", 1, true) and setText == txt, txt)
+    check("blacklist page: the explaining window opens for the replaced source", #popups == 1 and popups[1]:find("BLACKLISTSOURCE", 1, true) and popups[1]:find("Fake Person", 1, true) ~= nil, popups[1])
+    local okClear, errClear = pcall(win3.blacklistClear)
+    check("blacklist page: Empty runs and empties", okClear and ns.db.blacklist.text == "", errClear)
+    StaticPopup_Show, StaticPopupDialogs = oldShow, oldDialogs
+    ns.db.blacklist = saved
+end
+do  -- the tooltip of a unit and the right-click menu (the code the other tests do not reach)
+    local mod
+    for _, m in ipairs(ns.modules) do
+        local info = m.OnLogin and debug.getinfo(m.OnLogin, "S")
+        if info and info.source:find("Tooltip.lua", 1, true) then mod = m end
+    end
+    check("tooltip: the module is there", mod ~= nil)
+    local oTDP, oEnum, oMenu, oUIP, oUFN, oUG = TooltipDataProcessor, Enum, Menu, UnitIsPlayer, UnitFullName, ns.UnitGuild
+    local post, menus = nil, {}
+    TooltipDataProcessor = { AddTooltipPostCall = function(_, f) post = f end }
+    Enum = Enum or {}; Enum.TooltipDataType = { Unit = 1 }
+    Menu = { ModifyMenu = function(tag, f) menus[#menus + 1] = f end }
+    mod.OnLogin()
+    check("tooltip: hooked, and the menus", post ~= nil and #menus > 0)
+    UnitIsPlayer = function() return true end
+    UnitFullName = function() return "Toolt", "Ip" end
+    ns.UnitGuild = function() return "Some Guild" end
+    local lines = {}
+    local tt = GameTooltip
+    tt.GetUnit = function() return "Toolt", "mouseover" end
+    tt.AddLine = function(_, text) lines[#lines + 1] = tostring(text) end
+    tt.Show = function() end
+    local key = ns.UnitKey("mouseover")
+    local saved = ns.db.blacklist
+    ns.db.blacklist = { text = "" }
+    post(tt)
+    check("tooltip: a player with no reports", table.concat(lines, "|"):find("Karma", 1, true) ~= nil, table.concat(lines, "|"))
+    lines = {}
+    ns.db.blacklist = { text = ns.ShortName(key) .. "-Some Sender" }
+    post(tt)
+    local blob = table.concat(lines, "|")
+    check("tooltip: a listed player shows Karma: Blacklist and its source, not the number", blob:find("Karma: Blacklist (Some Sender)", 1, true) and not blob:find("Karma: -", 1, true) and not blob:find("Karma: %d"), blob)
+    -- a listed guild: "Guild karma: Blacklist"
+    local realUG = ns.UnitGuild
+    ns.UnitGuild = function(u) if u == "mouseover" then return "Bad Guild" end return realUG(u) end
+    ns.db.blacklist = { text = "{Bad Guild}-Some Sender" }
+    lines = {}
+    post(tt)
+    blob = table.concat(lines, "|")
+    check("tooltip: a listed guild shows Guild karma: Blacklist and its source", blob:find("Guild karma: Blacklist (Some Sender)", 1, true) ~= nil and blob:find("Karma: Blacklist", 1, true) == nil, blob)
+    ns.db.blacklist = { text = "" }
+    lines = {}
+    post(tt)
+    check("tooltip: a guild that is not listed keeps its karma line", table.concat(lines, "|"):find("Guild karma: Blacklist", 1, true) == nil)
+    ns.UnitGuild = realUG
+    ns.db.blacklist = { text = ns.ShortName(key) .. "-Some Sender" }
+    ns.db.votes[key] = { ["Rev-One"] = { cat = "toxic", t = os.time(), c = os.time() } }
+    ns.db.blacklist = { text = "" }
+    lines = {}
+    post(tt)
+    check("tooltip: a player with a report", table.concat(lines, "|"):find("Karma", 1, true) ~= nil)
+    ns.db.votes[key] = nil
+    -- the menu
+    local added = {}
+    local function Root()
+        local r = {}
+        r.CreateDivider = function() end
+        r.CreateButton = function(_, label)
+            local sub = { label = label }
+            sub.CreateButton = function(_, l, cb) added[l] = cb; return { SetEnabled = function() end } end
+            added["_sub"] = sub
+            return sub
+        end
+        return r
+    end
+    ns.db.blacklist = { text = "" }
+    menus[1](nil, Root(), { name = "Menu", server = "Guy" })
+    local mk = ns.FullName("Menu", "Guy")
+    check("menu: the title has the icon of the addon and the word Karma", added["_sub"] and added["_sub"].label and added["_sub"].label:find("MinimapIcon", 1, true) and added["_sub"].label:find("Karma$") ~= nil, added["_sub"] and added["_sub"].label)
+    check("menu: add, offer and rate entries", added["Add to blacklist"] and added["Rate character"] and added["Offer my blacklist to this player"] and not added["Remove from blacklist"])
+    added["Add to blacklist"]()
+    check("menu: Add puts the player on the list with myself as the source", ns.Blacklist.Listed(mk) == true and ns.Blacklist.Source(mk) == ns.ShortName(ns.me))
+    added = {}
+    menus[1](nil, Root(), { name = "Menu", server = "Guy" })
+    check("menu: a listed player offers Remove", added["Remove from blacklist"] ~= nil and not added["Add to blacklist"])
+    added["Remove from blacklist"]()
+    check("menu: Remove takes the player off", ns.Blacklist.Listed(mk) == nil)
+    check("menu: the offer entry runs", pcall(added["Offer my blacklist to this player"]))
+    -- the guild entries: only when the guild is known
+    check("menu: no guild entry when the guild is unknown", added["Add guild to blacklist"] == nil and added["Remove guild from blacklist"] == nil)
+    ns.db.profiles[mk] = { guild = "Some Guild" }
+    added = {}
+    menus[1](nil, Root(), { name = "Menu", server = "Guy" })
+    check("menu: a guild entry to add", added["Add guild to blacklist"] ~= nil and added["Remove guild from blacklist"] == nil)
+    added["Add guild to blacklist"]()
+    check("menu: Add puts the guild on the list", ns.Blacklist.GuildListed("Some Guild") == true and ns.Blacklist.Listed(mk) == nil)
+    added = {}
+    menus[1](nil, Root(), { name = "Menu", server = "Guy" })
+    check("menu: a listed guild offers Remove", added["Remove guild from blacklist"] ~= nil and added["Add guild to blacklist"] == nil)
+    added["Remove guild from blacklist"]()
+    check("menu: Remove takes the guild off", ns.Blacklist.GuildListed("Some Guild") == nil)
+    ns.db.profiles[mk] = nil
+    ns.db.blacklist = saved
+    TooltipDataProcessor, Enum, Menu, UnitIsPlayer, UnitFullName, ns.UnitGuild = oTDP, oEnum, oMenu, oUIP, oUFN, oUG
+end
+do  -- every slash command runs without a Lua error (smoke test of what the other tests do not reach)
+    local cmds = { "", "help", "recent", "remind", "remind off", "remind on", "language", "language auto", "language it", "language xx",
+        "window", "window reset", "window scale 1.2", "window scale x", "window foo", "words", "words on", "words off", "group", "party",
+        "options", "config", "search Nestea", "search", "minimap", "notes", "notes on", "notes off", "sync", "sync now", "sync off", "sync on",
+        "theme", "theme dark", "theme nope", "info", "info Nestea Forever", "guild", "guild Foo", "remove", "remove Nestea Forever",
+        "data", "list", "lfg", "lfg status", "warnings off", "warnings on", "threshold", "threshold 800", "threshold abc",
+        "debug consent", "calendar", "report", "reportlink", "xyzzy" }
+    local bad = {}
+    local realTarget = UnitExists
+    for _, c in ipairs(cmds) do
+        local ok, err = pcall(SlashCmdList["KARMAOFWARCRAFT"], c)
+        if not ok then bad[#bad + 1] = c .. " -> " .. tostring(err) end
+    end
+    check("slash commands: none fails", #bad == 0, table.concat(bad, " | "))
 end
 print(string.format("%d checks passed, %d failed", pass, fail))

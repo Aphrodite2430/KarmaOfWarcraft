@@ -86,13 +86,12 @@ ns.CATEGORIES = {
     { id = "helpful",  weight =   10, key = "Helpful" },
     { id = "skilled",  weight =   10, key = "Skilled player" },
     { id = "reliable", weight =   15, key = "Reliable" },
-    -- negative, from mildest to most severe
-    { id = "afk",      weight =  -15, key = "AFK / inactive" },
+    { id = "teamplayer", weight = 10, key = "Team player" },
+    -- negative, from mildest to most severe (four and four: the two sides offer the same number of choices)
     { id = "mechanics", weight = -20, key = "Ignores mechanics" },
-    { id = "leaver",   weight =  -25, key = "Leaves the group" },
+    { id = "leaver",   weight =  -25, key = "AFK / leaves the group" },
     { id = "toxic",    weight =  -40, key = "Toxic / abusive" },
-    { id = "ninja",    weight =  -75, key = "Ninja looting" },
-    { id = "scam",     weight = -100, key = "Scam" },
+    { id = "scam",     weight = -100, key = "Ninja looting / scam" },
 }
 -- Guild categories: same scale and same weights logic as players.
 ns.GUILD_CATEGORIES = {
@@ -100,18 +99,22 @@ ns.GUILD_CATEGORIES = {
     { id = "g_org",    weight =   15, key = "Well organized" },
     { id = "g_friend", weight =   10, key = "Friendly and welcoming" },
     { id = "g_fair",   weight =   10, key = "Fair loot rules" },
+    { id = "g_help",   weight =   10, key = "Helps new players" },
     -- negative, from mildest to most severe
     { id = "g_drama",  weight =  -15, key = "Constant drama" },
     { id = "g_toxic",  weight =  -40, key = "Toxic community" },
     { id = "g_leader", weight =  -40, key = "Abusive leadership" },
-    { id = "g_loot",   weight =  -75, key = "Unfair loot rules" },
-    { id = "g_scam",   weight = -100, key = "Scam (gold / loot)" },
+    { id = "g_scam",   weight = -100, key = "Scam / unfair loot rules" },
 }
 ns.CAT_BY_ID = {}
 -- the label follows the active language (it is looked up each time, not stored)
 local CatMeta = { __index = function(t, k) if k == "label" then return L[t.key] end end }
 for _, c in ipairs(ns.CATEGORIES) do c.scope = "player"; ns.CAT_BY_ID[c.id] = c; setmetatable(c, CatMeta) end
 for _, c in ipairs(ns.GUILD_CATEGORIES) do c.scope = "guild"; ns.CAT_BY_ID[c.id] = c; setmetatable(c, CatMeta) end
+-- Categories that were merged into another one (0.41.0): the old ids are still read, from the saved data and from the
+-- other users, and mean the merged category. Only the ids of ns.CATEGORIES are written and sent.
+ns.CAT_ALIAS = { afk = "leaver", ninja = "scam", g_loot = "g_scam" }
+for old, new in pairs(ns.CAT_ALIAS) do ns.CAT_BY_ID[old] = ns.CAT_BY_ID[new] end
 
 ---------------------------------------------------------------- utilities
 function ns.Print(msg) print(ns.PREFIX .. msg) end
@@ -961,21 +964,25 @@ frame:SetScript("OnEvent", function(_, event, arg1)
         ns.db.played = ns.db.played or {}
         local now = time()
         for k, t in pairs(ns.db.lastRated) do   -- drop expired windows
-            if t > now or now - t >= ns.REVIEW_COOLDOWN then ns.db.lastRated[k] = nil end
+            if type(t) ~= "number" or t > now or now - t >= ns.REVIEW_COOLDOWN then ns.db.lastRated[k] = nil end
         end
         ns.db.settings = ns.db.settings or {}
         if ns.db.settings.warn == nil then ns.db.settings.warn = true end
         if ns.db.settings.remind == nil then ns.db.settings.remind = true end
         if ns.db.settings.showNotes == nil then ns.db.settings.showNotes = true end
         if ns.db.settings.marks == nil then ns.db.settings.marks = true end
-        ns.CheckConsentVersion()
+        local function Safe(what, fn, ...)                 -- a damaged piece of saved data must not stop the rest from loading
+            local ok, err = pcall(fn, ...)
+            if not ok then ns.LogError("load: " .. what, err) end
+        end
+        Safe("consent", ns.CheckConsentVersion)
         if ns.db.settings.askDebug == nil then ns.db.settings.askDebug = true end
         -- settings v2: karma now starts at 1000, so the old threshold (-1) is reset
         if not ns.THEME_BY_ID[ns.db.settings.theme or ""] then ns.db.settings.theme = "modern-gold" end
         if type(ns.db.settings.language) ~= "string" then ns.db.settings.language = "auto" end
-        ns.ApplyLanguage(ns.db.settings.language)
-        ns.PruneOld()
-        ns.RunMigrations()
+        Safe("language", ns.ApplyLanguage, ns.db.settings.language)
+        Safe("prune", ns.PruneOld)
+        Safe("migrations", ns.RunMigrations)
     elseif event == "PLAYER_LOGIN" then
         if ns.db and ns.db.settings then ns.db.settings.senderSuffix = nil end   -- left by 0.19.9
         ns.me = ns.UnitKey("player")
