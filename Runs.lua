@@ -374,7 +374,17 @@ function Runs.Sections(byKey)
         table.sort(other, function(a, b) local ta, tb = a.e.t or 0, b.e.t or 0 if ta ~= tb then return ta > tb end return a.key < b.key end)
         out[#out + 1] = { id = "other", kind = "other", players = other }
     end
-    return out
+    -- an activity stays in the list while somebody of it is still to be rated: the rated ones show what the group was like.
+    -- When all of them are rated (and the rating is not old enough to be asked again) the whole section goes.
+    local kept = {}
+    for _, sec in ipairs(out) do
+        local open = false
+        for _, pl in ipairs(sec.players) do
+            if not (pl.e and pl.e.rated and not pl.e.ratedAgo) then open = true; break end
+        end
+        if open then kept[#kept + 1] = sec end
+    end
+    return kept
 end
 
 -- The rows of the list: { kind = "head", sec } | { kind = "player", sec, p } | { kind = "more", sec, n }.

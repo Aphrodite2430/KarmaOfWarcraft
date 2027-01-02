@@ -38,7 +38,7 @@
 - It uses its own addon prefix (`KoWB`), apart from the reports of the sync. The debug report counts offers and answers.
 
 ### Fixed
-- **Recent players by activity:** a player you just rated no longer stays in the list with "Rated: ..."; like in the flat list, she moves to *Just rated*.
+- **Recent players by activity:** an activity disappears from the list when everybody in it has been rated; until then the rated players stay in it, marked "Rated: ...", so you can see how the group was made.
 - *Also ignore them in the game*: the game updates the size of its ignore list only after a moment, so five names added in
   one step could go over the 50 places. The count now includes the names just sent.
 - The warning for a listed player in the group is no longer hidden by a karma warning that came first for the same player

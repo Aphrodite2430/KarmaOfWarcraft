@@ -786,24 +786,46 @@ do
     local h = rv.qrows[1]
     check("view: first row is the heading of the newest activity", h.item and h.item.kind == "head" and h.hd and h.e == false)
     check("view: second row is a player with chips", rv.qrows[2].e and rv.qrows[2].e.key == "Ann-A" and rv.qrows[2].e.sec.kind == "run")
-    -- x on a row hides in that activity only
     local function AnnRows()
         local t = {}
         for i = 1, 12 do local r = rv.qrows[i]; if r.e and r.e.key == "Ann-A" then t[#t + 1] = r end end
         return t
     end
+    local function Heads()
+        local n = 0
+        for i = 1, 12 do local r = rv.qrows[i]; if r.item and r.item.kind == "head" then n = n + 1 end end
+        return n
+    end
     local annRows = AnnRows()
-    check("view: the player is in both activities before the rating", #annRows == 2, #annRows)
+    check("view: the player is in both activities before the rating", #annRows == 2 and Heads() == 2, #annRows .. "/" .. Heads())
+    -- rating Ann: she stays where others are still to be rated, shown as rated; the activity with only her goes
+    db.lastRated["Ann-A"] = nil
+    local chip = annRows[1].chips[1]
+    chip.scripts.OnClick(chip)
+    local after1 = AnnRows()
+    check("view: a rated player stays in the activity that still has players to rate", #after1 == 1 and after1[1].e.rated == true, #after1)
+    check("view: an activity with everybody rated goes", Heads() == 1, Heads())
+    -- rating the last one takes the whole activity away
+    local bea
+    for i = 1, 12 do local r = rv.qrows[i]; if r.e and r.e.key == "Bea-B" then bea = r end end
+    local bchip = bea and bea.chips[1]
+    if bchip then bchip.scripts.OnClick(bchip) end
+    check("view: everybody rated, the list is empty", Heads() == 0 and #AnnRows() == 0, Heads())
+    -- back to the starting point for the next checks
+    for _, k in ipairs({ "Ann-A", "Bea-B" }) do db.votes[k] = nil; db.lastRated[k] = nil end
+    rv:Refresh()
+    -- x on a row hides in that activity only
+    annRows = AnnRows()
     annRows[1].remove.scripts.OnClick(annRows[1].remove)
     check("view: x hides the player in that activity only", #AnnRows() == 1, #AnnRows())
-    -- rating Ann takes her out of the Recent list, in every activity: she is in "Just rated"
-    db.lastRated["Ann-A"] = nil
-    local chip = AnnRows()[1].chips[1]
-    chip.scripts.OnClick(chip)
-    check("view: a rated player leaves the Recent list", #AnnRows() == 0, #AnnRows())
-    local inJust = false
-    for _, j in ipairs(ns.Played.JustRated()) do if j.key == "Ann-A" then inJust = true end end
-    check("view: and is in Just rated", inJust)
+    do  -- the rule on its own: all rated = no section; a rating old enough to be asked again counts as to do
+        local R = ns.Runs
+        local function One(e) return R.Sections({ ["Zed-Z"] = e }) end
+        local T0 = time()
+        check("sections: one rated player, the section is gone", #One({ key = "Zed-Z", t = T0, secs = 900, rated = true }) == 0)
+        check("sections: a rating old enough to be asked again keeps it", #One({ key = "Zed-Z", t = T0, secs = 900, rated = true, ratedAgo = 90000 }) == 1)
+        check("sections: an unrated player keeps it", #One({ key = "Zed-Z", t = T0, secs = 900, rated = false }) == 1)
+    end
     -- collapse and close from the heading
     local head = rv.qrows[1]
     head.hd.toggle.scripts.OnClick(head.hd.toggle)
