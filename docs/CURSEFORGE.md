@@ -25,7 +25,7 @@ Know who you group with. Player and guild karma for WoW: Forever, from the repor
 
 ## How it works
 
-1. **Play.** The addon remembers who you grouped or traded with (dungeon, raid, battleground, arena, open world).
+1. **Play.** The addon remembers who you grouped or traded with (dungeon, raid, battleground, open world).
 2. **Rate.** Pick a category (*Reliable*, *Team player*, *Toxic*, *Ninja looting / scam*...) and, if you like, write a short note. Quick rating takes you through the players you have not rated yet, one at a time.
 3. **Everyone sees the result.** Everybody starts at 1000. Good reports add points, bad ones take them away, and reports lose weight as they age.
 4. **Decide.** The karma is in the tooltip, in the Group Finder, in the recent players list and in the window of the player. If someone with a bad record joins your group, you get a warning.

@@ -844,7 +844,6 @@ do
         check("sections: a dungeon keeps its rated player", Count("party") == 2)
         check("sections: a raid keeps its rated player", Count("raid") == 2)
         check("sections: a battleground does not", Count("pvp") == 1)
-        check("sections: an arena does not", Count("arena") == 1)
         check("sections: the open world does not", Count("world") == 1)
         ns.db.runs.list = {}
         ns.db.trades = { { key = "Rt-R", t = T0 }, { key = "Td-T", t = T0 } }

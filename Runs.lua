@@ -376,7 +376,7 @@ function Runs.Sections(byKey)
     end
     -- Dungeons and raids stay in the list while somebody of them is still to be rated: the rated ones show what the group was
     -- like. When all of them are rated (and the rating is not old enough to be asked again) the whole section goes.
-    -- Everything else (trades, battlegrounds, arenas, the open world, the other players) is about single people: a player
+    -- Everything else (trades, battlegrounds, the open world, the other players) is about single people: a player
     -- leaves it as soon as he is rated.
     local function Done(pl) return pl.e and pl.e.rated and not pl.e.ratedAgo end
     local kept = {}
